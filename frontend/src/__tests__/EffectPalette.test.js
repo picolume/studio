@@ -1,14 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { EFFECTS, EFFECT_CATEGORIES, createEffectProps } from '../core/effects.js';
+import { EFFECTS, createEffectProps } from '../core/effects.js';
 import { renderEffectPalette } from '../views/EffectPalette.js';
 
 describe('effect catalog', () => {
-    it('puts every effect in a known category', () => {
-        const categories = new Set(EFFECT_CATEGORIES.map(c => c.id));
-        expect(EFFECTS).toHaveLength(16);
-        for (const effect of EFFECTS) {
-            expect(categories.has(effect.category)).toBe(true);
-        }
+    it('lists each effect type once', () => {
+        const types = EFFECTS.map(effect => effect.type);
+        expect(types).toHaveLength(16);
+        expect(new Set(types).size).toBe(types.length);
     });
 
     it('hands each new clip its own copy of the default props', () => {
@@ -28,12 +26,12 @@ describe('renderEffectPalette', () => {
         return { container, onAdd };
     };
 
-    it('renders one labelled tile per effect, grouped by category', () => {
+    it('renders one labelled tile per effect, in catalog order', () => {
         const { container } = render();
 
         expect(container.querySelectorAll('.palette-item')).toHaveLength(EFFECTS.length);
-        expect([...container.querySelectorAll('.palette-group-label')].map(el => el.textContent))
-            .toEqual(EFFECT_CATEGORIES.map(c => c.label));
+        expect([...container.querySelectorAll('.palette-item')].map(el => el.dataset.type))
+            .toEqual(EFFECTS.map(effect => effect.type));
         const chase = container.querySelector('[data-type="chase"]');
         expect(chase.getAttribute('aria-label')).toBe('Add Chase at playhead');
         expect(chase.querySelector('.palette-swatch')).not.toBeNull();

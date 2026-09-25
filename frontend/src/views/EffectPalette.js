@@ -1,18 +1,19 @@
 /**
- * Effect palette: grouped tiles that add an effect on click/Enter or by
+ * Effect palette: a list of effects that add an effect on click/Enter or by
  * dragging onto an LED track. Each tile's swatch is drawn the same way as a
  * timeline clip, and hovering (or focusing) a tile plays the effect on a small
  * LED strip using the preview renderer's own color math.
  */
 
 import { CONFIG } from '../utils.js';
-import { EFFECTS, EFFECT_CATEGORIES } from '../core/effects.js';
+import { EFFECTS } from '../core/effects.js';
 import { getClipAppearance } from './clipAppearance.js';
 import { getActiveColor } from './PreviewRenderer.js';
 
-// The swatch shows one default-length clip; this zoom makes 3 s fill a tile.
-const SWATCH_ZOOM = 36;
-const PREVIEW_LEDS = 16;
+// Swatches show about 1.5 s of the effect at timeline scale.
+const SWATCH_ZOOM = 30;
+// Hover preview LED spacing in CSS pixels.
+const PREVIEW_LED_PITCH = 5;
 
 /**
  * @param {HTMLElement} container
@@ -22,25 +23,12 @@ export function renderEffectPalette(container, { onAdd }) {
     container.innerHTML = '';
     const preview = createHoverPreview();
 
-    for (const category of EFFECT_CATEGORIES) {
-        const effects = EFFECTS.filter(effect => effect.category === category.id);
-        if (!effects.length) continue;
-
-        const heading = document.createElement('div');
-        heading.className = 'palette-group-label';
-        heading.id = `palette-group-${category.id}`;
-        heading.textContent = category.label;
-
-        const grid = document.createElement('div');
-        grid.className = 'palette-grid';
-        grid.setAttribute('role', 'group');
-        grid.setAttribute('aria-labelledby', heading.id);
-
-        for (const effect of effects) {
-            grid.appendChild(createTile(effect, onAdd, preview));
-        }
-        container.append(heading, grid);
+    const list = document.createElement('div');
+    list.className = 'palette-list';
+    for (const effect of EFFECTS) {
+        list.appendChild(createTile(effect, onAdd, preview));
     }
+    container.appendChild(list);
 }
 
 function createTile(effect, onAdd, preview) {
@@ -105,11 +93,12 @@ function createHoverPreview() {
         const localTime = (performance.now() - startedAt) % clip.duration;
         ctx.fillStyle = '#0b0b0b';
         ctx.fillRect(0, 0, width, height);
-        const step = width / PREVIEW_LEDS;
-        const radius = Math.min(step, height) * 0.32;
-        for (let i = 0; i < PREVIEW_LEDS; i++) {
+        const leds = Math.max(6, Math.round(width / (PREVIEW_LED_PITCH * (window.devicePixelRatio || 1))));
+        const step = width / leds;
+        const radius = Math.min(step, height) * 0.36;
+        for (let i = 0; i < leds; i++) {
             // Sample across the full strip so effect geometry matches the preview.
-            const ledIndex = Math.round((i + 0.5) * CONFIG.ledsPerTrack / PREVIEW_LEDS);
+            const ledIndex = Math.round((i + 0.5) * CONFIG.ledsPerTrack / leds);
             const { color, glow } = getActiveColor(clip, localTime, ledIndex);
             ctx.beginPath();
             ctx.arc(step * (i + 0.5), height / 2, radius, 0, Math.PI * 2);
