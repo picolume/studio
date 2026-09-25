@@ -27,4 +27,29 @@ describe('ThemeManager', () => {
         expect(localStorage.getItem('picolume:last-dark-theme')).toBe('frost');
         expect(onThemeChange).toHaveBeenLastCalledWith('frost');
     });
+
+    it('offers exactly the four supported themes', () => {
+        const manager = new ThemeManager();
+
+        expect(manager.getAvailableThemes()).toEqual([
+            { name: 'standard', isLight: false },
+            { name: 'frost', isLight: false },
+            { name: 'hc-dark', isLight: false },
+            { name: 'latte', isLight: true }
+        ]);
+    });
+
+    it('moves a saved retired theme to the closest supported one', () => {
+        localStorage.setItem('picolume:theme', 'daylight');
+        localStorage.setItem('picolume:last-dark-theme', 'nord');
+        const manager = new ThemeManager();
+        manager.init();
+
+        expect(document.documentElement.dataset.theme).toBe('latte');
+        expect(localStorage.getItem('picolume:theme')).toBe('latte');
+
+        manager.toggleLightDark();
+
+        expect(document.documentElement.dataset.theme).toBe('standard');
+    });
 });

@@ -11,13 +11,23 @@ export class ThemeManager {
 
         // Theme definitions
         this.DEFAULT_THEME = 'standard';
-        this.DEFAULT_LIGHT_THEME = 'daylight';
-        this.LIGHT_THEMES = new Set(['daylight', 'lilac', 'rose', 'latte']);
-        this.THEMES = new Set([
-            'standard', 'frost', 'daylight', 'lilac', 'rose', 'latte',
-            'aurora', 'nord', 'solarized', 'gruvbox',
-            'hc-dark', 'crimson', 'graphite', 'forest'
-        ]);
+        this.DEFAULT_LIGHT_THEME = 'latte';
+        this.LIGHT_THEMES = new Set(['latte']);
+        this.THEMES = new Set(['standard', 'frost', 'hc-dark', 'latte']);
+        // Themes that were retired, mapped to the closest one still offered so a
+        // saved preference doesn't silently jump between light and dark.
+        this.RETIRED_THEMES = {
+            daylight: 'latte',
+            lilac: 'latte',
+            rose: 'latte',
+            aurora: 'standard',
+            nord: 'standard',
+            solarized: 'standard',
+            gruvbox: 'standard',
+            crimson: 'standard',
+            graphite: 'standard',
+            forest: 'standard'
+        };
 
         // UI elements
         this.toggleButton = null;
@@ -69,7 +79,7 @@ export class ThemeManager {
      * @param {string} theme - Theme name
      */
     setTheme(theme) {
-        const resolved = this.THEMES.has(theme) ? theme : this.DEFAULT_THEME;
+        const resolved = this._resolve(theme) ?? this.DEFAULT_THEME;
         document.documentElement.dataset.theme = resolved;
 
         // Persist to localStorage
@@ -123,10 +133,16 @@ export class ThemeManager {
 
     // Private methods
 
+    /** Map a theme name (possibly retired) to one that exists, or null. */
+    _resolve(theme) {
+        if (this.THEMES.has(theme)) return theme;
+        return this.RETIRED_THEMES[theme] ?? null;
+    }
+
     _loadTheme() {
         try {
-            const raw = localStorage.getItem(this.STORAGE_KEY);
-            if (raw && this.THEMES.has(raw)) return raw;
+            const resolved = this._resolve(localStorage.getItem(this.STORAGE_KEY));
+            if (resolved) return resolved;
         } catch { /* ignore */ }
         return this.DEFAULT_THEME;
     }
@@ -139,8 +155,8 @@ export class ThemeManager {
 
     _loadLastDarkTheme() {
         try {
-            const raw = localStorage.getItem(this.LAST_DARK_KEY);
-            if (raw && this.THEMES.has(raw) && !this.LIGHT_THEMES.has(raw)) return raw;
+            const resolved = this._resolve(localStorage.getItem(this.LAST_DARK_KEY));
+            if (resolved && !this.LIGHT_THEMES.has(resolved)) return resolved;
         } catch { /* ignore */ }
         return this.DEFAULT_THEME;
     }
@@ -153,8 +169,8 @@ export class ThemeManager {
 
     _loadLastLightTheme() {
         try {
-            const raw = localStorage.getItem(this.LAST_LIGHT_KEY);
-            if (raw && this.LIGHT_THEMES.has(raw)) return raw;
+            const resolved = this._resolve(localStorage.getItem(this.LAST_LIGHT_KEY));
+            if (resolved && this.LIGHT_THEMES.has(resolved)) return resolved;
         } catch { /* ignore */ }
         return this.DEFAULT_LIGHT_THEME;
     }
