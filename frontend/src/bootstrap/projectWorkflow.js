@@ -199,15 +199,16 @@ export function setupProjectWorkflow(options = {}) {
         onSelectionChanged?.();
     };
 
-    if (els.btnNew) {
-        els.btnNew.onclick = async () => {
-            const result = await projectService.createNew(true);
-            if (result.success) {
-                errorHandler.success(result.message);
-                refreshUIForProject();
-            }
-        };
-    }
+    // Project actions are exposed as functions so the header buttons, the menu,
+    // and keyboard shortcuts all share one implementation (not every action has
+    // a header button).
+    const newProject = async () => {
+        const result = await projectService.createNew(true);
+        if (result.success) {
+            errorHandler.success(result.message);
+            refreshUIForProject();
+        }
+    };
 
     const notifySaveResult = (result) => {
         if (result.success) {
@@ -222,40 +223,32 @@ export function setupProjectWorkflow(options = {}) {
         }
     };
 
-    if (els.btnSave) {
-        els.btnSave.onclick = async () => {
-            notifySaveResult(await projectService.save());
-        };
-    }
+    const save = async () => {
+        notifySaveResult(await projectService.save());
+    };
 
-    if (els.btnSaveAs) {
-        els.btnSaveAs.onclick = async () => {
-            notifySaveResult(await projectService.save(null, true));
-        };
-    }
+    const saveAs = async () => {
+        notifySaveResult(await projectService.save(null, true));
+    };
 
-    if (els.btnOpen) {
-        els.btnOpen.onclick = async () => {
-            const result = await projectService.load();
-            if (result.success) {
-                errorHandler.success(result.message);
-                refreshUIForProject();
-            } else if (result.message !== 'Load cancelled') {
-                errorHandler.handle(result.message);
-            }
-        };
-    }
+    const openProject = async () => {
+        const result = await projectService.load();
+        if (result.success) {
+            errorHandler.success(result.message);
+            refreshUIForProject();
+        } else if (result.message !== 'Load cancelled') {
+            errorHandler.handle(result.message);
+        }
+    };
 
-    if (els.btnExportBin) {
-        els.btnExportBin.onclick = async () => {
-            const result = await projectService.exportBinary();
-            if (result.success) {
-                errorHandler.success(result.message);
-            } else {
-                errorHandler.handle(result.message);
-            }
-        };
-    }
+    const exportBinary = async () => {
+        const result = await projectService.exportBinary();
+        if (result.success) {
+            errorHandler.success(result.message);
+        } else {
+            errorHandler.handle(result.message);
+        }
+    };
 
     const appTitle = document.getElementById('app-title');
     if (appTitle && projectService?.backend?.kind === 'online') {
@@ -266,46 +259,55 @@ export function setupProjectWorkflow(options = {}) {
         });
     }
 
-    if (els.btnUpload) {
-        if (!projectService?.backend?.capabilities?.upload) {
-            els.btnUpload.disabled = true;
-            els.btnUpload.title = 'Upload requires the desktop app';
-            els.btnUpload.classList.add('opacity-50', 'cursor-not-allowed');
-        }
+    const upload = async () => {
+        if (uploadInProgress) return;
+        if (!projectService?.backend?.capabilities?.upload) return;
 
-        els.btnUpload.onclick = async () => {
-            if (uploadInProgress) return;
-            if (!projectService?.backend?.capabilities?.upload) return;
+        setUploadUiBusy(true);
+        await new Promise((resolve) => (
+            window.requestAnimationFrame ? window.requestAnimationFrame(resolve) : setTimeout(resolve, 0)
+        ));
 
-            setUploadUiBusy(true);
-            await new Promise((resolve) => (
-                window.requestAnimationFrame ? window.requestAnimationFrame(resolve) : setTimeout(resolve, 0)
-            ));
-
-            try {
-                const result = await projectService.uploadToDevice();
-                if (result.success) {
-                    errorHandler.success(result.message);
-                } else {
-                    errorHandler.handle(result.message);
-                }
-            } finally {
-                setUploadUiBusy(false);
+        try {
+            const result = await projectService.uploadToDevice();
+            if (result.success) {
+                errorHandler.success(result.message);
+            } else {
+                errorHandler.handle(result.message);
             }
-        };
+        } finally {
+            setUploadUiBusy(false);
+        }
+    };
+
+    const showProjectSettings = () => {
+        stateManager.set('selection', [], { skipHistory: true });
+        timeline.updateSelectionUI();
+        onSelectionChanged?.();
+        if (cueController.getSelectedCue()) {
+            cueController.selectCue(null);
+        }
+        timeline.populateInspector(null);
+        updateStatusBar();
+    };
+
+    if (els.btnUpload && !projectService?.backend?.capabilities?.upload) {
+        els.btnUpload.disabled = true;
+        els.btnUpload.title = 'Upload requires the desktop app';
     }
 
-    if (els.btnSettings) {
-        els.btnSettings.onclick = () => {
-            stateManager.set('selection', [], { skipHistory: true });
-            timeline.updateSelectionUI();
-            onSelectionChanged?.();
-            if (cueController.getSelectedCue()) {
-                cueController.selectCue(null);
-            }
-            timeline.populateInspector(null);
-            updateStatusBar();
-        };
+    const actions = { newProject, save, saveAs, openProject, exportBinary, upload, showProjectSettings };
+    const buttonActions = {
+        btnNew: newProject,
+        btnSave: save,
+        btnSaveAs: saveAs,
+        btnOpen: openProject,
+        btnExportBin: exportBinary,
+        btnUpload: upload,
+        btnSettings: showProjectSettings
+    };
+    for (const [key, action] of Object.entries(buttonActions)) {
+        if (els[key]) els[key].onclick = action;
     }
 
     subscribeAppEvent(appEvents, APP_EVENTS.TIMELINE_CHANGED, updateStatusBar);
@@ -317,6 +319,7 @@ export function setupProjectWorkflow(options = {}) {
     startPicoStatusPolling();
 
     return {
+        actions,
         refreshUIForProject,
         updateStatusBar
     };

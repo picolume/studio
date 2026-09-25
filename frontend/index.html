@@ -49,84 +49,69 @@
         </symbol>
     </svg>
 
-    <header class="h-14 bg-gradient-to-b from-[var(--ui-header-from)] to-[var(--ui-header-to)] border-b border-[var(--ui-panel-border)] flex items-center justify-between px-4 shrink-0" role="banner" style="--wails-draggable: drag;">
-        <div class="flex items-center gap-3" style="--wails-draggable: drag;">
+    <header class="app-header" role="banner" style="--wails-draggable: drag;">
+        <div class="app-header__start">
             <svg class="app-logo-svg" viewBox="0 0 512 512" aria-hidden="true" focusable="false">
                 <use href="#picolume-logo"></use>
             </svg>
-            <h1 id="app-title" class="font-bold text-lg tracking-wide text-[var(--ui-text-strong)]">PICOLUME STUDIO</h1>
+            <h1 id="app-title" class="app-title">PicoLume <span class="app-title__suffix">Studio</span></h1>
+
+            <div class="tool-group" role="group" aria-label="History" style="--wails-draggable: no-drag;">
+                <button id="btn-undo" class="tool-btn" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><i class="fas fa-undo" aria-hidden="true"></i></button>
+                <button id="btn-redo" class="tool-btn" title="Redo (Ctrl+Y)" aria-label="Redo" disabled><i class="fas fa-redo" aria-hidden="true"></i></button>
+            </div>
         </div>
 
-        <div class="flex items-center gap-4" style="--wails-draggable: no-drag;">
-            <div class="flex bg-[var(--ui-toolbar-bg)] rounded p-1" role="group">
-                <button id="btn-undo" class="w-8 h-7 hover:bg-[var(--ui-toolbar-hover-bg)] rounded text-[var(--ui-text-muted)] disabled:opacity-30 disabled:cursor-not-allowed" disabled><i class="fas fa-undo"></i></button>
-                <button id="btn-redo" class="w-8 h-7 hover:bg-[var(--ui-toolbar-hover-bg)] rounded text-[var(--ui-text-muted)] disabled:opacity-30 disabled:cursor-not-allowed" disabled><i class="fas fa-redo"></i></button>
+        <div class="app-header__center">
+            <div class="transport" role="group" aria-label="Playback" style="--wails-draggable: no-drag;">
+                <button id="btn-to-start" class="tool-btn" title="Go to start" aria-label="Go to start"><i class="fas fa-step-backward" aria-hidden="true"></i></button>
+                <button id="btn-play" class="tool-btn tool-btn--play" title="Play (Space)" aria-label="Play"><i class="fas fa-play" aria-hidden="true"></i></button>
+                <button id="btn-stop" class="tool-btn" title="Stop" aria-label="Stop"><i class="fas fa-stop" aria-hidden="true"></i></button>
+                <span id="time-display" class="time-readout" title="Playhead position">00:00.00</span>
             </div>
 
-            <div class="flex bg-[var(--ui-toolbar-bg)] rounded p-1" role="group">
-                <button id="btn-to-start" class="w-8 h-7 hover:bg-[var(--ui-toolbar-hover-bg)] rounded text-[var(--ui-text-muted)]"><i class="fas fa-step-backward"></i></button>
-                <button id="btn-play" class="w-10 h-7 hover:bg-[var(--ui-toolbar-hover-bg)] rounded text-[var(--ui-text-strong)]"><i class="fas fa-play"></i></button>
-                <button id="btn-stop" class="w-8 h-7 hover:bg-[var(--ui-toolbar-hover-bg)] rounded text-[var(--ui-text-muted)]"><i class="fas fa-stop"></i></button>
-            </div>
-
-            <div class="flex items-center gap-2 ml-2 mr-2 group">
-                <i id="vol-icon" class="fas fa-volume-up text-[var(--ui-text-subtle)] text-xs group-hover:text-[var(--ui-text)] w-5 text-center"></i>
-                <input type="range" id="vol-slider" min="0" max="1" step="0.01" value="1" class="w-20 h-1 bg-[var(--ui-border)] rounded-lg appearance-none cursor-pointer accent-green-500">
-            </div>
-
-            <div class="h-8 border-l border-[var(--ui-border)] mx-2"></div>
-            <span id="time-display" class="font-mono text-cyan-400 text-lg w-24 text-center">00:00.00</span>
+            <label class="volume" title="Volume" style="--wails-draggable: no-drag;">
+                <i id="vol-icon" class="fas fa-volume-up" aria-hidden="true"></i>
+                <input type="range" id="vol-slider" min="0" max="1" step="0.01" value="1" aria-label="Volume">
+            </label>
         </div>
 
-        <div class="flex items-center gap-2" style="--wails-draggable: no-drag;">
-            <div class="menu-bar">
-                <div class="menu-group" role="group" aria-label="Project">
-                    <button id="btn-upload" class="btn btn--success btn--wide">
-                        <i class="fas fa-microchip"></i><span>Upload</span>
-                    </button>
-                    <button id="btn-export-bin" class="btn btn--primary btn--wide">
-                        <i class="fas fa-download"></i><span>Export</span>
-                    </button>
-                    <button id="btn-new" class="btn btn--icon" title="New Project (Ctrl+N)">
-                        <i class="fas fa-file"></i>
-                    </button>
-                    <button id="btn-save" class="btn btn--icon" title="Save (Ctrl+S)">
-                        <i class="fas fa-save"></i>
-                    </button>
-                    <button id="btn-save-as" class="btn btn--icon" title="Save As (Ctrl+Shift+S)">
-                        <i class="fas fa-file-export"></i>
-                    </button>
-                    <button id="btn-open" class="btn btn--icon" title="Open Project (Ctrl+O)">
-                        <i class="fas fa-folder-open"></i>
-                    </button>
-                </div>
-                <div class="menu-sep" aria-hidden="true"></div>
+        <div class="app-header__end">
+            <div class="tool-group" role="group" aria-label="Project" style="--wails-draggable: no-drag;">
+                <button id="btn-open" class="tool-btn" title="Open Project (Ctrl+O)" aria-label="Open project"><i class="fas fa-folder-open" aria-hidden="true"></i></button>
+                <button id="btn-save" class="tool-btn" title="Save (Ctrl+S)" aria-label="Save project"><i class="fas fa-save" aria-hidden="true"></i></button>
+            </div>
 
-            <div class="menu-group" role="group" aria-label="Layout">
-                <button id="btn-toggle-palette" class="btn btn--icon btn--pane-toggle" aria-pressed="true" title="Toggle Palette (Alt+1)">
-                    <i class="fas fa-palette"></i>
+            <div class="header-actions" style="--wails-draggable: no-drag;">
+                <button id="btn-export-bin" class="btn" title="Export show.bin">
+                    <i class="fas fa-download" aria-hidden="true"></i><span class="btn__label">Export</span>
                 </button>
-                <button id="btn-toggle-preview" class="btn btn--icon btn--pane-toggle" aria-pressed="true" title="Toggle Preview (Alt+2)">
-                    <i class="fas fa-tv"></i>
-                </button>
-                <button id="btn-toggle-inspector" class="btn btn--icon btn--pane-toggle" aria-pressed="true" title="Toggle Inspector (Alt+3)">
-                    <i class="fas fa-sliders-h"></i>
-                </button>
-                <button id="btn-settings" class="btn btn--icon" title="Settings">
-                    <i class="fas fa-cog"></i>
+                <button id="btn-upload" class="btn btn--success" title="Upload show to PicoLume">
+                    <i class="fas fa-microchip" aria-hidden="true"></i><span class="btn__label">Upload</span>
                 </button>
             </div>
 
             <div class="menu-sep" aria-hidden="true"></div>
 
-            <div class="hamburger-menu" id="hamburger-menu">
-                <button id="btn-theme-toggle" class="btn btn--icon" title="Switch to light theme (Alt+T)" aria-pressed="false">
-                    <i class="fas fa-circle-half-stroke" aria-hidden="true"></i>
+            <div class="tool-group" role="group" aria-label="Panels" style="--wails-draggable: no-drag;">
+                <button id="btn-toggle-palette" class="tool-btn tool-btn--toggle" aria-pressed="true" title="Effect Palette (Alt+1)" aria-label="Effect palette">
+                    <i class="fas fa-palette" aria-hidden="true"></i>
                 </button>
-                <button id="btn-hamburger" class="btn btn--icon" title="Menu" aria-expanded="false" aria-haspopup="true">
-                    <i class="fas fa-bars"></i>
+                <button id="btn-toggle-preview" class="tool-btn tool-btn--toggle" aria-pressed="true" title="Preview (Alt+2)" aria-label="Preview">
+                    <i class="fas fa-tv" aria-hidden="true"></i>
+                </button>
+                <button id="btn-toggle-inspector" class="tool-btn tool-btn--toggle" aria-pressed="true" title="Inspector (Alt+3)" aria-label="Inspector">
+                    <i class="fas fa-sliders-h" aria-hidden="true"></i>
                 </button>
             </div>
+
+            <div class="tool-group" id="hamburger-menu" style="--wails-draggable: no-drag;">
+                <button id="btn-theme-toggle" class="tool-btn" title="Switch to light theme (Alt+T)" aria-label="Toggle light/dark theme" aria-pressed="false">
+                    <i class="fas fa-circle-half-stroke" aria-hidden="true"></i>
+                </button>
+                <button id="btn-hamburger" class="tool-btn" title="Menu" aria-label="Menu" aria-expanded="false" aria-haspopup="true">
+                    <i class="fas fa-bars" aria-hidden="true"></i>
+                </button>
             </div>
 
             <div id="window-controls" class="window-controls" aria-label="Window controls" style="--wails-draggable: no-drag;" hidden>

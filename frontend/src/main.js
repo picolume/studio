@@ -58,14 +58,17 @@ window.addEventListener('DOMContentLoaded', async () => {
         els
     });
 
+    // Assigned once setupProjectWorkflow runs; menu items can't fire before then.
+    let projectActions = null;
+
     const menuActionHandlers = {
-        'new': () => els.btnNew?.click(),
-        'open': () => els.btnOpen?.click(),
-        'save': () => els.btnSave?.click(),
-        'save-as': () => els.btnSaveAs?.click(),
-        'export': () => els.btnExportBin?.click(),
-        'upload': () => els.btnUpload?.click(),
-        'settings': () => els.btnSettings?.click(),
+        'new': () => projectActions?.newProject(),
+        'open': () => projectActions?.openProject(),
+        'save': () => projectActions?.save(),
+        'save-as': () => projectActions?.saveAs(),
+        'export': () => projectActions?.exportBinary(),
+        'upload': () => projectActions?.upload(),
+        'settings': () => projectActions?.showProjectSettings(),
         'about': () => shell.setAboutOpen(true),
         'inspect': () => shell.binaryInspector?.open(),
         'manual': () => shell.setManualOpen(true),
@@ -116,7 +119,7 @@ window.addEventListener('DOMContentLoaded', async () => {
 
     const { updateClipboardUI } = timelineUi;
 
-    setupProjectWorkflow({
+    ({ actions: projectActions } = setupProjectWorkflow({
         appEvents,
         stateManager,
         projectService,
@@ -127,7 +130,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         showConfirm,
         formatPicoStatus,
         onSelectionChanged: updateClipboardUI
-    });
+    }));
 
     if (els.btnUndo) {
         els.btnUndo.onclick = () => {
@@ -165,7 +168,11 @@ window.addEventListener('DOMContentLoaded', async () => {
             togglePane: shell.togglePane,
             onBuildTimeline: () => buildTimeline(),
             onUpdateSelectionUI: () => populateInspectorFromSelection(),
-            onUpdateClipboardUI: () => updateClipboardUI()
+            onUpdateClipboardUI: () => updateClipboardUI(),
+            onNewProject: projectActions.newProject,
+            onOpenProject: projectActions.openProject,
+            onSave: projectActions.save,
+            onSaveAs: projectActions.saveAs
         }
     });
 
@@ -546,15 +553,22 @@ function setupLayoutShell({ stateManager, timeline, themeManager, appEvents, els
 }
 
 function setupTransportControls({ stateManager, audioService, timelineController, els, updateGridBackground }) {
+    const showPlaying = (playing) => {
+        if (!els.btnPlay) return;
+        els.btnPlay.innerHTML = `<i class="fas ${playing ? 'fa-pause' : 'fa-play'}" aria-hidden="true"></i>`;
+        els.btnPlay.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+        els.btnPlay.title = playing ? 'Pause (Space)' : 'Play (Space)';
+    };
+
     if (els.btnPlay) {
         els.btnPlay.onclick = async () => {
             if (stateManager.get('playback.isPlaying')) {
                 audioService.stopPlayback();
-                els.btnPlay.innerHTML = '<i class="fas fa-play"></i>';
+                showPlaying(false);
                 return;
             }
             await audioService.startPlayback();
-            els.btnPlay.innerHTML = '<i class="fas fa-pause"></i>';
+            showPlaying(true);
             startAnimationLoop();
         };
     }
@@ -563,7 +577,7 @@ function setupTransportControls({ stateManager, audioService, timelineController
         els.btnStop.onclick = () => {
             audioService.stopPlayback();
             timelineController.setCurrentTime(0);
-            if (els.btnPlay) els.btnPlay.innerHTML = '<i class="fas fa-play"></i>';
+            showPlaying(false);
         };
     }
 
@@ -579,13 +593,8 @@ function setupTransportControls({ stateManager, audioService, timelineController
             audioService.setVolume(volume);
             const icon = document.getElementById('vol-icon');
             if (!icon) return;
-            if (volume === 0) {
-                icon.className = 'fas fa-volume-mute text-[var(--ui-text-subtle)] text-xs group-hover:text-[var(--ui-text)] w-5 text-center';
-            } else if (volume < 0.5) {
-                icon.className = 'fas fa-volume-down text-[var(--ui-text-subtle)] text-xs group-hover:text-[var(--ui-text)] w-5 text-center';
-            } else {
-                icon.className = 'fas fa-volume-up text-[var(--ui-text-subtle)] text-xs group-hover:text-[var(--ui-text)] w-5 text-center';
-            }
+            const glyph = volume === 0 ? 'fa-volume-mute' : volume < 0.5 ? 'fa-volume-down' : 'fa-volume-up';
+            icon.className = `fas ${glyph}`;
         });
     }
 
@@ -663,7 +672,7 @@ function setupTransportControls({ stateManager, audioService, timelineController
 
                 if (currentTime >= stateManager.get('project.duration')) {
                     audioService.stopPlayback();
-                    if (els.btnPlay) els.btnPlay.innerHTML = '<i class="fas fa-play"></i>';
+                    showPlaying(false);
                     return;
                 }
             }

@@ -447,11 +447,6 @@ body {
     accent-color: var(--accent) !important;
 }
 
-:root[data-theme="frost"] .btn.btn--icon.btn--pane-toggle[aria-pressed="false"] {
-    border-color: color-mix(in srgb, var(--accent) 48%, transparent);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent);
-}
-
 :root[data-theme="frost"] .btn:focus-visible {
     outline-color: color-mix(in srgb, var(--accent) 42%, transparent);
 }
@@ -478,6 +473,8 @@ body {
 }
 
 :root[data-theme="frost"] .btn,
+:root[data-theme="frost"] .tool-group,
+:root[data-theme="frost"] .transport,
 :root[data-theme="frost"] .window-controls,
 :root[data-theme="frost"] .palette-item,
 :root[data-theme="frost"] .inspector-panel,
@@ -678,10 +675,105 @@ body {
     border-top: 2px solid var(--accent);
 }
 
-/* Menu Bar */
-.menu-bar { display: flex; align-items: center; gap: 12px; }
-.menu-group { display: inline-flex; align-items: center; gap: 8px; }
+/* App Header */
+.app-header {
+    height: 52px;
+    flex-shrink: 0;
+    /* Equal flexible side columns keep playback centred on the window; when a
+       side cluster outgrows its share it takes more room instead of overlapping. */
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+    align-items: center;
+    gap: 16px;
+    padding: 0 12px;
+    background: linear-gradient(to bottom, var(--ui-header-from), var(--ui-header-to));
+    border-bottom: 1px solid var(--ui-panel-border);
+}
+.app-header__start,
+.app-header__center,
+.app-header__end { display: flex; align-items: center; gap: 10px; }
+.app-header__center { gap: 16px; }
+.app-header__end { justify-content: flex-end; }
+
+.app-title {
+    margin-right: 6px;
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--ui-text-strong);
+}
+.app-title__suffix { font-weight: 400; color: var(--ui-text-subtle); }
+
+/* Segmented icon-button groups (history, playback, project, panels) */
+.tool-group,
+.transport {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 7px;
+    background: var(--ui-toolbar-bg);
+    border: 1px solid color-mix(in srgb, var(--ui-border) 55%, transparent);
+}
+.tool-btn {
+    width: 30px;
+    height: 26px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--ui-text-muted);
+    font-size: 13px;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+}
+.tool-btn:hover:not(:disabled) { background: var(--ui-toolbar-hover-bg); color: var(--ui-text-strong); }
+.tool-btn:active:not(:disabled) { transform: translateY(1px); }
+.tool-btn:disabled { opacity: .35; cursor: not-allowed; }
+.tool-btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 1px; }
+.tool-btn--play { width: 36px; color: var(--ui-text-strong); }
+/* Panel toggles: lit while the panel is showing. */
+.tool-btn--toggle[aria-pressed="true"] { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.tool-btn--toggle[aria-pressed="false"] { color: var(--ui-text-faint); }
+
+.time-readout {
+    min-width: 92px;
+    margin-left: 4px;
+    padding: 0 8px 0 10px;
+    border-left: 1px solid color-mix(in srgb, var(--ui-border) 70%, transparent);
+    font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    color: var(--accent-text);
+}
+
+.volume { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ui-text-subtle); cursor: pointer; }
+.volume:hover { color: var(--ui-text); }
+.volume i { width: 16px; text-align: center; }
+.volume input { width: 80px; accent-color: var(--accent); cursor: pointer; }
+
+.header-actions { display: flex; gap: 8px; }
+.header-actions .btn { min-width: 92px; }
+
 .menu-sep { width: 1px; height: 28px; background: var(--menu-sep-color); }
+
+/* The default window is 1280px wide and the desktop build adds window controls,
+   so shed the least important pieces first as space runs out. */
+@media (max-width: 1360px) {
+    .volume input { width: 56px; }
+}
+@media (max-width: 1180px) {
+    .app-title { display: none; }
+    .header-actions .btn { min-width: 0; width: 30px; padding: 0; }
+    .header-actions .btn__label { display: none; }
+}
+@media (max-width: 900px) {
+    .volume { display: none; }
+}
 
 .btn {
     height: 30px;
@@ -782,11 +874,7 @@ body.window--maximised .window-resize-handle { display: none; }
 .btn--wide { width: 128px; }
 .btn--md   { width: 96px; }
 
-.btn.btn--icon.btn--pane-toggle[aria-pressed="false"] {
-    border-color: rgba(34, 211, 238, 0.75);
-    box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.25);
-}
-.btn:focus-visible { outline: 2px solid rgba(34, 211, 238, 0.45); outline-offset: 2px; }
+.btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; }
 
 /* Manual Modal */
 .modal-overlay {
@@ -1244,13 +1332,6 @@ body.window--maximised .window-resize-handle { display: none; }
 }
 
 /* Hamburger Menu */
-.hamburger-menu {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
 .hamburger-dropdown {
     position: absolute;
     top: calc(100% + 8px);

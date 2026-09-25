@@ -23,7 +23,11 @@ export class KeyboardController {
             onBuildTimeline: null,
             onUpdateSelectionUI: null,
             togglePane: null,
-            closeModal: null
+            closeModal: null,
+            onNewProject: null,
+            onOpenProject: null,
+            onSave: null,
+            onSaveAs: null
         };
 
         // Track active modals
@@ -129,22 +133,22 @@ export class KeyboardController {
                 case 's':
                     e.preventDefault();
                     if (shift) {
-                        this.elements.btnSaveAs?.click();
+                        this._callbacks.onSaveAs?.();
                     } else {
-                        this.elements.btnSave?.click();
+                        this._callbacks.onSave?.();
                     }
                     return;
 
                 // Ctrl+N: New
                 case 'n':
                     e.preventDefault();
-                    this.elements.btnNew?.click();
+                    this._callbacks.onNewProject?.();
                     return;
 
                 // Ctrl+O: Open
                 case 'o':
                     e.preventDefault();
-                    this.elements.btnOpen?.click();
+                    this._callbacks.onOpenProject?.();
                     return;
 
                 // Ctrl+C: Copy (when not typing)
