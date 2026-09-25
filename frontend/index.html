@@ -142,25 +142,9 @@
                     <span class="truncate">Effect Palette</span>
                 </div>
             </div>
-            <div class="p-3 overflow-y-auto flex-1" id="palette-container">
-                <div class="text-xs text-[var(--ui-text-faint)] mb-2 italic">Drag to LED Tracks</div>
-
-                <div class="palette-item" draggable="true" data-type="solid"><div class="w-6 h-6 rounded bg-solid"></div><div><div class="text-sm font-medium">Solid Color</div><div class="text-xs text-[var(--ui-text-subtle)]">Static color</div></div></div>
-                <div class="palette-item" draggable="true" data-type="flash"><div class="w-6 h-6 rounded bg-flash"></div><div><div class="text-sm font-medium">Camera Flash</div><div class="text-xs text-[var(--ui-text-subtle)]">Quick White Bursts</div></div></div>
-                <div class="palette-item" draggable="true" data-type="strobe"><div class="w-6 h-6 rounded bg-strobe"></div><div><div class="text-sm font-medium">Strobe</div><div class="text-xs text-[var(--ui-text-subtle)]">Rapid flashing</div></div></div>
-                <div class="palette-item" draggable="true" data-type="wipe"><div class="w-6 h-6 rounded bg-wipe"></div><div><div class="text-sm font-medium">Wipe</div><div class="text-xs text-[var(--ui-text-subtle)]">Linear fill</div></div></div>
-                <div class="palette-item" draggable="true" data-type="chase"><div class="w-6 h-6 rounded bg-chase"></div><div><div class="text-sm font-medium">Chase</div><div class="text-xs text-[var(--ui-text-subtle)]">Moving segment</div></div></div>
-                <div class="palette-item" draggable="true" data-type="rainbow"><div class="w-6 h-6 rounded bg-rainbow"></div><div><div class="text-sm font-medium">Rainbow</div><div class="text-xs text-[var(--ui-text-subtle)]">Moving hue shift</div></div></div>
-                <div class="palette-item" draggable="true" data-type="scanner"><div class="w-6 h-6 rounded bg-scanner"></div><div><div class="text-sm font-medium">Scanner</div><div class="text-xs text-[var(--ui-text-subtle)]">Bouncing eye</div></div></div>
-                <div class="palette-item" draggable="true" data-type="meteor"><div class="w-6 h-6 rounded bg-meteor"></div><div><div class="text-sm font-medium">Meteor</div><div class="text-xs text-[var(--ui-text-subtle)]">Trail projectile</div></div></div>
-                <div class="palette-item" draggable="true" data-type="fire"><div class="w-6 h-6 rounded bg-fire"></div><div><div class="text-sm font-medium">Fire</div><div class="text-xs text-[var(--ui-text-subtle)]">Heat flicker</div></div></div>
-                <div class="palette-item" draggable="true" data-type="breathe"><div class="w-6 h-6 rounded bg-breathe"></div><div><div class="text-sm font-medium">Breathe</div><div class="text-xs text-[var(--ui-text-subtle)]">Pulse in/out</div></div></div>
-                <div class="palette-item" draggable="true" data-type="heartbeat"><div class="w-6 h-6 rounded bg-heartbeat"></div><div><div class="text-sm font-medium">Heartbeat</div><div class="text-xs text-[var(--ui-text-subtle)]">Double pulse rhythm</div></div></div>
-                <div class="palette-item" draggable="true" data-type="sparkle"><div class="w-6 h-6 rounded bg-sparkle"></div><div><div class="text-sm font-medium">Sparkle</div><div class="text-xs text-[var(--ui-text-subtle)]">Random glitters</div></div></div>
-                <div class="palette-item" draggable="true" data-type="glitch"><div class="w-6 h-6 rounded bg-glitch"></div><div><div class="text-sm font-medium">Glitch</div><div class="text-xs text-[var(--ui-text-subtle)]">Digital noise</div></div></div>
-                <div class="palette-item" draggable="true" data-type="energy"><div class="w-6 h-6 rounded bg-energy"></div><div><div class="text-sm font-medium">Energy</div><div class="text-xs text-[var(--ui-text-subtle)]">Flowing plasma</div></div></div>
-                <div class="palette-item" draggable="true" data-type="alternate"><div class="w-6 h-6 rounded bg-alternate"></div><div><div class="text-sm font-medium">Alternate</div><div class="text-xs text-[var(--ui-text-subtle)]">ABAB Pattern</div></div></div>
-                <div class="palette-item" draggable="true" data-type="rainbowHold" role="listitem" tabindex="0"><div class="w-6 h-6 rounded bg-rainbow" style="opacity: 0.5;"></div><div><div class="text-sm font-medium">Rainbow Hold</div><div class="text-xs text-[var(--ui-text-subtle)]">Static rainbow</div></div></div>
+            <div class="p-3 overflow-y-auto flex-1">
+                <p class="palette-hint">Click to add at the playhead, or drag onto an LED track.</p>
+                <div id="palette-container" aria-label="Effects"></div>
             </div>
         </div>
 
@@ -190,9 +174,9 @@
                     <button id="btn-add-track-led" class="text-xs bg-cyan-900/50 hover:bg-cyan-800 px-2 py-1 rounded text-cyan-200 border border-cyan-900"><i class="fas fa-plus mr-1"></i> LED Track</button>
                     <button id="btn-add-track-audio" class="text-xs bg-orange-900/50 hover:bg-orange-800 px-2 py-1 rounded text-orange-200 border border-orange-900"><i class="fas fa-music mr-1"></i> Audio Track</button>
                     <div class="border-l border-[var(--ui-border)] pl-2 ml-1 flex gap-1">
-                        <button id="btn-copy" class="text-xs bg-[var(--ui-toolbar-hover-bg)] hover:bg-[var(--ui-border)] px-2 py-1 rounded text-[var(--ui-text)] disabled:opacity-30" disabled><i class="fas fa-copy"></i></button>
-                        <button id="btn-paste" class="text-xs bg-[var(--ui-toolbar-hover-bg)] hover:bg-[var(--ui-border)] px-2 py-1 rounded text-[var(--ui-text)] disabled:opacity-30" disabled><i class="fas fa-paste"></i></button>
-                        <button id="btn-duplicate" class="text-xs bg-[var(--ui-toolbar-hover-bg)] hover:bg-[var(--ui-border)] px-2 py-1 rounded text-[var(--ui-text)] disabled:opacity-30" disabled><i class="fas fa-clone"></i></button>
+                        <button id="btn-copy" title="Copy (Ctrl+C)" aria-label="Copy" class="text-xs bg-[var(--ui-toolbar-hover-bg)] hover:bg-[var(--ui-border)] px-2 py-1 rounded text-[var(--ui-text)] disabled:opacity-30" disabled><i class="fas fa-copy"></i></button>
+                        <button id="btn-paste" title="Paste (Ctrl+V)" aria-label="Paste" class="text-xs bg-[var(--ui-toolbar-hover-bg)] hover:bg-[var(--ui-border)] px-2 py-1 rounded text-[var(--ui-text)] disabled:opacity-30" disabled><i class="fas fa-paste"></i></button>
+                        <button id="btn-duplicate" title="Duplicate (Ctrl+D)" aria-label="Duplicate" class="text-xs bg-[var(--ui-toolbar-hover-bg)] hover:bg-[var(--ui-border)] px-2 py-1 rounded text-[var(--ui-text)] disabled:opacity-30" disabled><i class="fas fa-clone"></i></button>
                     </div>
                 </div>
 

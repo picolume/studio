@@ -5,6 +5,7 @@ import { createTimelineModule } from './timeline.js';
 import { setupProjectWorkflow } from './bootstrap/projectWorkflow.js';
 import { setupTimelineInteractions } from './bootstrap/timelineInteractions.js';
 import { initBinaryInspector } from './ui/BinaryInspector.js';
+import { renderEffectPalette } from './views/EffectPalette.js';
 
 let stateManager, audioService, projectService, timelineController, undoController, errorHandler;
 
@@ -96,16 +97,6 @@ window.addEventListener('DOMContentLoaded', async () => {
         actionHandlers: menuActionHandlers
     });
 
-    document.querySelectorAll('.palette-item').forEach(item => {
-        item.addEventListener('dragstart', (e) => {
-            const type = item.dataset.type;
-            if (!type) return;
-            e.dataTransfer.setData('type', type);
-            e.dataTransfer.setData('text/plain', type);
-            e.dataTransfer.effectAllowed = 'copy';
-        });
-    });
-
     const timelineUi = setupTimelineInteractions({
         appEvents,
         stateManager,
@@ -115,6 +106,10 @@ window.addEventListener('DOMContentLoaded', async () => {
         errorHandler,
         els,
         timeline
+    });
+
+    renderEffectPalette(document.getElementById('palette-container'), {
+        onAdd: (type, options) => timelineUi.addEffectAtPlayhead(type, options)
     });
 
     const { updateClipboardUI } = timelineUi;

@@ -1,4 +1,6 @@
-import { CONFIG, getSnappedTime } from '../utils.js';
+import { CONFIG, getSnappedTime, formatTime } from '../utils.js';
+import { effectLabel } from '../views/clipAppearance.js';
+import { createEffectProps } from '../core/effects.js';
 import { APP_EVENTS, emitAppEvent, subscribeAppEvent } from '../core/AppEventHub.js';
 
 export function setupTimelineInteractions(options = {}) {
@@ -299,11 +301,19 @@ export function setupTimelineInteractions(options = {}) {
         const scrollLeft = els.timelineScroll?.scrollLeft || 0;
         const x = event.clientX - (scrollRect?.left || 0) + scrollLeft;
         const zoom = stateManager.get('ui.zoom');
-        let startTime = Math.max(0, (x / zoom) * 1000);
 
+        addEffectClip(trackId, type, (x / zoom) * 1000);
+    });
+
+    /**
+     * Add an effect clip to a track at (or just after) the requested time:
+     * snapped to the grid, then nudged past any clips it would overlap.
+     * @returns {object|null} The new clip, or null if it couldn't be added
+     */
+    function addEffectClip(trackId, type, requestedStart) {
         const snapEnabled = stateManager.get('ui.snapEnabled');
         const gridSize = stateManager.get('ui.gridSize');
-        startTime = getSnappedTime(startTime, { snapEnabled, gridSize });
+        let startTime = getSnappedTime(Math.max(0, requestedStart), { snapEnabled, gridSize });
 
         const track = stateManager.get('project.tracks')?.find(t => t.id === trackId);
         const newClipDuration = CONFIG.defaultDuration;
@@ -339,10 +349,39 @@ export function setupTimelineInteractions(options = {}) {
 
         const clip = createDefaultClip(type, startTime);
         const result = timelineController.addClip(trackId, clip);
-        if (!result?.success) return;
+        if (!result?.success) return null;
 
         timeline.selectClip(clip.id);
-    });
+        return clip;
+    }
+
+    /**
+     * Click/keyboard alternative to dragging from the palette: add the effect
+     * at the playhead on the selected clip's LED track, or the first LED track.
+     * @param {string} type - Effect type
+     * @param {{focus?: boolean}} options - Focus the new clip (keyboard users)
+     */
+    function addEffectAtPlayhead(type, { focus = false } = {}) {
+        const tracks = stateManager.get('project.tracks') || [];
+        const selectedId = (stateManager.get('selection') || [])[0];
+        const selectedTrack = selectedId
+            ? tracks.find(t => t.type === 'led' && t.clips.some(c => c.id === selectedId))
+            : null;
+        const track = selectedTrack || tracks.find(t => t.type === 'led');
+        if (!track) {
+            errorHandler.warning('Add an LED track first');
+            return null;
+        }
+
+        const clip = addEffectClip(track.id, type, stateManager.get('playback.currentTime') || 0);
+        if (!clip) return null;
+
+        const el = document.getElementById(`clip-${clip.id}`);
+        el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+        if (focus) el?.focus({ preventScroll: true });
+        errorHandler.success(`Added ${effectLabel(type)} to ${track.label || 'LED track'} at ${formatTime(clip.startTime)}`);
+        return clip;
+    }
 
     const handleScrub = (e) => {
         if (e.target.closest('.clip') || e.target.closest('.clip-handle')) return;
@@ -633,37 +672,19 @@ export function setupTimelineInteractions(options = {}) {
     });
 
     function createDefaultClip(type, startTime) {
-        const defaultProps = {
-            solid: { color: '#ff0000' },
-            flash: { color: '#ffffff' },
-            strobe: { color: '#ff0000', rate: 10 },
-            rainbow: { speed: 1, frequency: 1 },
-            rainbowHold: { frequency: 1 },
-            chase: { color: '#00ff00', speed: 1, width: 0.1, reverse: false },
-            wipe: { color: '#0000ff', reverse: false },
-            scanner: { color: '#ff00ff', speed: 1, width: 0.1 },
-            meteor: { color: '#ffaa00', speed: 1, tailLen: 0.3, reverse: false },
-            fire: {},
-            sparkle: { color: '#0000ff', density: 0.3 },
-            glitch: { color: '#ff0000', color2: '#00ff00', amount: 0.2 },
-            breathe: { color: '#00ffff', speed: 1 },
-            heartbeat: { color: '#ff0000', speed: 1 },
-            alternate: { colorA: '#ff0000', colorB: '#0000ff' },
-            energy: { color: '#ff00ff', color2: '#00ffff', speed: 1 }
-        };
-
         return {
             id: `c${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
             type,
             startTime,
             duration: CONFIG.defaultDuration,
-            props: defaultProps[type] || {}
+            props: createEffectProps(type)
         };
     }
 
     updateClipboardUI();
 
     return {
-        updateClipboardUI
+        updateClipboardUI,
+        addEffectAtPlayhead
     };
 }

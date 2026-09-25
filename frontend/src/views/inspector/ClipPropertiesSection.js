@@ -1,5 +1,6 @@
 import { formatTime, parseTime } from '../../utils.js';
 import { APP_EVENTS } from '../../core/AppEventHub.js';
+import { effectLabel } from '../clipAppearance.js';
 
 export function renderClipProperties(container, clipId, project, context) {
     let clip = null;
@@ -21,7 +22,7 @@ export function renderClipProperties(container, clipId, project, context) {
 
     const header = document.createElement('div');
     header.className = 'font-bold text-[var(--ui-text-strong)] mb-4 border-b border-[var(--ui-border)] pb-2';
-    header.textContent = `${String(clip.type || '').toUpperCase()} CLIP`;
+    header.textContent = clip.type === 'audio' ? 'Audio Clip' : `${effectLabel(clip.type)} Clip`;
     container.innerHTML = '';
     container.appendChild(header);
 

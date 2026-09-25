@@ -1,5 +1,6 @@
 import { getSnappedTime, formatTime, showConfirm } from '../utils.js';
 import { APP_EVENTS, emitAppEvent } from '../core/AppEventHub.js';
+import { getClipAppearance, effectLabel } from './clipAppearance.js';
 
 // Cue marker colors
 const CUE_COLORS = {
@@ -211,16 +212,18 @@ export class TimelineRenderer {
         el.dataset.clipId = clip.id;
         const selection = this.stateManager.get('selection') || [];
         const isSelected = selection.includes(clip.id);
-        el.className = `clip ${clip.type === 'audio' ? 'audio-clip' : 'bg-' + clip.type} ${isSelected ? 'selected' : ''}`;
+        el.className = `clip ${clip.type === 'audio' ? 'audio-clip' : 'clip--led'} ${isSelected ? 'selected' : ''}`;
         if (clip.type === 'audio') {
             el.style.background = 'var(--ui-audio-clip-bg)';
+        } else {
+            el.style.background = getClipAppearance(clip, zoom).background;
         }
         el.innerHTML = `<div class="clip-handle left"></div><div class="clip-handle right"></div>`;
 
         // Accessibility: Make clip focusable and add ARIA attributes
         el.setAttribute('tabindex', '0');
         el.setAttribute('role', 'button');
-        el.setAttribute('aria-label', `${clip.type} clip at ${Math.floor(clip.startTime / 1000)} seconds, duration ${Math.floor(clip.duration / 1000)} seconds${isSelected ? ', selected' : ''}`);
+        el.setAttribute('aria-label', `${clip.type === 'audio' ? 'Audio' : effectLabel(clip.type)} clip at ${Math.floor(clip.startTime / 1000)} seconds, duration ${Math.floor(clip.duration / 1000)} seconds${isSelected ? ', selected' : ''}`);
         el.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
 
         if (clip.type === 'audio') {
@@ -243,7 +246,10 @@ export class TimelineRenderer {
                 this.drawClipWaveform(cvs, assets[clip.bufferId], waveformColor, clip.duration);
             }
         } else {
-            el.appendChild(document.createTextNode(clip.type.toUpperCase()));
+            const name = document.createElement('span');
+            name.className = 'clip-name';
+            name.textContent = effectLabel(clip.type);
+            el.appendChild(name);
         }
         el.onmousedown = (e) => {
             e.stopPropagation();
