@@ -10,6 +10,7 @@ export function createTimelineModule(injected = {}) {
         timelineController: injected.timelineController ?? null,
         cueController: injected.cueController ?? null,
         audioService: injected.audioService ?? null,
+        projectService: injected.projectService ?? null,
         errorHandler: injected.errorHandler ?? null,
         appEvents: injected.appEvents ?? null,
         elements: injected.elements ?? injected.els ?? {},

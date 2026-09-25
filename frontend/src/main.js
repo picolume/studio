@@ -31,6 +31,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         timelineController,
         cueController,
         audioService,
+        projectService,
         errorHandler,
         appEvents,
         elements: els
@@ -295,18 +296,6 @@ function setupLayoutShell({ stateManager, timeline, themeManager, appEvents, els
     const aboutVersion = document.getElementById('about-version');
     const aboutWailsVersion = document.getElementById('about-wails-version');
 
-    const readCssPx = (name, fallback) => {
-        const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-        const parsed = parseFloat(raw);
-        return Number.isFinite(parsed) ? parsed : fallback;
-    };
-
-    const UI_DEFAULTS = {
-        paletteWidth: readCssPx('--palette-width', 256),
-        inspectorWidth: readCssPx('--inspector-width', 320),
-        previewHeight: readCssPx('--preview-height', 256),
-    };
-
     let UI_LAYOUT = {
         paletteOpen: true,
         previewOpen: true,
@@ -338,12 +327,20 @@ function setupLayoutShell({ stateManager, timeline, themeManager, appEvents, els
         pane.setAttribute('aria-hidden', String(!open));
     };
 
-    const applyLayout = () => {
+    // Only override the stylesheet sizes when a pane is closed (or the preview was
+    // resized by hand); otherwise leave them to CSS so the responsive breakpoints
+    // keep working as the window is resized.
+    const setRootSize = (name, value) => {
         const rootStyle = document.documentElement.style;
-        rootStyle.setProperty('--palette-width', UI_LAYOUT.paletteOpen ? `${UI_DEFAULTS.paletteWidth}px` : '0px');
-        rootStyle.setProperty('--inspector-width', UI_LAYOUT.inspectorOpen ? `${UI_DEFAULTS.inspectorWidth}px` : '0px');
-        const previewHeight = UI_LAYOUT.previewHeight ?? UI_DEFAULTS.previewHeight;
-        rootStyle.setProperty('--preview-height', UI_LAYOUT.previewOpen ? `${previewHeight}px` : '0px');
+        if (value == null) rootStyle.removeProperty(name);
+        else rootStyle.setProperty(name, value);
+    };
+
+    const applyLayout = () => {
+        setRootSize('--palette-width', UI_LAYOUT.paletteOpen ? null : '0px');
+        setRootSize('--inspector-width', UI_LAYOUT.inspectorOpen ? null : '0px');
+        const previewHeight = UI_LAYOUT.previewHeight != null ? `${UI_LAYOUT.previewHeight}px` : null;
+        setRootSize('--preview-height', UI_LAYOUT.previewOpen ? previewHeight : '0px');
 
         setPressed(btnTogglePalette, UI_LAYOUT.paletteOpen);
         setPressed(btnTogglePreview, UI_LAYOUT.previewOpen);
@@ -508,7 +505,7 @@ function setupLayoutShell({ stateManager, timeline, themeManager, appEvents, els
 
     previewResizeHandle?.addEventListener('mousedown', (e) => {
         if (!panePreview || !UI_LAYOUT.previewOpen) return;
-        const currentHeight = UI_LAYOUT.previewHeight ?? UI_DEFAULTS.previewHeight;
+        const currentHeight = UI_LAYOUT.previewHeight ?? panePreview.getBoundingClientRect().height;
         previewResizeState = { startY: e.clientY, startHeight: currentHeight };
         previewResizeHandle.classList.add('dragging');
         document.body.style.cursor = 'ns-resize';

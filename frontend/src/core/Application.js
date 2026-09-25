@@ -203,11 +203,11 @@ export class Application {
         };
 
         const canAutoSaveNow = () => {
-            if (!this.projectService?.backend?.capabilities?.fileIO) return false;
+            if (!this.projectService) return false;
             if (this.stateManager.get('autoSaveEnabled') !== true) return false;
             if (this.stateManager.get('isDirty') !== true) return false;
-            const filePath = this.stateManager.get('filePath');
-            return Boolean(filePath);
+            // A blocked save would fail and reschedule itself every debounce tick.
+            return this.projectService.getAutoSaveBlocker() === null;
         };
 
         const runAutoSave = async () => {

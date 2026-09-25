@@ -228,4 +228,16 @@ describe('ProjectService', () => {
             message: 'Success! Uploaded 42 events to E:/. Manual eject required.'
         });
     });
+
+    it('reports why auto-save cannot run yet', () => {
+        stateManager.update(draft => { draft.filePath = null; }, { skipHistory: true });
+        expect(service.getAutoSaveBlocker()).toBe('Starts after the project is first saved.');
+
+        stateManager.update(draft => { draft.filePath = 'show.lum'; }, { skipHistory: true });
+        expect(service.getAutoSaveBlocker()).toBeNull();
+
+        backend.autoSaveBlocker = vi.fn(() => 'No handle');
+        expect(service.getAutoSaveBlocker()).toBe('No handle');
+        expect(backend.autoSaveBlocker).toHaveBeenCalledWith('show.lum');
+    });
 });

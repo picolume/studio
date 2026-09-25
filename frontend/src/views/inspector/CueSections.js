@@ -66,7 +66,7 @@ export function renderCueSection(container, project, context) {
         row.appendChild(timeDisplay);
 
         const setBtn = document.createElement('button');
-        setBtn.className = 'px-2 py-0.5 text-xs bg-[var(--ui-select-bg)] border border-[var(--ui-border)] rounded hover:border-cyan-500 hover:text-cyan-400 transition-colors';
+        setBtn.className = 'px-2 py-0.5 text-xs bg-[var(--ui-select-bg)] border border-[var(--ui-border)] rounded hover:border-[var(--accent)] hover:text-[var(--accent-text)] transition-colors';
         setBtn.textContent = 'Set';
         setBtn.title = 'Set cue at current playhead position';
         setBtn.addEventListener('click', (e) => {
@@ -119,7 +119,7 @@ export function renderCueProperties(container, cueId, project, context) {
     container.appendChild(header);
 
     const backBtn = document.createElement('button');
-    backBtn.className = 'flex items-center gap-1 text-xs text-[var(--ui-text-subtle)] hover:text-cyan-400 mb-4';
+    backBtn.className = 'flex items-center gap-1 text-xs text-[var(--ui-text-subtle)] hover:text-[var(--accent-text)] mb-4';
     backBtn.innerHTML = '<i class="fas fa-arrow-left"></i> Back to Project Settings';
     backBtn.addEventListener('click', () => {
         cueController?.selectCue?.(null);
@@ -222,7 +222,7 @@ export function renderCueProperties(container, cueId, project, context) {
 
     if (hasTime && cue.enabled) {
         const jumpBtn = document.createElement('button');
-        jumpBtn.className = 'w-full py-1.5 bg-[var(--ui-toolbar-bg)] border border-[var(--ui-border)] hover:border-cyan-500 text-[var(--ui-text)] rounded text-xs font-medium transition-colors';
+        jumpBtn.className = 'w-full py-1.5 bg-[var(--ui-toolbar-bg)] border border-[var(--ui-border)] hover:border-[var(--accent)] text-[var(--ui-text)] rounded text-xs font-medium transition-colors';
         jumpBtn.innerHTML = '<i class="fas fa-play mr-1"></i> Jump to Cue';
         jumpBtn.addEventListener('click', () => {
             cueController?.jumpToCue?.(cueId);

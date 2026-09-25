@@ -42,7 +42,7 @@ export function renderClipProperties(container, clipId, project, context) {
 
     const timingSection = document.createElement('div');
     timingSection.className = 'bg-[var(--ui-toolbar-bg)] p-3 rounded border border-[var(--ui-border)] mb-4';
-    timingSection.innerHTML = '<div class="text-xs font-bold text-cyan-400 uppercase mb-3">Timing</div>';
+    timingSection.innerHTML = '<div class="text-xs font-bold text-[var(--accent-text)] uppercase mb-3">Timing</div>';
 
     addInput(timingSection, 'Start (MM:SS.ss)', formatTime(clip.startTime), e => {
         updateClip({ startTime: parseTime(e.target.value) });
@@ -71,7 +71,7 @@ export function renderClipProperties(container, clipId, project, context) {
     if (propKeys.length > 0) {
         const propsSection = document.createElement('div');
         propsSection.className = 'bg-[var(--ui-toolbar-bg)] p-3 rounded border border-[var(--ui-border)] mb-4';
-        propsSection.innerHTML = '<div class="text-xs font-bold text-cyan-400 uppercase mb-3">Effect Properties</div>';
+        propsSection.innerHTML = '<div class="text-xs font-bold text-[var(--accent-text)] uppercase mb-3">Effect Properties</div>';
 
         propKeys.forEach(key => {
             const value = clip.props[key];

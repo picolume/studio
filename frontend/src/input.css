@@ -9,6 +9,9 @@
     --bg-panel: #2a2b29;
     --border-color: #50524e;
     --accent: #00bcd4;
+    /* Accent for text: dark themes use the accent itself; light themes with a
+       pastel accent override this with a shade that stays readable. */
+    --accent-text: var(--accent);
     --playhead-color: #ff5252;
     --fg: #e7e7e4;
 

@@ -299,6 +299,17 @@ export class ProjectService {
         return this.stateManager.get('filePath');
     }
 
+    /**
+     * Explain why auto-save can't run for the current project, if it can't.
+     * @returns {string|null} User-facing reason, or null when auto-save can run
+     */
+    getAutoSaveBlocker() {
+        if (!this.backend?.capabilities?.fileIO) return 'Not available.';
+        const filePath = this.stateManager.get('filePath');
+        if (!filePath) return 'Starts after the project is first saved.';
+        return this.backend.autoSaveBlocker?.(filePath) ?? null;
+    }
+
     // ==================== Private Methods ====================
 
     /**

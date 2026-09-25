@@ -5,6 +5,7 @@ import { renderCueSection } from './CueSections.js';
 export function renderProjectSettings(container, project, context) {
     const {
         stateManager,
+        projectService,
         createCollapsibleSection,
         addTextInput,
         ensureDefaultProfiles,
@@ -94,9 +95,29 @@ export function renderProjectSettings(container, project, context) {
     const asLabel = document.createElement('label');
     asLabel.innerText = 'Enable Auto-Save';
     asLabel.className = 'text-xs text-[var(--ui-text)]';
+    asCheck.id = 'chk-autosave';
+    asLabel.htmlFor = asCheck.id;
     autoSaveDiv.appendChild(asCheck);
     autoSaveDiv.appendChild(asLabel);
     infoDiv.appendChild(autoSaveDiv);
+
+    // Say when auto-save is enabled but can't actually run yet, instead of
+    // leaving a checked box that silently does nothing.
+    const asHint = document.createElement('div');
+    asHint.className = 'text-xs text-[var(--ui-text-faint)] mt-1';
+    infoDiv.appendChild(asHint);
+    const refreshAutoSaveHint = () => {
+        const blocker = asCheck.checked ? projectService?.getAutoSaveBlocker?.() : null;
+        asHint.textContent = blocker || '';
+        asHint.hidden = !blocker;
+    };
+    refreshAutoSaveHint();
+    asCheck.addEventListener('change', refreshAutoSaveHint);
+    // The container is re-rendered in place, so drop the previous render's listener.
+    container._unsubscribeAutoSaveHint?.();
+    container._unsubscribeAutoSaveHint = stateManager?.subscribeTo?.('filePath', () => {
+        if (asHint.isConnected) refreshAutoSaveHint();
+    });
     infoContent.appendChild(infoDiv);
 
     renderHardwareProfiles?.(container, project);

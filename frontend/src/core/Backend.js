@@ -21,6 +21,10 @@ export function createWailsBackend(app) {
             upload: true,
             picoStatus: true
         },
+        autoSaveBlocker() {
+            // Desktop saves straight to the path, so any saved project can auto-save.
+            return null;
+        },
         async requestSavePath() {
             return await app.RequestSavePath();
         },
@@ -123,6 +127,15 @@ export function createOnlineBackend() {
             exportBinary: true,
             upload: false,
             picoStatus: false
+        },
+        autoSaveBlocker(filePath) {
+            // Auto-save can only write in place through a file handle; a project
+            // saved via the download fallback has a name but nothing to write to.
+            if (saveHandleByName.has(filePath)) return null;
+            if (typeof window === 'undefined' || typeof window.showSaveFilePicker !== 'function') {
+                return 'Not supported in this browser. Use Save (Ctrl+S).';
+            }
+            return 'Use Save As to pick a file to auto-save to.';
         },
         async requestSavePath() {
             const handle = await pickSaveHandle('myshow.lum');

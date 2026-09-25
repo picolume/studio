@@ -135,14 +135,14 @@ export class InspectorRenderer {
 
         // Chevron indicator
         const chevron = document.createElement('span');
-        chevron.className = "text-[10px] text-[var(--ui-text-subtle)] group-hover:text-cyan-400 transition-transform duration-200";
+        chevron.className = "text-[10px] text-[var(--ui-text-subtle)] group-hover:text-[var(--accent-text)] transition-transform duration-200";
         chevron.innerHTML = '<i class="fas fa-chevron-right"></i>';
         chevron.style.transform = isCollapsed ? 'rotate(0deg)' : 'rotate(90deg)';
         header.appendChild(chevron);
 
         // Title
         const titleSpan = document.createElement('span');
-        titleSpan.className = "text-xs font-bold text-cyan-400 uppercase group-hover:text-cyan-300 transition-colors";
+        titleSpan.className = "text-xs font-bold text-[var(--accent-text)] uppercase group-hover:opacity-80 transition-colors";
         titleSpan.textContent = title;
         header.appendChild(titleSpan);
 
@@ -222,6 +222,7 @@ export class InspectorRenderer {
             cueController: this.cueController,
             timelineController: this.timelineController,
             audioService: this.deps.audioService,
+            projectService: this.deps.projectService,
             createCollapsibleSection: this._createCollapsibleSection.bind(this),
             addTextInput: this._addTextInput.bind(this),
             addInput: this._addInput.bind(this),
@@ -489,7 +490,7 @@ export class InspectorRenderer {
             // Gear icon for detailed settings
             const gearBtn = document.createElement('button');
             gearBtn.innerHTML = "<i class='fas fa-cog'></i>";
-            gearBtn.className = "text-[var(--ui-text-subtle)] hover:text-cyan-400 transition-colors";
+            gearBtn.className = "text-[var(--ui-text-subtle)] hover:text-[var(--accent-text)] transition-colors";
             gearBtn.title = "Edit hardware details";
             gearBtn.onclick = () => this._openProfileModal(p.id);
             actions.appendChild(gearBtn);
@@ -771,7 +772,7 @@ export class InspectorRenderer {
             // Edit button
             const editBtn = document.createElement('button');
             editBtn.innerHTML = "<i class='fas fa-edit'></i>";
-            editBtn.className = "text-[var(--ui-text-subtle)] hover:text-cyan-400 transition-colors";
+            editBtn.className = "text-[var(--ui-text-subtle)] hover:text-[var(--accent-text)] transition-colors";
             editBtn.title = palette.builtin ? "Duplicate and edit" : "Edit palette";
             editBtn.onclick = () => this._openPaletteModal(palette.id);
             actions.appendChild(editBtn);
@@ -945,7 +946,7 @@ export class InspectorRenderer {
 
             // Add color button
             const addColorBtn = document.createElement('button');
-            addColorBtn.className = "w-full py-1.5 bg-[var(--ui-toolbar-bg)] border border-dashed border-[var(--ui-border)] rounded text-xs text-[var(--ui-text-subtle)] hover:border-cyan-500 hover:text-cyan-400 transition-colors";
+            addColorBtn.className = "w-full py-1.5 bg-[var(--ui-toolbar-bg)] border border-dashed border-[var(--ui-border)] rounded text-xs text-[var(--ui-text-subtle)] hover:border-[var(--accent)] hover:text-[var(--accent-text)] transition-colors";
             addColorBtn.innerHTML = "<i class='fas fa-plus mr-1'></i> Add Color";
             addColorBtn.onclick = () => {
                 workingPalette.colors.push('#FFFFFF');
