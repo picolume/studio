@@ -81,6 +81,7 @@
     --ui-canvas-grid: #50524e;
     --ui-canvas-label: #a6a7a2;
     --ui-canvas-dim: #e7e7e4;
+    --ui-canvas-message: var(--ui-text-muted);
 
     --ui-tick: #a6a7a2;
     --ui-audio-track-bg: #1d1e1b;
@@ -274,11 +275,13 @@
     --ui-select-bg: #fbf7f1;
     --ui-select-border: #d8cbbd;
 
-    --ui-canvas-bg: #ede4d8;
-    --ui-canvas-overlay: #e5d8ca;
-    --ui-canvas-grid: #cdbba8;
-    --ui-canvas-label: #475569;
-    --ui-canvas-dim: #111827;
+    /* The LED preview stays a dark stage: LEDs only read as light on black. */
+    --ui-canvas-bg: #1c1814;
+    --ui-canvas-overlay: #26211b;
+    --ui-canvas-grid: #4a4037;
+    --ui-canvas-label: #cbbfb1;
+    --ui-canvas-dim: #efe6da;
+    --ui-canvas-message: #cbbfb1;
 
     --ui-tick: #334155;
     --ui-audio-track-bg: #efe5db;
@@ -299,7 +302,16 @@
     --ui-palette-item-hover-border: #bda996;
 }
 
-:root[data-theme="latte"] #time-display { color: var(--accent); }
+
+:root[data-theme="latte"] #pane-preview {
+    /* Controls overlaid on the dark preview stage need dark-surface colors. */
+    --ui-text: #efe6da;
+    --ui-text-subtle: #b9ab9b;
+    --ui-text-faint: #9a8b7b;
+    --ui-toolbar-bg: #2e2821;
+    --ui-toolbar-hover-bg: #3d352c;
+    --accent: #5eead4;
+}
 
 :root[data-theme="latte"] #btn-add-track-led {
     background: rgba(15, 118, 110, 0.12);
@@ -1517,6 +1529,27 @@ body.window--maximised .window-resize-handle { display: none; }
     background: var(--ui-toolbar-hover-bg);
 }
 
+/* Timeline toolbar. Its width is the middle column's, which depends on which
+   side panels are open, so it collapses by its own width, not the viewport's. */
+.timeline-toolbar { container-type: inline-size; }
+.timeline-toolbar button .toolbar-label { margin-left: 4px; }
+@container (max-width: 680px) {
+    .timeline-toolbar .toolbar-label { display: none; }
+}
+@container (max-width: 520px) {
+    #zoom-display { display: none; }
+    #zoom-slider { width: 64px; }
+}
+/* Ctrl+scroll over the timeline still zooms. */
+@container (max-width: 400px) {
+    #zoom-slider { display: none; }
+}
+@container (max-width: 360px) {
+    .timeline-toolbar > div,
+    .timeline-toolbar > div > div { gap: 4px; }
+    .timeline-toolbar > div > div { margin: 0; padding-left: 4px; padding-right: 4px; }
+}
+
 /* Preview Mode Selector */
 .preview-mode-btn {
     width: 22px;
@@ -1943,8 +1976,8 @@ input[type="color"]::-moz-color-swatch {
 
 /* Responsive */
 @media (max-width: 1024px) {
-    :root { --palette-width: 200px; --inspector-width: 240px; --header-width: 180px; }
-    .palette-item { padding: 6px; font-size: 0.8rem; }
+    :root { --palette-width: 220px; --inspector-width: 240px; --header-width: 180px; }
+    .palette-name { font-size: 11px; }
 }
 @media (max-width: 768px) {
     :root { --palette-width: 0px; --inspector-width: 0px; --header-width: 120px; --preview-height: 150px; }

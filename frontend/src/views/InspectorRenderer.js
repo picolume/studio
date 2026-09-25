@@ -563,7 +563,7 @@ export class InspectorRenderer {
             idsRow.appendChild(idsLabel);
 
             const idInp = document.createElement('input');
-            idInp.className = "bg-[var(--ui-select-bg)] text-xs text-[var(--ui-text)] rounded px-2 py-1 flex-1 outline-none border border-[var(--ui-border)] font-mono";
+            idInp.className = "bg-[var(--ui-select-bg)] text-xs text-[var(--ui-text)] rounded px-2 py-1 flex-1 min-w-0 outline-none border border-[var(--ui-border)] font-mono";
             idInp.value = p.assignedIds || "";
             idInp.placeholder = "1-10, 15";
 
@@ -916,7 +916,7 @@ export class InspectorRenderer {
                 const hexInput = document.createElement('input');
                 hexInput.type = 'text';
                 hexInput.value = color.toUpperCase();
-                hexInput.className = "flex-1 bg-[var(--ui-select-bg)] text-sm text-[var(--ui-text)] border border-[var(--ui-border)] rounded px-2 py-1.5 outline-none focus:border-cyan-500 font-mono";
+                hexInput.className = "flex-1 min-w-0 bg-[var(--ui-select-bg)] text-sm text-[var(--ui-text)] border border-[var(--ui-border)] rounded px-2 py-1.5 outline-none focus:border-cyan-500 font-mono";
                 hexInput.oninput = (e) => {
                     let val = e.target.value.trim();
                     if (!val.startsWith('#')) val = '#' + val;
@@ -1404,7 +1404,7 @@ export class InspectorRenderer {
             row2.className = "flex items-center";
             row2.innerHTML = `<span class="text-xs text-[var(--ui-text-subtle)] mr-2">IDs:</span>`;
             const ids = document.createElement('input');
-            ids.className = "bg-[var(--ui-select-bg)] text-xs text-[var(--ui-text)] rounded px-1 py-0.5 flex-1 outline-none border border-[var(--ui-border)]";
+            ids.className = "bg-[var(--ui-select-bg)] text-xs text-[var(--ui-text)] rounded px-1 py-0.5 flex-1 min-w-0 outline-none border border-[var(--ui-border)]";
             ids.value = grp.ids || "";
 
             const idsError = document.createElement('div');
@@ -1520,7 +1520,7 @@ export class InspectorRenderer {
 
             const paletteSelect = document.createElement('select');
             paletteSelect.setAttribute('aria-label', 'Palette');
-            paletteSelect.className = "flex-1 bg-[var(--ui-select-bg)] text-xs text-[var(--ui-text)] border border-[var(--ui-border)] rounded px-1 py-1 outline-none cursor-pointer";
+            paletteSelect.className = "flex-1 min-w-0 bg-[var(--ui-select-bg)] text-xs text-[var(--ui-text)] border border-[var(--ui-border)] rounded px-1 py-1 outline-none cursor-pointer";
             palettes.forEach((p, idx) => {
                 const opt = document.createElement('option');
                 opt.value = idx;
@@ -1599,7 +1599,7 @@ export class InspectorRenderer {
         inp.max = String(spec.max);
         inp.step = String(spec.step ?? 0.1);
         inp.value = String(val ?? spec.min);
-        inp.className = "flex-1 h-2 bg-[var(--ui-border)] rounded-lg appearance-none cursor-pointer accent-cyan-500";
+        inp.className = "flex-1 min-w-0 h-2 bg-[var(--ui-border)] rounded-lg appearance-none cursor-pointer accent-cyan-500";
 
         const formatValue = (n) => {
             if (!Number.isFinite(n)) return '';

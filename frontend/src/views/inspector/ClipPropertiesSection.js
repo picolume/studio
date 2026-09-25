@@ -160,7 +160,7 @@ export function renderAudioClipProps(container, clip, context) {
     volumeSlider.max = '1';
     volumeSlider.step = '0.01';
     volumeSlider.value = String(volume);
-    volumeSlider.className = 'flex-1 h-1 bg-[var(--ui-border)] rounded-lg appearance-none cursor-pointer accent-orange-500';
+    volumeSlider.className = 'flex-1 min-w-0 h-1 bg-[var(--ui-border)] rounded-lg appearance-none cursor-pointer accent-orange-500';
     volumeSlider.id = 'audio-volume-slider';
 
     const volumeDisplay = document.createElement('span');

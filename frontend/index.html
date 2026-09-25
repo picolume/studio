@@ -151,16 +151,16 @@
         <div class="flex-1 flex flex-col min-w-0">
             <div id="pane-preview" class="bg-[var(--ui-canvas-bg)] relative led-preview-container flex items-center justify-center border-b border-[var(--ui-panel-border)] shrink-0 overflow-hidden" style="height: var(--preview-height);">
                 <canvas id="preview-canvas"></canvas>
-                <div class="absolute top-2 left-2 flex items-center gap-3">
+                <div class="preview-overlay absolute top-2 left-2 flex items-center gap-3">
                     <span class="text-xs text-[var(--ui-text-subtle)]">Preview</span>
                     <div class="flex bg-[var(--ui-toolbar-bg)] rounded p-0.5 gap-0.5 opacity-90" id="preview-mode-selector">
-                        <button data-mode="track" class="preview-mode-btn active" title="Track view">
+                        <button data-mode="track" class="preview-mode-btn active" title="Track view" aria-label="Track view">
                             <i class="fas fa-bars"></i>
                         </button>
-                        <button data-mode="field" class="preview-mode-btn" title="Field view">
+                        <button data-mode="field" class="preview-mode-btn" title="Field view" aria-label="Field view">
                             <i class="fas fa-th"></i>
                         </button>
-                        <button data-mode="off" class="preview-mode-btn" title="Preview off">
+                        <button data-mode="off" class="preview-mode-btn" title="Preview off" aria-label="Preview off">
                             <i class="fas fa-eye-slash"></i>
                         </button>
                     </div>
@@ -169,10 +169,10 @@
 
             <div id="preview-resize-handle" class="preview-resize-handle" title="Drag to resize preview"></div>
 
-            <div class="h-8 bg-[var(--ui-toolbar-bg)] border-b border-[var(--ui-border)] flex items-center px-2 justify-between shrink-0">
-                <div class="flex gap-2">
-                    <button id="btn-add-track-led" class="text-xs bg-cyan-900/50 hover:bg-cyan-800 px-2 py-1 rounded text-cyan-200 border border-cyan-900"><i class="fas fa-plus mr-1"></i> LED Track</button>
-                    <button id="btn-add-track-audio" class="text-xs bg-orange-900/50 hover:bg-orange-800 px-2 py-1 rounded text-orange-200 border border-orange-900"><i class="fas fa-music mr-1"></i> Audio Track</button>
+            <div class="timeline-toolbar h-8 bg-[var(--ui-toolbar-bg)] border-b border-[var(--ui-border)] flex items-center gap-2 px-2 justify-between shrink-0">
+                <div class="flex gap-2 min-w-0">
+                    <button id="btn-add-track-led" title="Add LED track" aria-label="Add LED track" class="whitespace-nowrap text-xs bg-cyan-900/50 hover:bg-cyan-800 px-2 py-1 rounded text-cyan-200 border border-cyan-900"><i class="fas fa-plus" aria-hidden="true"></i><span class="toolbar-label">LED Track</span></button>
+                    <button id="btn-add-track-audio" title="Add audio track" aria-label="Add audio track" class="whitespace-nowrap text-xs bg-orange-900/50 hover:bg-orange-800 px-2 py-1 rounded text-orange-200 border border-orange-900"><i class="fas fa-music" aria-hidden="true"></i><span class="toolbar-label">Audio Track</span></button>
                     <div class="border-l border-[var(--ui-border)] pl-2 ml-1 flex gap-1">
                         <button id="btn-copy" title="Copy (Ctrl+C)" aria-label="Copy" class="text-xs bg-[var(--ui-toolbar-hover-bg)] hover:bg-[var(--ui-border)] px-2 py-1 rounded text-[var(--ui-text)] disabled:opacity-30" disabled><i class="fas fa-copy"></i></button>
                         <button id="btn-paste" title="Paste (Ctrl+V)" aria-label="Paste" class="text-xs bg-[var(--ui-toolbar-hover-bg)] hover:bg-[var(--ui-border)] px-2 py-1 rounded text-[var(--ui-text)] disabled:opacity-30" disabled><i class="fas fa-paste"></i></button>
@@ -180,18 +180,18 @@
                     </div>
                 </div>
 
-                <div class="flex items-center gap-3">
+                <div class="flex items-center gap-3 shrink-0">
                     <div class="flex items-center gap-3 border-r border-[var(--ui-border)] pr-3 mr-2">
-                        <label class="flex items-center gap-2 text-xs text-[var(--ui-text-muted)] cursor-pointer hover:text-[var(--ui-text-strong)] select-none">
-                            <input type="checkbox" id="chk-snap" class="accent-cyan-500" checked> <i class="fas fa-magnet"></i> Snap
+                        <label title="Snap to grid" class="whitespace-nowrap flex items-center gap-2 text-xs text-[var(--ui-text-muted)] cursor-pointer hover:text-[var(--ui-text-strong)] select-none">
+                            <input type="checkbox" id="chk-snap" class="accent-cyan-500" checked> <i class="fas fa-magnet" aria-hidden="true"></i><span class="toolbar-label">Snap</span>
                         </label>
-                        <select id="sel-grid" class="bg-[var(--ui-select-bg)] text-xs text-[var(--ui-text)] border border-[var(--ui-select-border)] rounded px-1 outline-none py-0.5">
+                        <select id="sel-grid" aria-label="Grid size" class="bg-[var(--ui-select-bg)] text-xs text-[var(--ui-text)] border border-[var(--ui-select-border)] rounded px-1 outline-none py-0.5">
                             <option value="1000">1s</option><option value="500">1/2s</option><option value="250">1/4s</option><option value="125">1/8s</option>
                         </select>
                     </div>
                     <div class="flex items-center gap-2">
-                        <input type="range" id="zoom-slider" min="10" max="200" value="50" class="w-24 accent-cyan-500">
-                        <span id="zoom-display" class="text-xs text-[var(--ui-text-subtle)] w-12">50px/s</span>
+                        <input type="range" id="zoom-slider" min="10" max="200" value="50" aria-label="Timeline zoom" class="w-24 accent-cyan-500">
+                        <span id="zoom-display" class="whitespace-nowrap text-xs text-[var(--ui-text-subtle)] w-12">50px/s</span>
                     </div>
                 </div>
             </div>

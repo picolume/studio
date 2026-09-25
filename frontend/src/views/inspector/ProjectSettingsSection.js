@@ -42,7 +42,7 @@ export function renderProjectSettings(container, project, context) {
 
     const durInp = document.createElement('input');
     durInp.type = 'text';
-    durInp.className = 'flex-1 bg-[var(--ui-select-bg)] text-sm text-[var(--ui-text)] border border-[var(--ui-border)] rounded px-1 py-1 outline-none';
+    durInp.className = 'flex-1 min-w-0 bg-[var(--ui-select-bg)] text-sm text-[var(--ui-text)] border border-[var(--ui-border)] rounded px-1 py-1 outline-none';
     const durFormatted = formatTime(project.duration || 60000);
     durInp.setAttribute('value', durFormatted);
     durInp.value = durFormatted;

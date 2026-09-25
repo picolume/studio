@@ -44,7 +44,7 @@ export class PreviewRenderer {
             grid: getCssVar('--ui-canvas-grid', '#333333'),
             label: getCssVar('--ui-canvas-label', '#666666'),
             dim: getCssVar('--ui-canvas-dim', '#888888'),
-            message: getCssVar('--ui-text-muted', '#9ca3af'),
+            message: getCssVar('--ui-canvas-message', '#9ca3af'),
         };
     }
 
