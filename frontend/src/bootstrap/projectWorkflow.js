@@ -208,7 +208,12 @@ export function setupProjectWorkflow(options = {}) {
 
     const refreshUIForProject = () => {
         // New and Open both stop playback, so the transport shows "play" again.
-        if (els.btnPlay) els.btnPlay.innerHTML = '<i class="fas fa-play"></i>';
+        // (Same markup and labels as showPlaying(false) in main.js.)
+        if (els.btnPlay) {
+            els.btnPlay.innerHTML = '<i class="fas fa-play" aria-hidden="true"></i>';
+            els.btnPlay.setAttribute('aria-label', 'Play');
+            els.btnPlay.title = 'Play (Space)';
+        }
         stateManager?.set('selection', [], { skipHistory: true });
         timeline.populateInspector(null);
         timeline.buildTimeline();
