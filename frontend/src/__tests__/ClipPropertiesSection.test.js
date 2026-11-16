@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { APP_EVENTS } from '../core/AppEventHub.js';
 import { renderClipProperties } from '../views/inspector/ClipPropertiesSection.js';
 import { createInspectorSectionContext, createStateManager } from './inspectorTestUtils.js';
+import { StateManager, createInitialState, createAppHistoryOptions } from '../core/StateManager.js';
 
 describe('ClipPropertiesSection', () => {
     beforeEach(() => {
@@ -73,6 +74,53 @@ describe('ClipPropertiesSection', () => {
         deleteButton.click();
 
         expect(timelineController.deleteClip).toHaveBeenCalledWith('clip1');
+    });
+
+    describe('undo for inspector edits', () => {
+        const setup = () => {
+            const initial = createInitialState();
+            initial.project.tracks[1].clips = [{
+                id: 'c1', type: 'chase', startTime: 0, duration: 1000,
+                props: { color: '#00ff00', speed: 1, width: 0.1, reverse: false }
+            }];
+            const stateManager = new StateManager(initial, createAppHistoryOptions());
+            const { context } = createInspectorSectionContext(stateManager);
+            const container = document.createElement('div');
+            const render = () => renderClipProperties(container, 'c1', stateManager.get('project'), context);
+            render();
+            const clipProps = () => stateManager.get('project').tracks[1].clips[0].props;
+            return { stateManager, container, render, clipProps };
+        };
+
+        it('records one undo entry for a whole slider drag', () => {
+            const { stateManager, container, clipProps } = setup();
+            const speedSlider = container.querySelector('input[type="range"]');
+
+            for (const value of ['1.5', '2', '2.5']) {
+                speedSlider.value = value;
+                speedSlider.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+
+            expect(clipProps().speed).toBe(2.5);
+            expect(stateManager.getHistoryInfo().undoCount).toBe(1);
+
+            stateManager.undo();
+            expect(clipProps().speed).toBe(1);
+        });
+
+        it('records an undo entry for a toggle', () => {
+            const { stateManager, container, clipProps } = setup();
+            const reverseToggle = container.querySelector('input[type="checkbox"]');
+
+            reverseToggle.checked = true;
+            reverseToggle.dispatchEvent(new Event('change', { bubbles: true }));
+
+            expect(clipProps().reverse).toBe(true);
+            expect(stateManager.getHistoryInfo().undoCount).toBe(1);
+
+            stateManager.undo();
+            expect(clipProps().reverse).toBe(false);
+        });
     });
 
     describe('settings the receiver ignores', () => {

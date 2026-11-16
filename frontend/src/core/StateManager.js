@@ -10,6 +10,10 @@
 
 const MAX_HISTORY = 50;
 
+// Updates with the same coalesceKey closer together than this count as one
+// gesture and share a single undo entry.
+const COALESCE_WINDOW_MS = 1000;
+
 /**
  * Hardware Profile Constants
  * These values map directly to firmware enums for PropConfig
@@ -303,6 +307,8 @@ export class StateManager {
         this._globalListeners = new Set();
         this._undoStack = [];
         this._redoStack = [];
+        this._coalesceKey = null; // key of the last history-recording update
+        this._coalesceAt = 0;     // when it happened (ms)
         this._historyKeys = Array.isArray(options.historyKeys) ? [...options.historyKeys] : null;
         this._afterHistoryRestore = typeof options.afterHistoryRestore === 'function'
             ? options.afterHistoryRestore
@@ -330,11 +336,22 @@ export class StateManager {
      * @param {Object} options - { skipHistory: boolean, skipNotify: boolean }
      */
     update(updater, options = {}) {
-        const { skipHistory = false, skipNotify = false } = options;
+        const { skipHistory = false, skipNotify = false, coalesceKey = null } = options;
 
-        // Save to history before update
+        // Save to history before update. Updates that share a coalesceKey and
+        // follow each other closely (dragging a slider, typing in a field) are
+        // one gesture: only the first saves a history entry, so one undo takes
+        // the whole gesture back.
         if (!skipHistory) {
-            this._pushHistory(this._state);
+            const now = Date.now();
+            const sameGesture = coalesceKey !== null
+                && coalesceKey === this._coalesceKey
+                && now - this._coalesceAt < COALESCE_WINDOW_MS;
+            if (!sameGesture) {
+                this._pushHistory(this._state);
+            }
+            this._coalesceKey = coalesceKey;
+            this._coalesceAt = now;
         }
 
         // Create a deep clone for mutation
@@ -414,6 +431,7 @@ export class StateManager {
 
         const previousState = this._undoStack.pop();
         this._redoStack.push(this._state);
+        this._coalesceKey = null;
 
         const oldState = this._state;
         this._state = this._restoreFromHistory(previousState);
@@ -431,6 +449,7 @@ export class StateManager {
 
         const nextState = this._redoStack.pop();
         this._undoStack.push(this._state);
+        this._coalesceKey = null;
 
         const oldState = this._state;
         this._state = this._restoreFromHistory(nextState);
@@ -457,6 +476,7 @@ export class StateManager {
     clearHistory() {
         this._undoStack = [];
         this._redoStack = [];
+        this._coalesceKey = null;
     }
 
     /**

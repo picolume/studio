@@ -82,14 +82,15 @@ export function renderClipProperties(container, clipId, project, context) {
 
             if (typeof value === 'boolean') {
                 addToggle(propsSection, label, value, (nextVal) => {
-                    updateClip({ props: { ...clip.props, [key]: nextVal } }, { skipHistory: true });
+                    updateClip({ props: { ...clip.props, [key]: nextVal } });
                 });
                 return;
             }
 
             if (sliderSpec) {
                 addSlider(propsSection, label, value, sliderSpec, (nextVal) => {
-                    updateClip({ props: { ...clip.props, [key]: nextVal } }, { skipHistory: true });
+                    // One undo entry per drag of the slider, not one per step.
+                    updateClip({ props: { ...clip.props, [key]: nextVal } }, { coalesceKey: `clip:${clipId}:${key}` });
                 });
                 return;
             }
@@ -100,7 +101,7 @@ export function renderClipProperties(container, clipId, project, context) {
                 onPaletteChange: (newIdx) => {
                     const nextProps = { ...clip.props };
                     nextProps[`${key}PaletteIdx`] = newIdx;
-                    updateClip({ props: nextProps }, { skipHistory: true });
+                    updateClip({ props: nextProps }, { coalesceKey: `clip:${clipId}:${key}:palette` });
                 }
             } : undefined;
 
@@ -190,7 +191,7 @@ export function renderAudioClipProps(container, clip, context) {
                 }
             });
             draft.isDirty = true;
-        }, { skipHistory: true });
+        }, { coalesceKey: `clip:${clip.id}:volume` });
         audioService?.setClipVolume?.(clip.id, val);
     };
 }

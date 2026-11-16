@@ -29,7 +29,7 @@ export function renderProjectSettings(container, project, context) {
         stateManager?.update(draft => {
             draft.project.name = val;
             draft.isDirty = true;
-        }, { skipHistory: true });
+        }, { coalesceKey: 'project:name' });
     });
 
     const durLbl = document.createElement('label');

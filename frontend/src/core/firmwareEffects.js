@@ -1,3 +1,70 @@
+import { parseIdString } from '../utils.js';
+
+/**
+ * The most events a receiver can hold (MAX_EVENTS in picolume_receiver.ino,
+ * MaxEvents in bingen). It ignores anything past this, so the exporter refuses
+ * to build a larger show.
+ */
+export const RECEIVER_MAX_EVENTS = 512;
+
+/**
+ * How many events the exporter would write for a project: one per clip on an
+ * LED track whose prop group contains at least one valid prop. Tracks with no
+ * group or an empty group are skipped by the exporter, so their clips do not
+ * count.
+ * @param {Object} project
+ * @returns {number}
+ */
+export function countShowEvents(project) {
+    const groups = project?.propGroups || [];
+    let count = 0;
+    for (const track of project?.tracks || []) {
+        if (track?.type !== 'led') continue;
+        const group = groups.find(g => g.id === track.groupId);
+        if (!group || parseIdString(group.ids).length === 0) continue;
+        count += (track.clips || []).length;
+    }
+    return count;
+}
+
+/**
+ * Status-bar text for how much of the receiver's event budget a show uses.
+ * @param {number} count - events the exporter would write (countShowEvents)
+ * @returns {{text: string, title: string, level: 'ok'|'near'|'over', color: string}}
+ *   color is empty for 'ok' so the element keeps its normal color.
+ */
+export function formatClipBudget(count) {
+    const max = RECEIVER_MAX_EVENTS;
+    const text = `Clips: ${count} / ${max}`;
+
+    if (count > max) {
+        const extra = count - max;
+        return {
+            text,
+            level: 'over',
+            color: '#f87171',
+            title: `Too many clips. A receiver holds ${max}, so this show cannot be exported or uploaded until ${extra} ${extra === 1 ? 'clip is' : 'clips are'} removed or merged.`
+        };
+    }
+
+    if (count >= max * 0.9) {
+        const left = max - count;
+        return {
+            text,
+            level: 'near',
+            color: '#fbbf24',
+            title: `Close to the limit: a receiver holds ${max} clips across all LED tracks. ${left} left.`
+        };
+    }
+
+    return {
+        text,
+        level: 'ok',
+        color: '',
+        title: `Clips on LED tracks. A receiver holds ${max}.`
+    };
+}
+
 /**
  * What the receiver firmware fixes for some effects.
  *

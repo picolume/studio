@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { StateManager, createInitialState, createAppHistoryOptions, DEFAULT_PALETTES, createPalette } from '../core/StateManager.js';
 
 describe('StateManager', () => {
@@ -231,6 +231,79 @@ describe('StateManager', () => {
 
             expect(manager.getHistoryInfo().undoCount).toBe(0);
             expect(manager.undo()).toBe(false);
+        });
+    });
+
+    describe('Coalesced history (one undo entry per gesture)', () => {
+        beforeEach(() => {
+            vi.useFakeTimers();
+            vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+        });
+
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        const setCount = (value, coalesceKey) =>
+            manager.update(draft => { draft.count = value; }, coalesceKey ? { coalesceKey } : {});
+
+        it('records one entry for a run of updates with the same key', () => {
+            for (const value of [1, 2, 3, 4]) {
+                setCount(value, 'slider');
+                vi.advanceTimersByTime(50);
+            }
+
+            expect(manager.getHistoryInfo().undoCount).toBe(1);
+            manager.undo();
+            expect(manager.get('count')).toBe(0);
+        });
+
+        it('starts a new entry when the key changes', () => {
+            setCount(1, 'slider-a');
+            manager.update(draft => { draft.user.age = 31; }, { coalesceKey: 'slider-b' });
+            setCount(2, 'slider-a');
+
+            expect(manager.getHistoryInfo().undoCount).toBe(3);
+        });
+
+        it('starts a new entry after a pause', () => {
+            setCount(1, 'slider');
+            vi.advanceTimersByTime(1500);
+            setCount(2, 'slider');
+
+            expect(manager.getHistoryInfo().undoCount).toBe(2);
+            manager.undo();
+            expect(manager.get('count')).toBe(1);
+        });
+
+        it('is not interrupted by updates that skip history', () => {
+            setCount(1, 'slider');
+            manager.update(draft => { draft.items = [9]; }, { skipHistory: true });
+            setCount(2, 'slider');
+
+            expect(manager.getHistoryInfo().undoCount).toBe(1);
+        });
+
+        it('starts a new entry after an ordinary edit or an undo', () => {
+            setCount(1, 'slider');
+            setCount(5);          // ordinary edit
+            setCount(6, 'slider');
+            expect(manager.getHistoryInfo().undoCount).toBe(3);
+
+            manager.undo();
+            setCount(7, 'slider'); // same key straight after an undo
+            expect(manager.getHistoryInfo().undoCount).toBe(3);
+            manager.undo();
+            expect(manager.get('count')).toBe(5);
+        });
+
+        it('clears redo like any other edit', () => {
+            setCount(1);
+            manager.undo();
+            expect(manager.getHistoryInfo().canRedo).toBe(true);
+
+            setCount(2, 'slider');
+            expect(manager.getHistoryInfo().canRedo).toBe(false);
         });
     });
 

@@ -483,19 +483,22 @@ function setupLayoutShell({ stateManager, timeline, themeManager, appEvents, els
         const newX = Math.max(20, Math.min(previewCanvas.width - 20, fieldDragState.origX + dx));
         const newY = Math.max(20, Math.min(previewCanvas.height - 20, fieldDragState.origY + dy));
 
+        // The first move of a drag records one undo entry (the layout before
+        // the drag); the rest of the drag updates in place.
+        const firstMove = !fieldDragState.moved;
+        fieldDragState.moved = true;
+
         stateManager.update(draft => {
             draft.project.settings.fieldLayout = draft.project.settings.fieldLayout || {};
             draft.project.settings.fieldLayout[fieldDragState.propId] = { x: newX, y: newY };
-        }, { skipHistory: true });
+            draft.isDirty = true;
+        }, { skipHistory: !firstMove });
 
         timeline.renderPreview();
     });
 
     window.addEventListener('mouseup', () => {
         if (!fieldDragState) return;
-        stateManager.update(draft => {
-            draft.isDirty = true;
-        }, { skipHistory: true });
         fieldDragState = null;
         if (previewCanvas) previewCanvas.style.cursor = '';
     });

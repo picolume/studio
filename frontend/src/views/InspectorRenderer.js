@@ -479,7 +479,7 @@ export class InspectorRenderer {
                 this.stateManager?.update(draft => {
                     const prof = (draft.project.settings.profiles || []).find(x => x.id === p.id);
                     if (prof) { prof.name = e.target.value; draft.isDirty = true; }
-                }, { skipHistory: true });
+                }, { coalesceKey: `profile:${p.id}:name` });
             };
             pName.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); pName.blur(); } };
             header.appendChild(pName);
@@ -591,7 +591,7 @@ export class InspectorRenderer {
                         draft.project.settings.patch = this._computePatch(draft.project.settings.profiles);
                         draft.isDirty = true;
                     }
-                }, { skipHistory: true });
+                }, { coalesceKey: `profile:${p.id}:assignedIds` });
             };
             idInp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); idInp.blur(); } };
             idInp.onblur = () => { this.render(null); }; // Re-render to update conflict display
@@ -1139,7 +1139,7 @@ export class InspectorRenderer {
                 Object.assign(prof, clampedUpdates);
                 draft.isDirty = true;
             }
-        }, { skipHistory: true });
+        }, { coalesceKey: `profile:${profileId}:${Object.keys(clampedUpdates).sort().join(',')}` });
     }
 
     /**
@@ -1382,7 +1382,7 @@ export class InspectorRenderer {
                 this.stateManager?.update(draft => {
                     const g = (draft.project.propGroups || []).find(x => x.id === grp.id);
                     if (g) { g.name = e.target.value; draft.isDirty = true; }
-                }, { skipHistory: true });
+                }, { coalesceKey: `group:${grp.id}:name` });
                 // Trigger timeline update safely? Actually names of prop groups only affect dropdowns on timeline, so yes.
                 this._emit(APP_EVENTS.TIMELINE_CHANGED);
             };
@@ -1423,7 +1423,7 @@ export class InspectorRenderer {
                 this.stateManager?.update(draft => {
                     const g = (draft.project.propGroups || []).find(x => x.id === grp.id);
                     if (g) { g.ids = e.target.value; draft.isDirty = true; }
-                }, { skipHistory: true });
+                }, { coalesceKey: `group:${grp.id}:ids` });
             };
             ids.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); ids.blur(); } };
             row2.appendChild(ids);

@@ -1,4 +1,5 @@
 import { APP_EVENTS, subscribeAppEvent } from '../core/AppEventHub.js';
+import { countShowEvents, formatClipBudget } from '../core/firmwareEffects.js';
 
 export function setupProjectWorkflow(options = {}) {
     const {
@@ -21,6 +22,7 @@ export function setupProjectWorkflow(options = {}) {
         selection: document.getElementById('status-selection'),
         snap: document.getElementById('status-snap'),
         grid: document.getElementById('status-grid'),
+        clips: document.getElementById('status-clips'),
     };
 
     const uploadModal = document.getElementById('upload-modal');
@@ -156,6 +158,14 @@ export function setupProjectWorkflow(options = {}) {
 
         if (statusEls.snap) statusEls.snap.textContent = `Snap: ${snapEnabled ? 'On' : 'Off'}`;
         if (statusEls.grid) statusEls.grid.textContent = `Grid: ${formatGridSize(gridSize)}`;
+
+        if (statusEls.clips) {
+            const clipStatus = formatClipBudget(countShowEvents(stateManager.get('project')));
+            statusEls.clips.textContent = clipStatus.text;
+            statusEls.clips.title = clipStatus.title;
+            statusEls.clips.style.color = clipStatus.color;
+            statusEls.clips.style.fontWeight = clipStatus.level === 'ok' ? '' : '600';
+        }
     };
 
     const renderPicoStatus = () => {
@@ -323,6 +333,9 @@ export function setupProjectWorkflow(options = {}) {
     subscribeAppEvent(appEvents, APP_EVENTS.TIMELINE_CHANGED, updateStatusBar);
     subscribeAppEvent(appEvents, APP_EVENTS.SELECTION_CHANGED, updateStatusBar);
     subscribeAppEvent(appEvents, APP_EVENTS.GRID_CHANGED, updateStatusBar);
+    // Undo, redo, loading and group edits change the clip count without a
+    // timeline event, so follow the project itself as well.
+    stateManager?.subscribeTo?.('project', updateStatusBar);
 
     updateStatusBar();
     renderPicoStatus();
