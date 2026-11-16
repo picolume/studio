@@ -15,6 +15,11 @@ import (
 const (
 	TotalProps    = 224
 	MaskArraySize = 7
+
+	// MaxEvents mirrors MAX_EVENTS in the receiver firmware. Receivers load
+	// only the first MaxEvents events and silently ignore the rest, so a show
+	// with more than this would play with its tail missing.
+	MaxEvents = 512
 )
 
 // Project represents the show project data structure.
@@ -83,6 +88,7 @@ type ClipProps struct {
 	ColorStart string  `json:"colorStart"`
 	Speed      float64 `json:"speed"`
 	Width      float64 `json:"width"`
+	TailLen    float64 `json:"tailLen"` // meteor tail length (0-1), sent as the width byte
 	Reverse    bool    `json:"reverse"`
 }
 
@@ -175,13 +181,18 @@ func Generate(p *Project) (*Result, error) {
 	}
 
 	// --- 4. GENERATE EVENTS ---
+	// A receiver plays the first event in the file that is active and targets
+	// it, and turns its LEDs off when no event matches. So file order is
+	// priority order:
+	//   1. tracks from top to bottom, so an upper track wins where it has a
+	//      clip and lower tracks show through its gaps;
+	//   2. within a track, later-starting clips first, so the later clip wins
+	//      where two clips overlap.
+	// This is the same rule the Studio preview uses. No OFF events are written
+	// for gaps: they are not needed, and an OFF event on an upper track would
+	// black out every lower track for the same props.
 	eventBuf := new(bytes.Buffer)
 	eventCount := 0
-
-	showDuration := p.Settings.ShowDuration
-	if showDuration <= 0 {
-		showDuration = 60000
-	}
 
 	for _, track := range p.Tracks {
 		if track.Type != "led" {
@@ -201,24 +212,11 @@ func Generate(p *Project) (*Result, error) {
 			continue
 		}
 
-		// Sort clips by start time
 		clips := make([]Clip, len(track.Clips))
 		copy(clips, track.Clips)
-		sortClips(clips)
-
-		var lastEndTime float64 = 0
+		sortClipsLatestFirst(clips)
 
 		for _, clip := range clips {
-			// Gap detection
-			if clip.StartTime > lastEndTime {
-				gapDuration := clip.StartTime - lastEndTime
-				if gapDuration > 0 {
-					eventCount++
-					writeEvent(eventBuf, uint32(lastEndTime), uint32(gapDuration), 0, 0, 0, 0, 0, 0, mask)
-				}
-			}
-
-			// Write clip event
 			eventCount++
 			colorHex := clip.Props.Color
 			if colorHex == "" {
@@ -244,7 +242,15 @@ func Generate(p *Project) (*Result, error) {
 				speedVal = 1.0
 			}
 			speedByte := clampToByte(speedVal * 50)
-			widthByte := clampToByte(clip.Props.Width * 255)
+
+			// The firmware reads the meteor's tail length from the width byte;
+			// Studio stores it as tailLen.
+			widthVal := clip.Props.Width
+			if clip.Type == "meteor" && clip.Props.TailLen > 0 {
+				widthVal = clip.Props.TailLen
+			}
+			widthByte := clampToByte(widthVal * 255)
+
 			var flagsByte uint8
 			if clip.Props.Reverse {
 				flagsByte = 0x01
@@ -258,28 +264,13 @@ func Generate(p *Project) (*Result, error) {
 				parseColor(colorHex),
 				parseColor(color2Hex),
 				mask)
-
-			clipEnd := clip.StartTime + clip.Duration
-			if clipEnd > lastEndTime {
-				lastEndTime = clipEnd
-			}
-		}
-
-		// Final OFF event
-		if lastEndTime < showDuration {
-			finalGap := showDuration - lastEndTime
-			if finalGap > 0 {
-				eventCount++
-				writeEvent(eventBuf, uint32(lastEndTime), uint32(finalGap), 0, 0, 0, 0, 0, 0, mask)
-			}
 		}
 	}
 
 	// --- 5. WRITE HEADER ---
-	// The header stores the event count as uint16; reject overflow instead of
-	// silently truncating.
-	if eventCount > 65535 {
-		return nil, fmt.Errorf("show has too many events (%d; max 65535)", eventCount)
+	// Reject shows the receiver cannot hold instead of letting it drop events.
+	if eventCount > MaxEvents {
+		return nil, fmt.Errorf("show has too many clips for the receivers: %d on LED tracks, and a receiver plays at most %d. Remove or merge clips to get under the limit", eventCount, MaxEvents)
 	}
 
 	buf := new(bytes.Buffer)
@@ -433,8 +424,14 @@ func writeEvent(buf *bytes.Buffer, startTime, duration uint32, effectType, speed
 	}
 }
 
-func sortClips(clips []Clip) {
-	sort.Slice(clips, func(i, j int) bool {
-		return clips[i].StartTime < clips[j].StartTime
+// sortClipsLatestFirst orders clips by start time, latest first. Clips that
+// start together are ordered last-in-project first, which is the one the
+// preview shows.
+func sortClipsLatestFirst(clips []Clip) {
+	for i, j := 0, len(clips)-1; i < j; i, j = i+1, j-1 {
+		clips[i], clips[j] = clips[j], clips[i]
+	}
+	sort.SliceStable(clips, func(i, j int) bool {
+		return clips[i].StartTime > clips[j].StartTime
 	})
 }

@@ -20,6 +20,12 @@ export class ProjectService {
         this.audioService = audioService;
         this.backend = backend;
         this.appEvents = appEvents;
+
+        // Which audio the file on disk is known to hold: the path last saved to
+        // or loaded from, and the audio ids in it. A save to that same path
+        // sends only audio the file does not have yet (when the backend can
+        // reuse the rest), instead of every audio file every time.
+        this._savedAudio = { path: null, ids: new Set() };
     }
 
     /**
@@ -51,18 +57,43 @@ export class ProjectService {
                 }
             }
 
-            // Prepare project data
-            const projectData = this._prepareProjectForSave();
+            // Prepare project data, leaving out audio the file already holds
+            let projectData = this._prepareProjectForSave(targetPath);
+            const saveOptions = () => (
+                projectData.keepAudioIds.length > 0
+                    ? { allowPrompt, keepAudioIds: projectData.keepAudioIds }
+                    : { allowPrompt }
+            );
 
             // Call backend to save
-            const result = await this.backend.saveProjectToPath(
+            let result = await this.backend.saveProjectToPath(
                 targetPath,
                 JSON.stringify(projectData.project),
                 projectData.audio,
-                { allowPrompt }
+                saveOptions()
             );
 
+            // The file on disk no longer has the audio we expected (moved,
+            // replaced or edited outside Studio). Nothing was written; save
+            // again sending all the audio.
+            if (result?.code === 'audio_missing' && projectData.keepAudioIds.length > 0) {
+                this._savedAudio = { path: null, ids: new Set() };
+                projectData = this._prepareProjectForSave(targetPath);
+                result = await this.backend.saveProjectToPath(
+                    targetPath,
+                    JSON.stringify(projectData.project),
+                    projectData.audio,
+                    saveOptions()
+                );
+            }
+
             if (result?.status === 'ok' || result?.status === 'warning') {
+                // A warning means some audio may not have been written, so
+                // only a clean save is trusted for reuse next time.
+                this._savedAudio = result.status === 'ok'
+                    ? { path: targetPath, ids: new Set([...Object.keys(projectData.audio), ...projectData.keepAudioIds]) }
+                    : { path: null, ids: new Set() };
+
                 // Update state
                 this.stateManager.update(draft => {
                     draft.filePath = targetPath;
@@ -97,12 +128,23 @@ export class ProjectService {
 
     /**
      * Load project from disk
+     * @param {boolean} confirm - Whether to confirm if there are unsaved changes
      * @returns {Promise<{success: boolean, message: string}>}
      */
-    async load() {
+    async load(confirm = true) {
         try {
             if (!this.backend?.capabilities?.fileIO) {
                 return { success: false, message: 'Load is not available in the online version' };
+            }
+
+            // Opening replaces the current project, so ask first (same as New).
+            if (confirm && this.stateManager.get('isDirty')) {
+                const shouldContinue = await showConfirm(
+                    'You have unsaved changes. Open another project anyway?'
+                );
+                if (!shouldContinue) {
+                    return { success: false, message: 'Load cancelled' };
+                }
             }
 
             const result = await this.backend.loadProject();
@@ -132,6 +174,12 @@ export class ProjectService {
 
             this._migrateProject(project);
 
+            // The file is good and is about to replace the current project, so
+            // stop its audio now. Replacing the state alone would leave the old
+            // project's audio playing with nothing left to stop it. (Not done
+            // earlier: cancelling the dialog should not interrupt playback.)
+            this.audioService.stopPlayback?.();
+
             // Replace state with loaded project FIRST
             const newState = createInitialState();
             newState.project = project;
@@ -139,6 +187,12 @@ export class ProjectService {
             newState.isDirty = false;
 
             this.stateManager.replaceState(newState, true);
+
+            // The file just read holds exactly this audio.
+            this._savedAudio = {
+                path: result.filePath || null,
+                ids: new Set(Object.keys(result.audioFiles || {}))
+            };
 
             // Load audio assets AFTER state is replaced (so they don't get wiped)
             if (result.audioFiles) {
@@ -187,6 +241,7 @@ export class ProjectService {
 
         // Clear audio assets
         this.audioService.clearAll();
+        this._savedAudio = { path: null, ids: new Set() };
 
         // Reset to initial state
         const newState = createInitialState();
@@ -340,30 +395,43 @@ export class ProjectService {
 
     /**
      * Prepare project data for saving
+     * @param {string} [targetPath] - Where the project is being saved. Audio
+     *   the file at this path already holds is listed in keepAudioIds instead
+     *   of being included in audio, when the backend can reuse it.
+     * @returns {{project: Object, audio: Object<string, string>, keepAudioIds: string[]}}
      * @private
      */
-    _prepareProjectForSave() {
+    _prepareProjectForSave(targetPath = null) {
         const project = JSON.parse(
             JSON.stringify(this.stateManager.get('project'))
         );
         const audio = {};
+        const keep = new Set();
+
+        const canKeep = this.backend?.capabilities?.keepSavedAudio === true
+            && Boolean(targetPath)
+            && this._savedAudio.path === targetPath;
 
         // Extract audio library references
         project.tracks.forEach(track => {
             if (track.type === 'audio') {
                 track.clips.forEach(clip => {
-                    if (clip.bufferId) {
+                    if (!clip.bufferId) return;
+
+                    if (canKeep && this._savedAudio.ids.has(clip.bufferId)) {
+                        keep.add(clip.bufferId);
+                    } else {
                         const audioData = this.audioService.getAudioDataURL(clip.bufferId);
-                        if (audioData) {
-                            audio[clip.bufferId] = audioData;
-                            clip.props.audioSrcPath = `audio/${clip.bufferId}.bin`;
-                            delete clip.props.sourceData;
-                        }
+                        if (!audioData) return;
+                        audio[clip.bufferId] = audioData;
                     }
+
+                    clip.props.audioSrcPath = `audio/${clip.bufferId}.bin`;
+                    delete clip.props.sourceData;
                 });
             }
         });
 
-        return { project, audio };
+        return { project, audio, keepAudioIds: [...keep] };
     }
 }

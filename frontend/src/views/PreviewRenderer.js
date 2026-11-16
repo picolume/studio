@@ -1,4 +1,5 @@
 import { CONFIG, hslToRgb, hexToRgb, pseudoRandom, parseIdString, getCssVar } from '../utils.js';
+import { FIRMWARE_FIXED } from '../core/firmwareEffects.js';
 
 // Field view constants
 const FIELD_PROP_RADIUS = 16;        // Outer radius of the LED ring
@@ -378,44 +379,56 @@ export class PreviewRenderer {
  * @returns {{color: string, glow: boolean}}
  */
 export function getActiveColor(clip, localTime, ledIndex) {
+    // Timing here follows the render functions in the receiver firmware
+    // (picolume_receiver.ino), so the preview runs at the speed the props do.
     const progress = localTime / clip.duration;
     const pixelPct = ledIndex / CONFIG.ledsPerTrack;
+    const seconds = localTime / 1000;
+    // Same fallback the exporter uses for a missing or non-positive speed.
+    const speed = clip.props.speed > 0 ? clip.props.speed : 1;
     let color = '#000000';
     let glow = false;
 
     switch (clip.type) {
         case 'solid': color = clip.props.color; glow = true; break;
         case 'flash':
+            // Always white on the props, whatever color the clip carries.
             const fTime = localTime % 500;
-            if (fTime < 50) { color = clip.props.color || '#ffffff'; glow = true; } else { color = '#000000'; glow = false; } break;
+            if (fTime < 50) { color = FIRMWARE_FIXED.flashColor; glow = true; } else { color = '#000000'; glow = false; } break;
+        // Strobe rate, rainbow frequency, sparkle density and glitch amount
+        // are fixed in the receiver firmware, so the preview uses those
+        // values and ignores any stored in older projects.
         case 'strobe':
-            const rate = clip.props.rate || 10;
-            const period = 1000 / rate;
-            const sFrame = Math.floor(localTime / (period / 2));
+            const sFrame = Math.floor(localTime / FIRMWARE_FIXED.strobeToggleMs);
             if (sFrame % 2 === 0) { color = clip.props.color; glow = true; } else { color = '#000000'; glow = false; } break;
         case 'rainbow':
-            const hue = ((localTime / 1000 * clip.props.speed) + (pixelPct * clip.props.frequency)) % 1;
+            // One trip round the color wheel takes 2 / speed seconds.
+            const hue = ((seconds * speed / 2) + (pixelPct * FIRMWARE_FIXED.rainbowFrequency)) % 1;
             color = hslToRgb(hue, 1, 0.5); glow = true; break;
         case 'rainbowHold':
-            const hueHold = (pixelPct * (clip.props.frequency || 1)) % 1;
+            const hueHold = (pixelPct * FIRMWARE_FIXED.rainbowFrequency) % 1;
             color = hslToRgb(hueHold, 1, 0.5); glow = true; break;
         case 'chase':
-            const chasePos = (progress * clip.props.speed * 10) % 1;
+            // Runs the strip `speed` times a second, whatever the clip's
+            // length, and does not wrap round the ends.
+            const chaseCycle = (seconds * speed) % 1;
+            const chasePos = clip.props.reverse ? 1 - chaseCycle : chaseCycle;
             const width = clip.props.width || 0.1;
-            const chasePixelPct = clip.props.reverse ? 1 - pixelPct : pixelPct;
-            let dist = Math.abs(chasePixelPct - chasePos);
-            if (dist > 0.5) dist = 1.0 - dist;
-            if (dist < width) { color = clip.props.color; glow = true; } break;
+            if (Math.abs(pixelPct - chasePos) < width) { color = clip.props.color; glow = true; } break;
         case 'wipe':
             const wipeProgress = clip.props.reverse ? 1 - progress : progress;
             if (clip.props.reverse ? pixelPct >= wipeProgress : pixelPct <= progress) { color = clip.props.color; glow = true; } break;
         case 'scanner':
-            const sPos = (Math.sin(localTime / 1000 * clip.props.speed * Math.PI * 2) + 1) / 2;
+            // Follows sin(t * speed): one sweep there and back takes
+            // 2π / speed seconds (about 6.3 s at speed 1).
+            const sPos = (Math.sin(seconds * speed) + 1) / 2;
             const sWidth = clip.props.width || 0.1;
             if (Math.abs(pixelPct - sPos) < sWidth) { color = clip.props.color; glow = true; } break;
         case 'meteor':
-            const mSpeed = clip.props.speed || 1; const mTail = clip.props.tailLen || 0.3;
-            const mPos = (localTime / 1000 * mSpeed) % 2;
+            // The head crosses the strip `speed` times a second and restarts
+            // at once; the tail does not get time to run off the end.
+            const mTail = clip.props.tailLen || 0.3;
+            const mPos = (seconds * speed) % 1;
             const mPixelPct = clip.props.reverse ? 1 - pixelPct : pixelPct;
             let mDist = mPos - mPixelPct;
             if (mDist >= 0 && mDist < mTail) { const decay = 1 - (mDist / mTail); const mRgb = hexToRgb(clip.props.color); color = `rgb(${mRgb.r * decay}, ${mRgb.g * decay}, ${mRgb.b * decay})`; glow = true; } break;
@@ -424,19 +437,22 @@ export function getActiveColor(clip, localTime, ledIndex) {
             if (fRand > 0.8) color = '#ffff00'; else if (fRand > 0.5) color = '#ff5500'; else color = '#ff0000'; glow = true; break;
         case 'sparkle':
             const sTimeBlock = Math.floor(localTime / 50); const sRand = pseudoRandom(sTimeBlock * 999 + ledIndex);
-            const density = clip.props.density || 0.3; if (sRand > (1.0 - density)) { color = '#ffffff'; glow = true; } else { const spBase = hexToRgb(clip.props.color); color = `rgb(${spBase.r * 0.2}, ${spBase.g * 0.2}, ${spBase.b * 0.2})`; } break;
+            if (sRand > (1.0 - FIRMWARE_FIXED.sparkleDensity)) { color = '#ffffff'; glow = true; } else { const spBase = hexToRgb(clip.props.color); color = `rgb(${spBase.r * 0.2}, ${spBase.g * 0.2}, ${spBase.b * 0.2})`; } break;
         case 'glitch':
-            const gTimeBlock = Math.floor(localTime / 50); const gRand = pseudoRandom(gTimeBlock); const amount = clip.props.amount || 0.2;
-            if (gRand > (1.0 - amount)) { color = clip.props.color2; } else { color = clip.props.color; } glow = true; break;
+            const gTimeBlock = Math.floor(localTime / 50); const gRand = pseudoRandom(gTimeBlock);
+            if (gRand > (1.0 - FIRMWARE_FIXED.glitchAmount)) { color = clip.props.color2; } else { color = clip.props.color; } glow = true; break;
         case 'breathe':
-            const bVal = (Math.sin(localTime / 1000 * clip.props.speed * Math.PI * 2) + 1) / 2; const bBase = hexToRgb(clip.props.color); color = `rgb(${bBase.r * bVal}, ${bBase.g * bVal}, ${bBase.b * bVal})`; glow = true; break;
+            // One breath (in and out) takes 2 / speed seconds.
+            const bVal = (Math.sin(seconds * speed * Math.PI) + 1) / 2; const bBase = hexToRgb(clip.props.color); color = `rgb(${bBase.r * bVal}, ${bBase.g * bVal}, ${bBase.b * bVal})`; glow = true; break;
         case 'heartbeat':
-            const hT = (localTime / 1000 * clip.props.speed) % 1; let hInt = 0;
+            // Always one beat a second on the props; there is no speed setting.
+            const hT = (localTime % FIRMWARE_FIXED.heartbeatPeriodMs) / FIRMWARE_FIXED.heartbeatPeriodMs; let hInt = 0;
             if (hT < 0.15) hInt = Math.sin(hT * Math.PI / 0.15); else if (hT > 0.25 && hT < 0.45) hInt = Math.sin((hT - 0.25) * Math.PI / 0.2) * 0.6; if (hInt < 0) hInt = 0;
             const hBase = hexToRgb(clip.props.color); color = `rgb(${hBase.r * hInt}, ${hBase.g * hInt}, ${hBase.b * hInt})`; glow = hInt > 0.1; break;
         case 'alternate': color = (ledIndex % 2 === 0) ? clip.props.colorA : clip.props.colorB; glow = true; break;
         case 'energy':
-            const eT = localTime / 1000 * clip.props.speed; const w1 = Math.sin(ledIndex * 0.2 + eT); const w2 = Math.sin(ledIndex * 0.3 - eT * 1.5); const eVal = (w1 + w2 + 2) / 4;
+            // Flows at a fixed rate on the props; there is no speed setting.
+            const eT = localTime / FIRMWARE_FIXED.energyMsPerRadian; const w1 = Math.sin(ledIndex * 0.2 + eT); const w2 = Math.sin(ledIndex * 0.3 - eT * 1.5); const eVal = (w1 + w2 + 2) / 4;
             const c1 = hexToRgb(clip.props.color); const c2 = hexToRgb(clip.props.color2); const eR = c1.r + (c2.r - c1.r) * eVal; const eG = c1.g + (c2.g - c1.g) * eVal; const eB = c1.b + (c2.b - c1.b) * eVal;
             color = `rgb(${Math.floor(eR)},${Math.floor(eG)},${Math.floor(eB)})`; glow = true; break;
         default: if (clip.props.color) { color = clip.props.color; glow = true; } break;

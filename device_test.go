@@ -2,6 +2,8 @@ package main
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"go.bug.st/serial"
@@ -60,6 +62,37 @@ func (m *mockSerialPort) Write(p []byte) (int, error) {
 func (m *mockSerialPort) Close() error {
 	m.closed = true
 	return nil
+}
+
+// scriptedPortOpener hands out a separate mock port per port name, counts the
+// opens, and can fail chosen ports.
+type scriptedPortOpener struct {
+	ports map[string]*mockSerialPort
+	errs  map[string]error
+	opens map[string]int
+}
+
+func newScriptedPortOpener() *scriptedPortOpener {
+	return &scriptedPortOpener{
+		ports: map[string]*mockSerialPort{},
+		errs:  map[string]error{},
+		opens: map[string]int{},
+	}
+}
+
+func (o *scriptedPortOpener) Open(name string, mode *serial.Mode) (SerialPort, error) {
+	o.opens[name]++
+	if err := o.errs[name]; err != nil {
+		return nil, err
+	}
+	if o.ports[name] == nil {
+		o.ports[name] = &mockSerialPort{}
+	}
+	return o.ports[name], nil
+}
+
+func picoPort(name string) *enumerator.PortDetails {
+	return &enumerator.PortDetails{Name: name, IsUSB: true, VID: "2E8A", PID: "000A"}
 }
 
 // ==========================================================
@@ -396,7 +429,7 @@ func TestTrySerialReset_NoPorts(t *testing.T) {
 	manualEjectFn := func(drive, reason string) {}
 
 	result := trySerialReset(
-		"E:/",
+		[]string{"E:/"},
 		mockPortEnumerator{ports: nil},
 		mockPortOpener{err: errors.New("no port")},
 		statusFn,
@@ -416,7 +449,7 @@ func TestTrySerialReset_EnumeratorError(t *testing.T) {
 	manualEjectFn := func(drive, reason string) {}
 
 	result := trySerialReset(
-		"E:/",
+		[]string{"E:/"},
 		mockPortEnumerator{err: errors.New("enumeration failed")},
 		mockPortOpener{err: errors.New("no port")},
 		statusFn,
@@ -433,7 +466,7 @@ func TestTrySerialReset_NoPicoPorts(t *testing.T) {
 	manualEjectFn := func(drive, reason string) {}
 
 	result := trySerialReset(
-		"E:/",
+		[]string{"E:/"},
 		mockPortEnumerator{ports: []*enumerator.PortDetails{
 			{Name: "COM1", IsUSB: false},
 			{Name: "COM2", IsUSB: true, VID: "FFFF", Product: "USB Modem"},
@@ -453,7 +486,7 @@ func TestTrySerialReset_PortLocked(t *testing.T) {
 	manualEjectFn := func(drive, reason string) {}
 
 	result := trySerialReset(
-		"E:/",
+		[]string{"E:/"},
 		mockPortEnumerator{ports: []*enumerator.PortDetails{
 			{Name: "COM5", IsUSB: true, VID: "2E8A", PID: "000A"},
 		}},
@@ -477,7 +510,7 @@ func TestTrySerialReset_Success(t *testing.T) {
 	manualEjectFn := func(drive, reason string) {}
 
 	result := trySerialReset(
-		"E:/",
+		[]string{"E:/"},
 		mockPortEnumerator{ports: []*enumerator.PortDetails{
 			{Name: "COM5", IsUSB: true, VID: "2E8A", PID: "000A"},
 		}},
@@ -507,7 +540,7 @@ func TestTrySerialReset_WriteError(t *testing.T) {
 	manualEjectFn := func(drive, reason string) {}
 
 	result := trySerialReset(
-		"E:/",
+		[]string{"E:/"},
 		mockPortEnumerator{ports: []*enumerator.PortDetails{
 			{Name: "COM5", IsUSB: true, VID: "2E8A", PID: "000A"},
 		}},
@@ -519,5 +552,195 @@ func TestTrySerialReset_WriteError(t *testing.T) {
 	// Write failure should exhaust retries and return failure.
 	if result.Success {
 		t.Error("expected Success=false when all writes fail")
+	}
+}
+
+func TestTrySerialReset_ResetsEveryReceiverPort(t *testing.T) {
+	opener := newScriptedPortOpener()
+
+	result := trySerialReset(
+		nil,
+		mockPortEnumerator{ports: []*enumerator.PortDetails{
+			picoPort("COM5"),
+			{Name: "COM6", IsUSB: true, VID: "FFFF", Product: "USB Modem"},
+			picoPort("COM7"),
+		}},
+		opener,
+		func(string) {},
+		func(string, string) {},
+	)
+
+	if !result.Success {
+		t.Error("expected Success=true when every receiver port took the reset")
+	}
+	if result.ResetCount != 2 {
+		t.Errorf("expected ResetCount=2, got %d", result.ResetCount)
+	}
+	for _, name := range []string{"COM5", "COM7"} {
+		port := opener.ports[name]
+		if port == nil || string(port.written) != "r\n" {
+			t.Errorf("expected reset command on %s, got %+v", name, port)
+		}
+	}
+	if opener.opens["COM6"] != 0 {
+		t.Error("expected the non-receiver port to be left alone")
+	}
+}
+
+func TestTrySerialReset_ReportsPartialFailure(t *testing.T) {
+	opener := newScriptedPortOpener()
+	opener.errs["COM7"] = errors.New("Access is denied")
+
+	result := trySerialReset(
+		nil,
+		mockPortEnumerator{ports: []*enumerator.PortDetails{picoPort("COM5"), picoPort("COM7")}},
+		opener,
+		func(string) {},
+		func(string, string) {},
+	)
+
+	if result.Success {
+		t.Error("expected Success=false when one receiver could not be reset")
+	}
+	if result.ResetCount != 1 {
+		t.Errorf("expected ResetCount=1, got %d", result.ResetCount)
+	}
+	if result.LockedPort != "COM7" {
+		t.Errorf("expected LockedPort=COM7, got %q", result.LockedPort)
+	}
+	if port := opener.ports["COM5"]; port == nil || string(port.written) != "r\n" {
+		t.Error("expected the free port to still be reset")
+	}
+}
+
+// ==========================================================
+// writeBinaryToUSBDrive tests
+// ==========================================================
+
+func TestWriteBinaryToUSBDrive_WritesAndReplacesShowBin(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "show.bin")
+	if err := os.WriteFile(target, []byte("an older, longer show file"), 0644); err != nil {
+		t.Fatalf("seed show.bin: %v", err)
+	}
+
+	if err := writeBinaryToUSBDrive(dir, []byte{0x01, 0x02, 0x03}); err != nil {
+		t.Fatalf("writeBinaryToUSBDrive returned error: %v", err)
+	}
+
+	got, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatalf("read show.bin: %v", err)
+	}
+	if string(got) != string([]byte{0x01, 0x02, 0x03}) {
+		t.Fatalf("unexpected show.bin contents: %v", got)
+	}
+}
+
+func TestWriteBinaryToUSBDrive_FailsWhenDriveIsMissing(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "unplugged")
+
+	if err := writeBinaryToUSBDrive(missing, []byte{0x01}); err == nil {
+		t.Fatal("expected an error when the drive is not there")
+	}
+}
+
+// ==========================================================
+// Status poll: serial port lock probing
+// ==========================================================
+
+func newStatusApp(opener PortOpener, ports ...*enumerator.PortDetails) *App {
+	return &App{
+		drives:     mockDriveScanner{},
+		portEnum:   mockPortEnumerator{ports: ports},
+		portOpener: opener,
+	}
+}
+
+func TestGetPicoConnectionStatus_OpensAFreePortOnlyOnce(t *testing.T) {
+	opener := newScriptedPortOpener()
+	app := newStatusApp(opener, picoPort("COM5"))
+
+	for i := 0; i < 5; i++ {
+		if status := app.GetPicoConnectionStatus(); status.SerialPortLocked {
+			t.Fatalf("poll %d: expected a free port", i)
+		}
+	}
+
+	if opener.opens["COM5"] != 1 {
+		t.Fatalf("expected the free port to be opened once across 5 polls, got %d", opener.opens["COM5"])
+	}
+}
+
+func TestGetPicoConnectionStatus_NoticesWhenALockedPortIsReleased(t *testing.T) {
+	opener := newScriptedPortOpener()
+	opener.errs["COM5"] = errors.New("Access is denied")
+	app := newStatusApp(opener, picoPort("COM5"))
+
+	for i := 0; i < 3; i++ {
+		if status := app.GetPicoConnectionStatus(); !status.SerialPortLocked {
+			t.Fatalf("poll %d: expected the port to be reported busy", i)
+		}
+	}
+
+	delete(opener.errs, "COM5") // the other application closes the port
+	if status := app.GetPicoConnectionStatus(); status.SerialPortLocked {
+		t.Fatal("expected the port to be reported free once released")
+	}
+
+	opensWhenFreed := opener.opens["COM5"]
+	app.GetPicoConnectionStatus()
+	if opener.opens["COM5"] != opensWhenFreed {
+		t.Fatal("expected no further opens once the port is known to be free")
+	}
+}
+
+func TestGetPicoConnectionStatus_ChecksAgainAfterReplug(t *testing.T) {
+	opener := newScriptedPortOpener()
+	app := newStatusApp(opener, picoPort("COM5"))
+	app.GetPicoConnectionStatus()
+
+	app.portEnum = mockPortEnumerator{} // unplugged
+	app.GetPicoConnectionStatus()
+
+	app.portEnum = mockPortEnumerator{ports: []*enumerator.PortDetails{picoPort("COM5")}}
+	app.GetPicoConnectionStatus()
+
+	if opener.opens["COM5"] != 2 {
+		t.Fatalf("expected one open per time the port appears, got %d", opener.opens["COM5"])
+	}
+}
+
+func TestGetPicoConnectionStatus_StaysOffPortsDuringUploadReset(t *testing.T) {
+	opener := newScriptedPortOpener()
+	app := newStatusApp(opener, picoPort("COM5"))
+
+	app.serialMu.Lock() // what UploadToPico holds while resetting receivers
+	status := app.GetPicoConnectionStatus()
+	app.serialMu.Unlock()
+
+	if opener.opens["COM5"] != 0 {
+		t.Fatal("expected the status poll not to open a port while an upload is resetting receivers")
+	}
+	if status.SerialPort != "COM5" || status.SerialPortLocked {
+		t.Fatalf("expected the port to be listed and not flagged busy, got %+v", status)
+	}
+}
+
+func TestGetPicoConnectionStatus_ListsEveryUploadDrive(t *testing.T) {
+	app := &App{
+		drives: mockDriveScanner{drives: []DriveSearchResult{
+			{Drive: "E:/", Mode: "USB"},
+			{Drive: "F:/", Mode: "BOOTLOADER"},
+			{Drive: "G:/", Mode: "USB"},
+		}},
+		portEnum:   mockPortEnumerator{},
+		portOpener: newScriptedPortOpener(),
+	}
+
+	status := app.GetPicoConnectionStatus()
+
+	if len(status.UploadDrives) != 2 || status.UploadDrives[0] != "E:/" || status.UploadDrives[1] != "G:/" {
+		t.Fatalf("expected the two USB-mode drives, got %v", status.UploadDrives)
 	}
 }

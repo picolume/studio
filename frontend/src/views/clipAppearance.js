@@ -8,6 +8,7 @@
  */
 
 import { getEffect } from '../core/effects.js';
+import { FIRMWARE_FIXED } from '../core/firmwareEffects.js';
 
 // Fallbacks match the defaults a freshly dropped clip gets.
 const DEFAULT_COLORS = {
@@ -87,14 +88,15 @@ export function getClipAppearance(clip, zoom) {
             background = color;
             break;
         case 'flash': {
-            // One 50 ms burst every 500 ms.
+            // One 50 ms burst every 500 ms, always white on the props.
             const period = px(0.5, zoom);
-            background = timedStripes(colorProp(props, 'color', '#ffffff'), '#0b0b0b', period, 0.1);
+            background = timedStripes(FIRMWARE_FIXED.flashColor, '#0b0b0b', period, 0.1);
             break;
         }
         case 'strobe': {
-            const rate = positiveNumber(props.rate, 10);
-            background = timedStripes(color, '#0b0b0b', px(1 / rate, zoom), 0.5);
+            // The props flip on/off at a fixed rate; one cycle is two flips.
+            const cycleSeconds = (FIRMWARE_FIXED.strobeToggleMs * 2) / 1000;
+            background = timedStripes(color, '#0b0b0b', px(cycleSeconds, zoom), 0.5);
             break;
         }
         case 'wipe':
@@ -134,7 +136,8 @@ export function getClipAppearance(clip, zoom) {
             break;
         }
         case 'breathe': {
-            const period = px(1 / positiveNumber(props.speed, 1), zoom);
+            // One breath takes 2 / speed seconds on the props.
+            const period = px(2 / positiveNumber(props.speed, 1), zoom);
             background = period < MIN_PATTERN_PX
                 ? dim(color, 0.4)
                 : `repeating-linear-gradient(90deg, ${dark} 0, ${color} ${period / 2}px, ${dark} ${period}px)`;
@@ -142,7 +145,8 @@ export function getClipAppearance(clip, zoom) {
         }
         case 'heartbeat': {
             // Strong beat at 0–15% of each period, softer echo at 25–45%.
-            const period = px(1 / positiveNumber(props.speed, 1), zoom);
+            // The props always beat once a second.
+            const period = px(FIRMWARE_FIXED.heartbeatPeriodMs / 1000, zoom);
             if (period < MIN_PATTERN_PX * 2) {
                 background = dim(color, 0.5);
                 break;

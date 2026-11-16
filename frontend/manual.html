@@ -651,7 +651,7 @@
             <ul>
                 <li><strong>Header Toolbar:</strong> Project actions (New/Save/Save As/Open), Undo/Redo, playback controls, master volume, and <strong>Upload/Export</strong>.</li>
                 <li><strong>Effect Palette (Left):</strong> A library of all available lighting patterns. These are "Smart Clips" that adapt to any duration you set.</li>
-                <li><strong>Timeline (Center):</strong> The main workspace. Top tracks render *above* bottom tracks visually (bottom track = highest priority).</li>
+                <li><strong>Timeline (Center):</strong> The main workspace. When two tracks light the same props, the upper track has priority.</li>
                 <li><strong>Inspector (Right):</strong> Context-aware panel. It shows <strong>Project Settings</strong> when nothing is selected, and <strong>Clip Properties</strong> when you click a clip. Time values use <code>MM:SS.ss</code> format (e.g., "05:23.45" for 5 minutes, 23.45 seconds). Sections can be collapsed by clicking their headers.</li>
                 <li><strong>Preview Canvas (Top Center):</strong> A real-time simulation of your show. Use the <strong>preview mode buttons</strong> to switch between Track/Field/Off, and drag the <strong>resize handle</strong> under the preview to change its height.</li>
                 <li><strong>Status Bar (Bottom):</strong> Shows project name (with <strong>●</strong> when unsaved), Pico device connection status, current selection info, snap/grid settings, and keyboard shortcut hints.</li>
@@ -892,7 +892,8 @@
 
         <section id="tracks">
             <h2>Working with Tracks</h2>
-            <p>The timeline allows you to layer effects. The system processes tracks from top to bottom, meaning effects on lower tracks effectively "paint over" effects on upper tracks if they target the same props.</p>
+            <p>The timeline allows you to layer effects. When two tracks target the same props, the upper track wins wherever it has a clip, and the lower track shows through wherever the upper track is empty. If two clips on the same track overlap, the one that starts later wins. The Field preview and the props follow the same rule.</p>
+            <p>A receiver can hold at most <strong>512 clips</strong> across all LED tracks. Studio will not export or upload a show with more than that.</p>
 
             <h3>LED Tracks</h3>
             <p>To add lighting, click <strong>+ LED Track</strong>. Each LED track has:</p>
@@ -1011,8 +1012,8 @@
                     <div class="effect-swatch s-flash"></div>
                     <div class="effect-info">
                         <h4>Camera Flash</h4>
-                        <p>Quick white bursts. Best used for high-impact accents or simulating paparazzi.</p>
-                        <span class="effect-params">Color (Tint)</span>
+                        <p>Quick white bursts, twice a second. Best used for high-impact accents or simulating paparazzi.</p>
+                        <span class="effect-params">No settings</span>
                     </div>
                 </div>
 
@@ -1020,8 +1021,8 @@
                     <div class="effect-swatch s-strobe"></div>
                     <div class="effect-info">
                         <h4>Strobe</h4>
-                        <p>High-frequency flashing. Use sparingly as it is very intense.</p>
-                        <span class="effect-params">Color, Rate (Hz)</span>
+                        <p>High-frequency flashing at a fixed rate of about 15 flashes per second. Use sparingly as it is very intense.</p>
+                        <span class="effect-params">Color</span>
                     </div>
                 </div>
 
@@ -1047,8 +1048,8 @@
                     <div class="effect-swatch s-rainbow"></div>
                     <div class="effect-info">
                         <h4>Rainbow</h4>
-                        <p>Moving spectrum cycle. "Frequency" controls how many rainbows fit on one strip.</p>
-                        <span class="effect-params">Speed, Frequency</span>
+                        <p>Moving spectrum cycle. One full rainbow spans the strip.</p>
+                        <span class="effect-params">Speed</span>
                     </div>
                 </div>
 
@@ -1084,7 +1085,7 @@
                     <div class="effect-info">
                         <h4>Energy</h4>
                         <p>Flowing plasma-like interference pattern between two colors.</p>
-                        <span class="effect-params">Color A, Color B, Speed</span>
+                        <span class="effect-params">Color A, Color B</span>
                     </div>
                 </div>
 
@@ -1093,7 +1094,7 @@
                     <div class="effect-info">
                         <h4>Glitch</h4>
                         <p>Digital noise and random color corruption. Good for "breakdown" sections.</p>
-                        <span class="effect-params">Color A, Color B, Amount</span>
+                        <span class="effect-params">Color A, Color B</span>
                     </div>
                 </div>
 
@@ -1102,7 +1103,7 @@
                     <div class="effect-info">
                         <h4>Sparkle</h4>
                         <p>Random pixels popping on and off over a background color.</p>
-                        <span class="effect-params">Color, Density</span>
+                        <span class="effect-params">Color</span>
                     </div>
                 </div>
 
@@ -1119,8 +1120,8 @@
                     <div class="effect-swatch s-heartbeat"></div>
                     <div class="effect-info">
                         <h4>Heartbeat</h4>
-                        <p>Double-pulse rhythm pattern (lub-dub... lub-dub).</p>
-                        <span class="effect-params">Color, Speed</span>
+                        <p>Double-pulse rhythm pattern (lub-dub... lub-dub), one beat a second.</p>
+                        <span class="effect-params">Color</span>
                     </div>
                 </div>
             </div>
@@ -1173,8 +1174,9 @@
                 <li>Connect the Pico via USB to your computer.</li>
                 <li><strong>Hold the CONFIG button</strong> on the Pico while plugging it in (or while pressing Reset). The Pico will mount as a USB Mass Storage Device (like a flash drive).</li>
                 <li>Click the green <strong>Upload</strong> button in Studio.</li>
-                <li>The app will automatically find the drive, write the <code>show.bin</code> file, and trigger a device reload.</li>
+                <li>The app will automatically find the drive, write the <code>show.bin</code> file, read it back to check it, and trigger a device reload.</li>
             </ol>
+            <p><strong>Several receivers at once:</strong> plug in as many receivers in USB mode as you like. Upload writes the show to every one of them, and the status bar shows how many it found. If any receiver fails, none are reloaded, so you can fix the problem and upload again.</p>
 
             <div class="callout">
                 <h4>Reliability on Windows</h4>

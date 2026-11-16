@@ -19,7 +19,10 @@ export function createWailsBackend(app) {
             fileIO: true,
             exportBinary: true,
             upload: true,
-            picoStatus: true
+            picoStatus: true,
+            // Can reuse audio already in the file on disk instead of being
+            // sent it again on every save (see options.keepAudioIds).
+            keepSavedAudio: typeof app.SaveProjectKeepingAudio === 'function'
         },
         autoSaveBlocker() {
             // Desktop saves straight to the path, so any saved project can auto-save.
@@ -28,7 +31,11 @@ export function createWailsBackend(app) {
         async requestSavePath() {
             return await app.RequestSavePath();
         },
-        async saveProjectToPath(targetPath, projectJson, audioFiles) {
+        async saveProjectToPath(targetPath, projectJson, audioFiles, options = {}) {
+            const keepAudioIds = Array.isArray(options?.keepAudioIds) ? options.keepAudioIds : [];
+            if (keepAudioIds.length > 0) {
+                return await app.SaveProjectKeepingAudio(targetPath, projectJson, audioFiles, keepAudioIds);
+            }
             return await app.SaveProjectToPath(targetPath, projectJson, audioFiles);
         },
         async loadProject() {

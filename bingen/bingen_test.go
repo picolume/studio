@@ -38,11 +38,8 @@ func TestGenerateAppliesAssignedProfilesAndPatchOverrides(t *testing.T) {
 	}
 }
 
-func TestGenerateAddsGapAndFinalOffEvents(t *testing.T) {
+func TestGenerateWritesOneEventPerClipAndNoOffEvents(t *testing.T) {
 	project := &Project{
-		Settings: Settings{
-			ShowDuration: 5000,
-		},
 		PropGroups: []PropGroup{
 			{ID: "g1", IDs: "1-2"},
 		},
@@ -52,6 +49,7 @@ func TestGenerateAddsGapAndFinalOffEvents(t *testing.T) {
 				GroupId: "g1",
 				Clips: []Clip{
 					{StartTime: 1000, Duration: 1500, Type: "solid", Props: ClipProps{Color: "#FF0000"}},
+					{StartTime: 4000, Duration: 500, Type: "solid", Props: ClipProps{Color: "#00FF00"}},
 				},
 			},
 		},
@@ -62,8 +60,147 @@ func TestGenerateAddsGapAndFinalOffEvents(t *testing.T) {
 		t.Fatalf("Generate returned error: %v", err)
 	}
 
-	if result.EventCount != 3 {
-		t.Fatalf("expected gap, clip, and final off events, got %d", result.EventCount)
+	if result.EventCount != 2 {
+		t.Fatalf("expected one event per clip, got %d", result.EventCount)
+	}
+	for i, e := range readEvents(t, result.Bytes) {
+		if e.effect == 0 {
+			t.Fatalf("event %d is an OFF event; gaps must not be written", i)
+		}
+	}
+}
+
+// Layering as the receiver sees it: an upper track wins where it has a clip,
+// and lower tracks show through its gaps.
+func TestGenerateLayersTracksTopFirstWithGapsShowingThrough(t *testing.T) {
+	project := &Project{
+		PropGroups: []PropGroup{
+			{ID: "all", IDs: "1-4"},
+			{ID: "one", IDs: "1"},
+		},
+		Tracks: []Track{
+			{Type: "led", GroupId: "all", Clips: []Clip{
+				{StartTime: 0, Duration: 3000, Type: "solid", Props: ClipProps{Color: "#FF0000"}},
+			}},
+			{Type: "led", GroupId: "one", Clips: []Clip{
+				{StartTime: 2000, Duration: 6000, Type: "solid", Props: ClipProps{Color: "#0000FF"}},
+			}},
+		},
+	}
+
+	result, err := Generate(project)
+	if err != nil {
+		t.Fatalf("Generate returned error: %v", err)
+	}
+	events := readEvents(t, result.Bytes)
+
+	tests := []struct {
+		name   string
+		prop   int
+		timeMs uint32
+		want   uint32
+		wantOn bool
+	}{
+		{"upper track wins where both have a clip", 1, 2500, 0xFF0000, true},
+		{"lower track shows through a gap in the upper track", 1, 5000, 0x0000FF, true},
+		{"prop outside the lower group is off in the gap", 2, 5000, 0, false},
+		{"everything is off after the last clip", 1, 9000, 0, false},
+	}
+	for _, tt := range tests {
+		color, on := receiverColorAt(events, tt.prop, tt.timeMs)
+		if on != tt.wantOn || color != tt.want {
+			t.Errorf("%s: prop %d at %dms = (%06X, on=%v), want (%06X, on=%v)",
+				tt.name, tt.prop, tt.timeMs, color, on, tt.want, tt.wantOn)
+		}
+	}
+}
+
+// Where two clips on one track overlap, the later-starting clip wins, as in
+// the Studio preview.
+func TestGenerateLaterClipWinsOnTheSameTrack(t *testing.T) {
+	project := &Project{
+		PropGroups: []PropGroup{{ID: "g1", IDs: "1"}},
+		Tracks: []Track{
+			{Type: "led", GroupId: "g1", Clips: []Clip{
+				{StartTime: 0, Duration: 5000, Type: "solid", Props: ClipProps{Color: "#FF0000"}},
+				{StartTime: 2000, Duration: 1000, Type: "solid", Props: ClipProps{Color: "#00FF00"}},
+			}},
+		},
+	}
+
+	result, err := Generate(project)
+	if err != nil {
+		t.Fatalf("Generate returned error: %v", err)
+	}
+	events := readEvents(t, result.Bytes)
+
+	if color, _ := receiverColorAt(events, 1, 2500); color != 0x00FF00 {
+		t.Errorf("expected the later clip during the overlap, got %06X", color)
+	}
+	if color, _ := receiverColorAt(events, 1, 4000); color != 0xFF0000 {
+		t.Errorf("expected the earlier clip after the overlap, got %06X", color)
+	}
+}
+
+func TestGenerateRejectsShowsOverTheReceiverEventLimit(t *testing.T) {
+	makeProject := func(clipCount int) *Project {
+		clips := make([]Clip, clipCount)
+		for i := range clips {
+			clips[i] = Clip{StartTime: float64(i * 100), Duration: 100, Type: "solid"}
+		}
+		return &Project{
+			PropGroups: []PropGroup{{ID: "g1", IDs: "1"}},
+			Tracks:     []Track{{Type: "led", GroupId: "g1", Clips: clips}},
+		}
+	}
+
+	result, err := Generate(makeProject(MaxEvents))
+	if err != nil {
+		t.Fatalf("expected %d events to be accepted, got error: %v", MaxEvents, err)
+	}
+	if result.EventCount != MaxEvents {
+		t.Fatalf("expected %d events, got %d", MaxEvents, result.EventCount)
+	}
+
+	if _, err := Generate(makeProject(MaxEvents + 1)); err == nil {
+		t.Fatalf("expected %d events to be rejected", MaxEvents+1)
+	}
+}
+
+func TestGenerateSendsMeteorTailLengthAsWidth(t *testing.T) {
+	project := &Project{
+		PropGroups: []PropGroup{{ID: "g1", IDs: "1"}},
+		Tracks: []Track{
+			{Type: "led", GroupId: "g1", Clips: []Clip{
+				{StartTime: 0, Duration: 1000, Type: "meteor", Props: ClipProps{TailLen: 0.6}},
+				// tailLen means nothing to other effects and must not leak into width.
+				{StartTime: 1000, Duration: 1000, Type: "chase", Props: ClipProps{Width: 0.2, TailLen: 0.6}},
+			}},
+		},
+	}
+
+	result, err := Generate(project)
+	if err != nil {
+		t.Fatalf("Generate returned error: %v", err)
+	}
+
+	events := readEvents(t, result.Bytes)
+	if len(events) != 2 {
+		t.Fatalf("expected 2 events, got %d", len(events))
+	}
+	for _, e := range events {
+		switch e.effect {
+		case 11: // meteor
+			if e.width != 153 { // 0.6 * 255
+				t.Errorf("expected meteor width byte 153 from tailLen 0.6, got %d", e.width)
+			}
+		case 6: // chase
+			if e.width != 51 { // 0.2 * 255
+				t.Errorf("expected chase width byte 51 from width 0.2, got %d", e.width)
+			}
+		default:
+			t.Errorf("unexpected effect code %d", e.effect)
+		}
 	}
 }
 
@@ -169,6 +306,68 @@ func TestGenerateFromJSONRejectsInvalidJSON(t *testing.T) {
 	if _, err := GenerateFromJSON(`{"settings":`); err == nil {
 		t.Fatal("expected invalid JSON to return an error")
 	}
+}
+
+// testEvent is one 48-byte show.bin event, decoded.
+type testEvent struct {
+	start, duration uint32
+	effect          uint8
+	speed, width    uint8
+	flags           uint8
+	color, color2   uint32
+	mask            [MaskArraySize]uint32
+}
+
+func readEvents(t *testing.T, data []byte) []testEvent {
+	t.Helper()
+
+	const headerSize = 16
+	const eventSize = 48
+	offset := headerSize + TotalProps*8
+	count := int(binary.LittleEndian.Uint16(data[6:8]))
+	if len(data) < offset+count*eventSize {
+		t.Fatalf("generated binary too short for %d events", count)
+	}
+
+	events := make([]testEvent, count)
+	for i := range events {
+		b := data[offset+i*eventSize:]
+		e := testEvent{
+			start:    binary.LittleEndian.Uint32(b[0:4]),
+			duration: binary.LittleEndian.Uint32(b[4:8]),
+			effect:   b[8],
+			speed:    b[9],
+			width:    b[10],
+			flags:    b[11],
+			color:    binary.LittleEndian.Uint32(b[12:16]),
+			color2:   binary.LittleEndian.Uint32(b[16:20]),
+		}
+		for m := range e.mask {
+			e.mask[m] = binary.LittleEndian.Uint32(b[20+m*4 : 24+m*4])
+		}
+		events[i] = e
+	}
+	return events
+}
+
+// receiverColorAt picks the event a receiver would play, the way checkSchedule
+// in the firmware does: the first event in file order that is active and
+// targets the prop. on is false when nothing matches or the match is OFF.
+func receiverColorAt(events []testEvent, propID int, timeMs uint32) (color uint32, on bool) {
+	idx := propID - 1
+	for _, e := range events {
+		if timeMs < e.start || timeMs >= e.start+e.duration {
+			continue
+		}
+		if e.mask[idx/32]&(1<<(idx%32)) == 0 {
+			continue
+		}
+		if e.effect == 0 {
+			return 0, false
+		}
+		return e.color, true
+	}
+	return 0, false
 }
 
 func readPropConfig(t *testing.T, data []byte, propID int) PropConfig {

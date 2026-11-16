@@ -288,12 +288,25 @@ export function clampProfileValue(field, value) {
 }
 
 export class StateManager {
-    constructor(initialState = {}) {
+    /**
+     * @param {Object} initialState
+     * @param {Object} [options]
+     * @param {string[]} [options.historyKeys] - Top-level keys that undo/redo
+     *   restore. Everything else keeps its current value. Omit to restore the
+     *   whole state.
+     * @param {Function} [options.afterHistoryRestore] - Called with the
+     *   (mutable, top-level) state about to become current after undo/redo.
+     */
+    constructor(initialState = {}, options = {}) {
         this._state = this._deepFreeze(initialState);
         this._listeners = new Map(); // path -> Set of callbacks
         this._globalListeners = new Set();
         this._undoStack = [];
         this._redoStack = [];
+        this._historyKeys = Array.isArray(options.historyKeys) ? [...options.historyKeys] : null;
+        this._afterHistoryRestore = typeof options.afterHistoryRestore === 'function'
+            ? options.afterHistoryRestore
+            : null;
     }
 
     /**
@@ -403,7 +416,7 @@ export class StateManager {
         this._redoStack.push(this._state);
 
         const oldState = this._state;
-        this._state = previousState;
+        this._state = this._restoreFromHistory(previousState);
 
         this._notifyListeners(oldState, this._state);
         return true;
@@ -420,7 +433,7 @@ export class StateManager {
         this._undoStack.push(this._state);
 
         const oldState = this._state;
-        this._state = nextState;
+        this._state = this._restoreFromHistory(nextState);
 
         this._notifyListeners(oldState, this._state);
         return true;
@@ -463,6 +476,28 @@ export class StateManager {
     }
 
     // ==================== Private Methods ====================
+
+    /**
+     * Build the state that undo/redo should make current from a history
+     * snapshot. With historyKeys set, only those keys come from the snapshot;
+     * the rest (file path, dirty flag, playback, zoom, loaded audio) stays as
+     * it is now, so undo cannot rewind things that were never edits.
+     */
+    _restoreFromHistory(snapshot) {
+        if (!this._historyKeys && !this._afterHistoryRestore) {
+            return snapshot;
+        }
+
+        const next = this._historyKeys ? { ...this._state } : { ...snapshot };
+        if (this._historyKeys) {
+            for (const key of this._historyKeys) {
+                next[key] = snapshot[key];
+            }
+        }
+
+        this._afterHistoryRestore?.(next);
+        return this._deepFreeze(next);
+    }
 
     _pushHistory(state) {
         this._undoStack.push(state);
@@ -621,6 +656,31 @@ export const DEFAULT_CUES = Object.freeze([
  */
 export function createDefaultCues() {
     return DEFAULT_CUES.map(cue => ({ ...cue }));
+}
+
+/**
+ * History options for the app's StateManager.
+ *
+ * Undo/redo restore the project only. An undo or redo always leaves the
+ * project different from what was last written to disk, so it marks the
+ * project dirty (which re-arms auto-save and the close prompt), and it drops
+ * selected clip ids that no longer exist.
+ */
+export function createAppHistoryOptions() {
+    return {
+        historyKeys: ['project'],
+        afterHistoryRestore(next) {
+            next.isDirty = true;
+
+            const clipIds = new Set();
+            for (const track of next.project?.tracks || []) {
+                for (const clip of track.clips || []) {
+                    clipIds.add(clip.id);
+                }
+            }
+            next.selection = (next.selection || []).filter(id => clipIds.has(id));
+        }
+    };
 }
 
 /**

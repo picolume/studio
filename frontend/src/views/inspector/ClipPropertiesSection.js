@@ -1,6 +1,7 @@
 import { formatTime, parseTime } from '../../utils.js';
 import { APP_EVENTS } from '../../core/AppEventHub.js';
 import { effectLabel } from '../clipAppearance.js';
+import { isHardwareIgnoredProp } from '../../core/firmwareEffects.js';
 
 export function renderClipProperties(container, clipId, project, context) {
     let clip = null;
@@ -56,17 +57,17 @@ export function renderClipProperties(container, clipId, project, context) {
     container.appendChild(timingSection);
 
     const sliderSpecByKey = {
-        rate: { min: 1, max: 30, step: 1, valueLabel: v => `${Math.round(v)} /s` },
         speed: { min: 0.1, max: 5, step: 0.1, valueLabel: v => `${Number(v).toFixed(1)}×` },
-        frequency: { min: 0.1, max: 5, step: 0.1, valueLabel: v => `${Number(v).toFixed(1)}` },
         width: { min: 0.01, max: 0.5, step: 0.01, valueLabel: v => `${Math.round(Number(v) * 100)}%` },
         tailLen: { min: 0.05, max: 1, step: 0.05, valueLabel: v => `${Math.round(Number(v) * 100)}%` },
-        density: { min: 0, max: 1, step: 0.01, valueLabel: v => `${Math.round(Number(v) * 100)}%` },
-        amount: { min: 0, max: 1, step: 0.01, valueLabel: v => `${Math.round(Number(v) * 100)}%` },
     };
 
+    // Settings the receiver ignores (e.g. strobe rate) are not offered: they
+    // would change the preview but never the props.
     const propKeys = Object.keys(clip.props).filter(key =>
-        !['audioSrcPath', 'name', 'volume'].includes(key) && !key.endsWith('PaletteIdx')
+        !['audioSrcPath', 'name', 'volume'].includes(key)
+        && !key.endsWith('PaletteIdx')
+        && !isHardwareIgnoredProp(clip.type, key)
     );
 
     if (propKeys.length > 0) {

@@ -319,6 +319,15 @@ export function formatPicoStatus(status) {
     }
 
     if (mode === 'USB' || mode === 'USB+SERIAL') {
+        // Upload writes to every receiver in USB mode, so show how many there are.
+        const uploadDrives = Array.isArray(status.uploadDrives) ? status.uploadDrives : [];
+        if (uploadDrives.length > 1) {
+            return {
+                text: `Pico: ${uploadDrives.length} receivers (USB)${lockWarning}`,
+                title: `Upload will write to all ${uploadDrives.length} receivers: ${uploadDrives.join(', ')}` + lockTooltip
+            };
+        }
+
         const details = [];
         if (usbDrive) details.push(usbDrive);
         if (serialPort) details.push(serialPort);

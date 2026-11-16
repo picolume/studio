@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { StateManager, createInitialState, DEFAULT_PALETTES, createPalette } from '../core/StateManager.js';
+import { StateManager, createInitialState, createAppHistoryOptions, DEFAULT_PALETTES, createPalette } from '../core/StateManager.js';
 
 describe('StateManager', () => {
     let manager;
@@ -231,6 +231,91 @@ describe('StateManager', () => {
 
             expect(manager.getHistoryInfo().undoCount).toBe(0);
             expect(manager.undo()).toBe(false);
+        });
+    });
+
+    describe('App history (undo restores the project only)', () => {
+        let app;
+
+        const addClip = (id) => app.update(draft => {
+            draft.project.tracks[1].clips.push({ id, type: 'solid', startTime: 0, duration: 1000, props: {} });
+            draft.isDirty = true;
+        });
+
+        // What a successful save does to state.
+        const markSaved = (filePath) => app.update(draft => {
+            draft.filePath = filePath;
+            draft.isDirty = false;
+        }, { skipHistory: true });
+
+        beforeEach(() => {
+            app = new StateManager(createInitialState(), createAppHistoryOptions());
+        });
+
+        it('marks the project dirty when an edit is undone after a save', () => {
+            addClip('c1');
+            markSaved('C:/shows/demo.lum');
+
+            app.undo();
+
+            expect(app.get('project.tracks')[1].clips).toHaveLength(0);
+            expect(app.get('isDirty')).toBe(true);
+        });
+
+        it('keeps the file path when undoing past the first save', () => {
+            addClip('c1');
+            markSaved('C:/shows/demo.lum');
+
+            app.undo();
+
+            expect(app.get('filePath')).toBe('C:/shows/demo.lum');
+        });
+
+        it('marks the project dirty on redo as well', () => {
+            addClip('c1');
+            app.undo();
+            markSaved('C:/shows/demo.lum');
+
+            app.redo();
+
+            expect(app.get('project.tracks')[1].clips).toHaveLength(1);
+            expect(app.get('isDirty')).toBe(true);
+            expect(app.get('filePath')).toBe('C:/shows/demo.lum');
+        });
+
+        it('leaves playback, zoom and loaded audio alone', () => {
+            addClip('c1');
+            app.update(draft => {
+                draft.playback.isPlaying = true;
+                draft.playback.currentTime = 4200;
+                draft.ui.zoom = 120;
+                draft.audioLibrary.audio_1 = 'data:audio/wav;base64,UklGRg==';
+            }, { skipHistory: true });
+
+            app.undo();
+
+            expect(app.get('playback.isPlaying')).toBe(true);
+            expect(app.get('playback.currentTime')).toBe(4200);
+            expect(app.get('ui.zoom')).toBe(120);
+            expect(app.get('audioLibrary.audio_1')).toBe('data:audio/wav;base64,UklGRg==');
+        });
+
+        it('drops selected clips that no longer exist after undo', () => {
+            addClip('c1');
+            addClip('c2');
+            app.update(draft => { draft.selection = ['c1', 'c2']; }, { skipHistory: true });
+
+            app.undo();
+
+            expect(app.get('selection')).toEqual(['c1']);
+        });
+
+        it('still freezes the restored state', () => {
+            addClip('c1');
+            app.undo();
+
+            expect(Object.isFrozen(app.state)).toBe(true);
+            expect(Object.isFrozen(app.get('selection'))).toBe(true);
         });
     });
 

@@ -4,7 +4,7 @@
  * This file initializes all services and controllers and wires them together
  */
 
-import { StateManager, createInitialState } from './StateManager.js';
+import { StateManager, createInitialState, createAppHistoryOptions } from './StateManager.js';
 import { AudioService } from '../services/AudioService.js';
 import { ProjectService } from '../services/ProjectService.js';
 import { UndoController } from '../controllers/UndoController.js';
@@ -58,7 +58,7 @@ export class Application {
 
             // 2. Initialize state manager
             const initialState = createInitialState();
-            this.stateManager = new StateManager(initialState);
+            this.stateManager = new StateManager(initialState, createAppHistoryOptions());
 
             // 3. Initialize services
             this.audioService = new AudioService(this.stateManager);

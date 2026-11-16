@@ -367,7 +367,7 @@ flowchart TB
         PARSE[Parse JSON]
         BUILD_LUT[Build PropConfig LUT]
         PROCESS[Process Clips → Events]
-        GAPS[Insert OFF events for gaps]
+        GAPS[Order events by priority]
         ENCODE[Encode to bytes]
     end
 
@@ -441,7 +441,7 @@ func GenerateFromJSON(projectJSON string) (*Result, error) {
 func Generate(p *Project) (*Result, error) {
     // 1. Build prop → profile mapping
     // 2. Generate PropConfig LUT (1792 bytes)
-    // 3. Process clips into events with gap-filling
+    // 3. Write one event per clip, in priority order (at most 512)
     // 4. Encode header + LUT + events
     // 5. Append CUE block if cues exist
     // ... (see bingen/bingen.go for full implementation)
@@ -666,24 +666,30 @@ flowchart LR
     subgraph "Binary"
         HDR[Header]
         LUT[PropConfig LUT]
-        E1[Event 1: solid, props 1-9]
-        E2[Event 2: OFF, props 1-9]
-        E3[Event 3: rainbow, props 1-9]
-        E4[Event 4: solid, props 10-18]
+        E1[Event 1: rainbow, props 1-9]
+        E2[Event 2: solid red, props 1-9]
+        E3[Event 3: solid blue, props 10-18]
     end
 
     T1 --> C1 & C2
     T2 --> C3
 
     C1 & C2 & C3 --> JSON
-    JSON --> HDR & LUT & E1 & E2 & E3 & E4
+    JSON --> HDR & LUT & E1 & E2 & E3
 ```
 
-### Why Insert OFF Events?
+### Event Order Is Priority Order
 
-Without OFF events, LEDs would stay on between clips. The firmware is event-driven:
-- No event = no change
-- OFF event = turn LEDs off
+A receiver plays the **first** event in the file that is active and targets it. When no event matches, it turns its LEDs off. So the order events are written in decides what wins:
+
+- Tracks are written top to bottom. An upper track wins where it has a clip, and lower tracks show through its gaps.
+- Within a track, later-starting clips are written first, so the later clip wins where two overlap.
+
+This is the same rule the preview uses. No OFF events are written for gaps: they are not needed, and an OFF event on an upper track would black out every lower track that targets the same props.
+
+### The 512-Event Limit
+
+A receiver holds at most 512 events (`MAX_EVENTS` in the firmware) and ignores the rest. One clip on an LED track is one event, so `bingen` refuses to generate a show with more than 512 of them (`bingen.MaxEvents`).
 
 ---
 
@@ -748,7 +754,7 @@ The Binary Inspector performs these validation checks:
 2. **show.bin = Binary** - Compact, fast to parse on hardware
 3. **PropConfig LUT** - Per-prop hardware settings
 4. **Events are clips** - Timeline clips become binary events
-5. **OFF events fill gaps** - Ensure LEDs turn off between clips
+5. **Event order is priority** - Upper tracks win; gaps need no OFF events; 512 events at most
 6. **Little-endian** - Byte order matches hardware
 
 ### The Mental Model

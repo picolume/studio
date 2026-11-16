@@ -273,6 +273,29 @@ describe('formatPicoStatus', () => {
     });
 
     describe('port locked warning', () => {
+        it('should show how many receivers an upload will write to', () => {
+            const result = formatPicoStatus({
+                connected: true,
+                mode: 'USB+SERIAL',
+                usbDrive: 'E:/',
+                uploadDrives: ['E:/', 'F:/', 'G:/'],
+                serialPort: 'COM5'
+            });
+            expect(result.text).toBe('Pico: 3 receivers (USB)');
+            expect(result.title).toContain('E:/, F:/, G:/');
+        });
+
+        it('should keep the single-drive text when one receiver is connected', () => {
+            const result = formatPicoStatus({
+                connected: true,
+                mode: 'USB',
+                usbDrive: 'E:/',
+                uploadDrives: ['E:/'],
+                serialPort: ''
+            });
+            expect(result.text).toBe('Pico: USB (E:/)');
+        });
+
         it('should show PORT BUSY warning in USB mode when locked', () => {
             const result = formatPicoStatus({
                 connected: true,

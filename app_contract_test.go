@@ -6,8 +6,10 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
@@ -58,41 +60,229 @@ func TestSaveProjectToPathReturnsStructuredResult(t *testing.T) {
 	}
 }
 
-func TestSaveProjectToPathWarnsOnAudioErrors(t *testing.T) {
+// readZipEntry returns the contents of one entry in a zip file on disk.
+func readZipEntry(t *testing.T, zipPath string, name string) string {
+	t.Helper()
+	reader, err := zip.OpenReader(zipPath)
+	if err != nil {
+		t.Fatalf("expected %s to be a readable archive: %v", zipPath, err)
+	}
+	defer reader.Close()
+
+	for _, file := range reader.File {
+		if file.Name != name {
+			continue
+		}
+		rc, err := file.Open()
+		if err != nil {
+			t.Fatalf("open %s: %v", name, err)
+		}
+		defer rc.Close()
+		content, err := io.ReadAll(rc)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		return string(content)
+	}
+	t.Fatalf("expected %s in %s", name, zipPath)
+	return ""
+}
+
+// assertOnlyFile fails if dir contains anything other than the named file
+// (for example a leftover temp file from a save).
+func assertOnlyFile(t *testing.T, dir string, name string) {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("read dir: %v", err)
+	}
+	for _, entry := range entries {
+		if entry.Name() != name {
+			t.Fatalf("unexpected file left behind: %s", entry.Name())
+		}
+	}
+}
+
+func TestSaveProjectToPathFailsOnAudioErrorsAndKeepsExistingFile(t *testing.T) {
 	tempDir := t.TempDir()
 	targetPath := filepath.Join(tempDir, "project.lum")
 
 	app := &App{}
-	result := app.SaveProjectToPath(targetPath, `{"name":"Test"}`, map[string]string{
-		"good": "data:audio/wav;base64," + base64.StdEncoding.EncodeToString([]byte("RIFF")),
+	goodAudio := "data:audio/wav;base64," + base64.StdEncoding.EncodeToString([]byte("RIFF"))
+
+	first := app.SaveProjectToPath(targetPath, `{"name":"Original"}`, map[string]string{"good": goodAudio})
+	if first.Status != ResultStatusOK {
+		t.Fatalf("expected first save to succeed, got %q: %s", first.Status, first.Message)
+	}
+
+	result := app.SaveProjectToPath(targetPath, `{"name":"Changed"}`, map[string]string{
+		"good": goodAudio,
 		"bad":  "not-a-data-url",
 	})
 
-	if result.Status != ResultStatusWarning {
-		t.Fatalf("expected warning status, got %q", result.Status)
+	if result.Status != ResultStatusError {
+		t.Fatalf("expected error status, got %q", result.Status)
 	}
-	if result.Code != "saved_with_audio_errors" {
-		t.Fatalf("expected saved_with_audio_errors code, got %q", result.Code)
+	if result.Code != "audio_failed" {
+		t.Fatalf("expected audio_failed code, got %q", result.Code)
 	}
 	if !strings.Contains(result.Message, "bad") {
 		t.Fatalf("expected failing audio id in message, got %q", result.Message)
 	}
 
-	// The archive should still contain the project and the good audio file.
-	reader, err := zip.OpenReader(targetPath)
+	// The failed save must not have touched the file already on disk.
+	if got := readZipEntry(t, targetPath, "project.json"); got != `{"name":"Original"}` {
+		t.Fatalf("expected original project to survive a failed save, got %s", got)
+	}
+	if got := readZipEntry(t, targetPath, "audio/good.wav"); got != "RIFF" {
+		t.Fatalf("expected original audio to survive a failed save, got %q", got)
+	}
+	assertOnlyFile(t, tempDir, "project.lum")
+}
+
+func TestSaveProjectToPathReplacesExistingFile(t *testing.T) {
+	tempDir := t.TempDir()
+	targetPath := filepath.Join(tempDir, "project.lum")
+
+	app := &App{}
+	for _, name := range []string{"First", "Second"} {
+		result := app.SaveProjectToPath(targetPath, `{"name":"`+name+`"}`, nil)
+		if result.Status != ResultStatusOK {
+			t.Fatalf("save %s: expected ok status, got %q: %s", name, result.Status, result.Message)
+		}
+	}
+
+	if got := readZipEntry(t, targetPath, "project.json"); got != `{"name":"Second"}` {
+		t.Fatalf("expected the second save to replace the first, got %s", got)
+	}
+	assertOnlyFile(t, tempDir, "project.lum")
+}
+
+// zipEntryNames lists the entries of a zip file on disk, sorted.
+func zipEntryNames(t *testing.T, zipPath string) []string {
+	t.Helper()
+	reader, err := zip.OpenReader(zipPath)
 	if err != nil {
-		t.Fatalf("expected project archive to be readable: %v", err)
+		t.Fatalf("expected %s to be a readable archive: %v", zipPath, err)
 	}
 	defer reader.Close()
 
-	var foundGoodAudio bool
+	var names []string
 	for _, file := range reader.File {
-		if file.Name == "audio/good.wav" {
-			foundGoodAudio = true
-		}
+		names = append(names, file.Name)
 	}
-	if !foundGoodAudio {
-		t.Fatal("expected successfully encoded audio to be written")
+	sort.Strings(names)
+	return names
+}
+
+func audioDataURL(mime string, content string) string {
+	return "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString([]byte(content))
+}
+
+func TestSaveProjectKeepingAudioReusesAudioFromTheExistingFile(t *testing.T) {
+	tempDir := t.TempDir()
+	targetPath := filepath.Join(tempDir, "project.lum")
+	app := &App{}
+
+	first := app.SaveProjectToPath(targetPath, `{"name":"v1"}`, map[string]string{
+		"song":   audioDataURL("audio/mpeg", "the song"),
+		"unused": audioDataURL("audio/wav", "dropped clip"),
+	})
+	if first.Status != ResultStatusOK {
+		t.Fatalf("first save: %s", first.Message)
+	}
+
+	// Second save: "song" is not sent again, "click" is new, "unused" is gone.
+	result := app.SaveProjectKeepingAudio(targetPath, `{"name":"v2"}`,
+		map[string]string{"click": audioDataURL("audio/wav", "the click")},
+		[]string{"song"})
+
+	if result.Status != ResultStatusOK {
+		t.Fatalf("expected ok status, got %q: %s", result.Status, result.Message)
+	}
+	if got := readZipEntry(t, targetPath, "project.json"); got != `{"name":"v2"}` {
+		t.Fatalf("expected the new project.json, got %s", got)
+	}
+	if got := readZipEntry(t, targetPath, "audio/song.mp3"); got != "the song" {
+		t.Fatalf("expected the kept audio to be carried over intact, got %q", got)
+	}
+	if got := readZipEntry(t, targetPath, "audio/click.wav"); got != "the click" {
+		t.Fatalf("expected the new audio to be written, got %q", got)
+	}
+	want := "audio/click.wav,audio/song.mp3,project.json"
+	if got := strings.Join(zipEntryNames(t, targetPath), ","); got != want {
+		t.Fatalf("expected entries %s, got %s", want, got)
+	}
+	assertOnlyFile(t, tempDir, "project.lum")
+}
+
+func TestSaveProjectKeepingAudioPrefersFreshlySentAudio(t *testing.T) {
+	targetPath := filepath.Join(t.TempDir(), "project.lum")
+	app := &App{}
+	app.SaveProjectToPath(targetPath, `{}`, map[string]string{"song": audioDataURL("audio/wav", "old take")})
+
+	result := app.SaveProjectKeepingAudio(targetPath, `{}`,
+		map[string]string{"song": audioDataURL("audio/wav", "new take")},
+		[]string{"song"})
+
+	if result.Status != ResultStatusOK {
+		t.Fatalf("expected ok status, got %q: %s", result.Status, result.Message)
+	}
+	if got := readZipEntry(t, targetPath, "audio/song.wav"); got != "new take" {
+		t.Fatalf("expected the freshly sent audio to win, got %q", got)
+	}
+	if got := strings.Join(zipEntryNames(t, targetPath), ","); got != "audio/song.wav,project.json" {
+		t.Fatalf("expected a single copy of the audio, got %s", got)
+	}
+}
+
+func TestSaveProjectKeepingAudioFailsCleanlyWhenAudioIsNotInTheFile(t *testing.T) {
+	t.Run("id missing from the existing file", func(t *testing.T) {
+		tempDir := t.TempDir()
+		targetPath := filepath.Join(tempDir, "project.lum")
+		app := &App{}
+		app.SaveProjectToPath(targetPath, `{"name":"v1"}`, map[string]string{"song": audioDataURL("audio/wav", "the song")})
+
+		result := app.SaveProjectKeepingAudio(targetPath, `{"name":"v2"}`, nil, []string{"song", "ghost"})
+
+		if result.Status != ResultStatusError || result.Code != "audio_missing" {
+			t.Fatalf("expected audio_missing error, got %q/%q", result.Status, result.Code)
+		}
+		if got := readZipEntry(t, targetPath, "project.json"); got != `{"name":"v1"}` {
+			t.Fatalf("expected the existing file to be untouched, got %s", got)
+		}
+		assertOnlyFile(t, tempDir, "project.lum")
+	})
+
+	t.Run("no existing file", func(t *testing.T) {
+		tempDir := t.TempDir()
+		targetPath := filepath.Join(tempDir, "project.lum")
+
+		result := (&App{}).SaveProjectKeepingAudio(targetPath, `{}`, nil, []string{"song"})
+
+		if result.Status != ResultStatusError || result.Code != "audio_missing" {
+			t.Fatalf("expected audio_missing error, got %q/%q", result.Status, result.Code)
+		}
+		entries, err := os.ReadDir(tempDir)
+		if err != nil {
+			t.Fatalf("read dir: %v", err)
+		}
+		if len(entries) != 0 {
+			t.Fatalf("expected nothing to be written, found %d file(s)", len(entries))
+		}
+	})
+}
+
+func TestSaveProjectToPathFailsWhenFolderIsMissing(t *testing.T) {
+	targetPath := filepath.Join(t.TempDir(), "missing", "project.lum")
+
+	result := (&App{}).SaveProjectToPath(targetPath, `{}`, nil)
+
+	if result.Status != ResultStatusError {
+		t.Fatalf("expected error status, got %q", result.Status)
+	}
+	if result.Code != "create_failed" {
+		t.Fatalf("expected create_failed code, got %q", result.Code)
 	}
 }
 
@@ -238,7 +428,7 @@ func TestUploadToPicoReturnsStructuredResults(t *testing.T) {
 				wroteData = append([]byte(nil), data...)
 				return nil
 			},
-			serialResetFn: func(string, PortEnumerator, PortOpener, func(string), func(string, string)) SerialResetResult {
+			serialResetFn: func([]string, PortEnumerator, PortOpener, func(string), func(string, string)) SerialResetResult {
 				return SerialResetResult{Success: true}
 			},
 		}
@@ -270,7 +460,7 @@ func TestUploadToPicoReturnsStructuredResults(t *testing.T) {
 			writeBinaryFn: func(string, []byte) error {
 				return nil
 			},
-			serialResetFn: func(string, PortEnumerator, PortOpener, func(string), func(string, string)) SerialResetResult {
+			serialResetFn: func([]string, PortEnumerator, PortOpener, func(string), func(string, string)) SerialResetResult {
 				return SerialResetResult{}
 			},
 		}
@@ -287,6 +477,84 @@ func TestUploadToPicoReturnsStructuredResults(t *testing.T) {
 			t.Fatalf("expected manual eject message, got %q", result.Message)
 		}
 	})
+}
+
+func TestUploadToPicoWritesToEveryReceiverInUSBMode(t *testing.T) {
+	var wroteDrives []string
+	var resetDrives []string
+
+	app := &App{
+		drives: mockDriveScanner{drives: []DriveSearchResult{
+			{Drive: "E:/", Mode: "USB"},
+			{Drive: "F:/", Mode: "BOOTLOADER"},
+			{Drive: "G:/", Mode: "USB"},
+		}},
+		generateBinaryFn: func(string) ([]byte, int, error) {
+			return []byte{0xAA}, 12, nil
+		},
+		writeBinaryFn: func(drive string, _ []byte) error {
+			wroteDrives = append(wroteDrives, drive)
+			return nil
+		},
+		serialResetFn: func(drives []string, _ PortEnumerator, _ PortOpener, _ func(string), _ func(string, string)) SerialResetResult {
+			resetDrives = append([]string(nil), drives...)
+			return SerialResetResult{Success: true, ResetCount: 2}
+		},
+	}
+
+	result := app.UploadToPico(`{"name":"demo"}`)
+
+	if result.Status != ResultStatusOK {
+		t.Fatalf("expected ok status, got %q: %s", result.Status, result.Message)
+	}
+	if strings.Join(wroteDrives, ",") != "E:/,G:/" {
+		t.Fatalf("expected show.bin on both USB-mode drives and not the bootloader drive, got %v", wroteDrives)
+	}
+	if strings.Join(resetDrives, ",") != "E:/,G:/" {
+		t.Fatalf("expected both drives to be passed to the reset, got %v", resetDrives)
+	}
+	if !strings.Contains(result.Message, "2 receivers") {
+		t.Fatalf("expected the receiver count in the message, got %q", result.Message)
+	}
+}
+
+func TestUploadToPicoDoesNotReloadWhenAnyReceiverFails(t *testing.T) {
+	resetCalled := false
+
+	app := &App{
+		drives: mockDriveScanner{drives: []DriveSearchResult{
+			{Drive: "E:/", Mode: "USB"},
+			{Drive: "G:/", Mode: "USB"},
+		}},
+		generateBinaryFn: func(string) ([]byte, int, error) {
+			return []byte{0xAA}, 12, nil
+		},
+		writeBinaryFn: func(drive string, _ []byte) error {
+			if drive == "G:/" {
+				return errors.New("failed to write to G:/: disk full")
+			}
+			return nil
+		},
+		serialResetFn: func([]string, PortEnumerator, PortOpener, func(string), func(string, string)) SerialResetResult {
+			resetCalled = true
+			return SerialResetResult{Success: true}
+		},
+	}
+
+	result := app.UploadToPico(`{"name":"demo"}`)
+
+	if result.Status != ResultStatusError {
+		t.Fatalf("expected error status, got %q", result.Status)
+	}
+	if result.Code != "write_failed" {
+		t.Fatalf("expected write_failed code, got %q", result.Code)
+	}
+	if !strings.Contains(result.Message, "1 of 2") || !strings.Contains(result.Message, "G:/") {
+		t.Fatalf("expected the message to say which receiver failed, got %q", result.Message)
+	}
+	if resetCalled {
+		t.Fatal("expected no receiver to be reloaded when one did not get the show")
+	}
 }
 
 func TestUploadToPicoReturnsStructuredErrors(t *testing.T) {

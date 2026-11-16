@@ -72,9 +72,17 @@ export function setupProjectWorkflow(options = {}) {
                 setUploadStatus(message);
             });
             window.runtime.EventsOn('upload:manual-eject', async (payload) => {
-                if (!uploadInProgress) return;
                 const drive = payload?.drive ? String(payload.drive) : '';
                 const reason = payload?.reason ? String(payload.reason) : '';
+
+                // Studio waits up to 20 seconds for receivers to drop off after
+                // the reset, so this can arrive after the upload has finished.
+                // Use a toast then: the shared confirm dialog may be in use.
+                if (!uploadInProgress) {
+                    const where = drive ? ` on ${drive}` : '';
+                    errorHandler.warning(`A receiver${where} did not reload after the upload. Safely eject it to load the new show.`);
+                    return;
+                }
 
                 let title = 'Manual Eject Required';
                 let explanation = '';
@@ -189,6 +197,8 @@ export function setupProjectWorkflow(options = {}) {
     };
 
     const refreshUIForProject = () => {
+        // New and Open both stop playback, so the transport shows "play" again.
+        if (els.btnPlay) els.btnPlay.innerHTML = '<i class="fas fa-play"></i>';
         stateManager?.set('selection', [], { skipHistory: true });
         timeline.populateInspector(null);
         timeline.buildTimeline();

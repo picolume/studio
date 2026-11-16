@@ -74,4 +74,74 @@ describe('ClipPropertiesSection', () => {
 
         expect(timelineController.deleteClip).toHaveBeenCalledWith('clip1');
     });
+
+    describe('settings the receiver ignores', () => {
+        const renderClip = (clip) => {
+            const state = {
+                project: {
+                    settings: { palettes: [{ id: 'p1', name: 'Warm', colors: ['#ff0000', '#ffaa00'] }] },
+                    tracks: [{ clips: [clip] }]
+                },
+                isDirty: false,
+            };
+            const { context } = createInspectorSectionContext(createStateManager(state));
+            const container = document.createElement('div');
+            renderClipProperties(container, clip.id, state.project, context);
+            return container;
+        };
+
+        const sliderCount = (container) => container.querySelectorAll('input[type="range"]').length;
+
+        it.each([
+            ['strobe', { color: '#ff0000', rate: 10 }],
+            ['rainbowHold', { frequency: 2 }],
+            ['sparkle', { color: '#0000ff', density: 0.3 }],
+            ['glitch', { color: '#ff0000', color2: '#00ff00', amount: 0.2 }],
+        ])('offers no slider for a %s clip from an older project', (type, props) => {
+            const container = renderClip({ id: 'c1', type, startTime: 0, duration: 1000, props });
+
+            expect(sliderCount(container)).toBe(0);
+            expect(container.textContent).not.toMatch(/rate|frequency|density|amount/i);
+        });
+
+        it.each([
+            ['heartbeat', { color: '#ff0000', speed: 1 }],
+            ['energy', { color: '#ff00ff', color2: '#00ffff', speed: 1 }],
+        ])('offers no speed slider for a %s clip', (type, props) => {
+            const container = renderClip({ id: 'c1', type, startTime: 0, duration: 1000, props });
+
+            expect(sliderCount(container)).toBe(0);
+            expect(container.textContent).not.toMatch(/speed/i);
+        });
+
+        it('offers no color for a flash clip, which is always white on the props', () => {
+            const container = renderClip({
+                id: 'c1', type: 'flash', startTime: 0, duration: 1000,
+                props: { color: '#00ff00' }
+            });
+
+            expect(container.textContent).not.toMatch(/effect properties/i);
+            expect(container.querySelector('input[type="color"]')).toBeNull();
+        });
+
+        it('keeps the rainbow speed slider and drops frequency', () => {
+            const container = renderClip({
+                id: 'c1', type: 'rainbow', startTime: 0, duration: 1000,
+                props: { speed: 1, frequency: 2 }
+            });
+
+            expect(sliderCount(container)).toBe(1);
+            expect(container.textContent).toMatch(/speed/i);
+            expect(container.textContent).not.toMatch(/frequency/i);
+        });
+
+        it('still offers the settings the receiver does read', () => {
+            const container = renderClip({
+                id: 'c1', type: 'meteor', startTime: 0, duration: 1000,
+                props: { color: '#ffaa00', speed: 1, tailLen: 0.3, reverse: false }
+            });
+
+            expect(sliderCount(container)).toBe(2); // speed, tail length
+        });
+    });
 });
