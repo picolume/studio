@@ -159,7 +159,10 @@ func (a *App) SaveProject(path string, showJSON string, isLegacySource bool) (st
 func (a *App) audioFor(showJSON string) (map[string][]byte, error) {
 	var ref struct {
 		Audio *struct {
-			File string `json:"file"`
+			File     string `json:"file"`
+			Segments []struct {
+				File string `json:"file"`
+			} `json:"segments"`
 		} `json:"audio"`
 	}
 	if err := json.Unmarshal([]byte(showJSON), &ref); err != nil {
@@ -168,7 +171,11 @@ func (a *App) audioFor(showJSON string) (map[string][]byte, error) {
 	if ref.Audio == nil || ref.Audio.File == "" {
 		return nil, nil
 	}
-	return a.audio.Subset(ref.Audio.File)
+	entries := []string{ref.Audio.File}
+	for _, part := range ref.Audio.Segments {
+		entries = append(entries, part.File)
+	}
+	return a.audio.Subset(entries...)
 }
 
 // AudioRef is an audio file added to the open show.

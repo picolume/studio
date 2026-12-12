@@ -3,6 +3,8 @@ import type { Clip, CueSlot, Group, HardwareProfile, Performer, RehearsalMark, S
 import { CUE_SLOTS, SCHEMA_VERSION } from './model';
 import { EFFECTS } from './effects';
 import { parseIdRange } from './ids';
+import { defaultPosition } from './drill';
+import { showSchema } from './schema';
 
 /**
  * Imports a project.json from the original Studio (v0.x).
@@ -37,8 +39,9 @@ const legacySchema = z.object({
         )
         .catch([]),
       patch: z.record(z.string()).catch({}),
+      fieldLayout: z.record(z.object({ x: z.number().finite(), y: z.number().finite() })).catch({}),
     })
-    .catch({ profiles: [], patch: {} }),
+    .catch({ profiles: [], patch: {}, fieldLayout: {} }),
   propGroups: z
     .array(z.object({ id: z.string(), name: z.string().catch('Group'), ids: z.string().catch('') }))
     .catch([]),
@@ -60,10 +63,10 @@ const legacySchema = z.object({
               props: z.record(z.unknown()).catch({}),
             }),
           )
-          .catch([]),
+          .default([]),
       }),
     )
-    .catch([]),
+    .default([]),
   cues: z
     .array(
       z.object({ id: z.string(), timeMs: z.number().nullable().catch(null), enabled: z.boolean().catch(false) }),
@@ -87,6 +90,8 @@ export function importLegacyProject(json: string, audioNames: readonly string[] 
   } catch {
     throw new Error('project.json is not valid JSON.');
   }
+  if (!raw || typeof raw !== 'object' || !('tracks' in raw) || !Array.isArray(raw.tracks))
+    throw new Error('This file has no Studio tracks.');
   const p = legacySchema.parse(raw);
   const notes: string[] = [
     `Imported with a steady tempo of ${LEGACY_BPM} BPM in 4/4. Set the real tempo map to edit in measures; clip times are unchanged.`,
@@ -105,12 +110,20 @@ export function importLegacyProject(json: string, audioNames: readonly string[] 
   for (const pr of p.settings.profiles) for (const n of parseIdRange(pr.assignedIds)) profileOf.set(n, pr.id);
   for (const [k, v] of Object.entries(p.settings.patch)) {
     const n = Number(k);
-    if (Number.isInteger(n) && profiles.some((x) => x.id === v)) profileOf.set(n, v);
+    if (Number.isInteger(n) && n >= 1 && n <= 224 && profiles.some((x) => x.id === v)) profileOf.set(n, v);
   }
 
   // Performers: every prop that appears in a group or a profile.
   const propIds = new Set<number>(profileOf.keys());
   for (const g of p.propGroups) for (const n of parseIdRange(g.ids)) propIds.add(n);
+  // Original Studio compiles unassigned props with the firmware defaults.
+  if ([...propIds].some((n) => !profileOf.has(n))) {
+    let id = 'legacy-default';
+    while (profiles.some((p) => p.id === id)) id += '-';
+    profiles.push({ id, name: 'Original default', ledCount: 164, ledType: 0, colorOrder: 0, brightnessCap: 255 });
+    for (const n of propIds) if (!profileOf.has(n)) profileOf.set(n, id);
+    notes.push('Props without a profile use the original 164-LED default. Check the roster before upload.');
+  }
   const performers: Performer[] = [...propIds]
     .sort((a, b) => a - b)
     .map((n) => ({
@@ -131,24 +144,32 @@ export function importLegacyProject(json: string, audioNames: readonly string[] 
   const tracks: Track[] = [];
   const clips: Clip[] = [];
   let audio: Show['audio'] = null;
+  const parts: NonNullable<NonNullable<Show['audio']>['segments']> = [];
+  let missing = 0;
   let skippedUnknown = 0;
   for (const t of p.tracks) {
     if (t.type === 'audio') {
-      const a = t.clips[0];
-      if (a && !audio) {
-        const entry = audioNames.find((n) => a.bufferId && n.includes(a.bufferId)) ?? '';
-        audio = {
-          file: entry,
-          name: typeof a.props.name === 'string' ? a.props.name : 'Audio',
-          offsetMs: a.startTime ? -a.startTime : 0,
-        };
+      for (const a of t.clips) {
+        const entry =
+          audioNames.find((n) => n === a.props.audioSrcPath) ??
+          audioNames.find((n) => a.bufferId && n.replace(/\.[^/.]+$/, '') === 'audio/' + a.bufferId);
+        if (!entry || a.duration <= 0) {
+          missing++;
+          continue;
+        }
+        const volume = typeof a.props.volume === 'number' ? Math.min(1, Math.max(0, a.props.volume)) : 1;
+        parts.push({ file: entry, startMs: Math.max(0, a.startTime), durationMs: a.duration, volume });
+        audio ??= { file: entry, name: typeof a.props.name === 'string' ? a.props.name : 'Audio', offsetMs: 0 };
       }
       continue;
     }
-    if (t.type !== 'led' || !t.groupId || !groups.some((g) => g.id === t.groupId)) continue;
+    if (t.type !== 'led' || !t.groupId || !groups.some((g) => g.id === t.groupId)) {
+      if (t.clips.length) notes.push('Skipped unassigned track “' + t.label + '”.');
+      continue;
+    }
     tracks.push({ id: t.id, name: t.label, groupId: t.groupId, mute: false, solo: false, lock: false });
     t.clips.forEach((c, i) => {
-      if (!EFFECTS[c.type]) {
+      if (!Object.hasOwn(EFFECTS, c.type)) {
         skippedUnknown++;
         return;
       }
@@ -167,6 +188,7 @@ export function importLegacyProject(json: string, audioNames: readonly string[] 
       if (color2) params.color2 = color2;
       if (typeof pr.speed === 'number') params.speed = pr.speed;
       if (typeof pr.width === 'number') params.width = pr.width;
+      if (c.type === 'meteor' && typeof pr.tailLen === 'number' && pr.tailLen > 0) params.width = pr.tailLen;
       if (typeof pr.reverse === 'boolean') params.reverse = pr.reverse;
       clips.push({
         id: c.id || `${t.id}_c${i}`,
@@ -178,21 +200,20 @@ export function importLegacyProject(json: string, audioNames: readonly string[] 
       });
     });
   }
-  if (p.tracks.filter((t) => t.type === 'audio').reduce((n, t) => n + t.clips.length, 0) > 1)
-    notes.push(
-      'PicoLume Studio imported only the first music clip. Mix additional audio into a single soundtrack before importing.',
-    );
+  if (audio) {
+    const first = Math.min(...parts.map((p) => p.startMs));
+    audio.offsetMs = -first;
+    audio.segments = parts.map((part) => ({ ...part, startMs: part.startMs - first }));
+    if (parts.length > 1) {
+      audio.name = 'Imported mix (' + parts.length + ' clips)';
+      notes.push('Music clips play together as one soundtrack. Replacing it replaces the entire mix.');
+    }
+  }
+  if (missing) notes.push('Missing or invalid music clips skipped: ' + missing + '. Check the soundtrack.');
   if (skippedUnknown)
     notes.push(
       `PicoLume Studio left out ${skippedUnknown} clip${skippedUnknown > 1 ? 's' : ''} with unsupported effects.`,
     );
-  if (tracks.length > 1) {
-    notes.push(
-      'Where tracks overlap, the higher track wins. In the original Studio a higher track also blacked out lower tracks during its gaps; now lower tracks show through. Check layered sections.',
-    );
-  }
-  if (audio && !audio.file)
-    notes.push('The audio file could not be matched inside the project and needs to be added again.');
 
   const marks: RehearsalMark[] = [];
   const cues = { A: null, B: null, C: null, D: null } as Record<CueSlot, string | null>;
@@ -222,5 +243,32 @@ export function importLegacyProject(json: string, audioNames: readonly string[] 
     clips,
     audio,
   };
-  return { show, notes };
+  // Original projects stored canvas pixels without a canvas size. Fit saved
+  // positions into the field with one scale factor, preserving their spacing.
+  const layout = p.settings.fieldLayout;
+  const points = performers.flatMap((p) => (layout[p.propId!] ? [layout[p.propId!]!] : []));
+  if (points.length) {
+    const xs = points.map((p) => p.x),
+      ys = points.map((p) => p.y);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2,
+      cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const scale = Math.min(
+      84 / Math.max(1, Math.max(...xs) - Math.min(...xs)),
+      40 / Math.max(1, Math.max(...ys) - Math.min(...ys)),
+    );
+    const positions = Object.fromEntries(
+      performers.map((p, i) => {
+        const pt = layout[p.propId!];
+        return [
+          p.id,
+          pt
+            ? { x: 50 + (pt.x - cx) * scale, y: 26.67 - (pt.y - cy) * scale }
+            : defaultPosition(i, performers.length),
+        ];
+      }),
+    );
+    show.drill.push({ id: 'imported', label: 'Imported layout', beat: 0, moveCounts: 0, positions });
+    notes.push('Saved pixel positions were fitted to the field. Check spacing in Formation.');
+  }
+  return { show: showSchema.parse(show) as Show, notes };
 }

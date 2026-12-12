@@ -45,6 +45,20 @@ func TestSaveProjectWithoutMusicAndWithMissingMusic(t *testing.T) {
 		t.Fatal("expected an error when the music file is missing")
 	}
 }
+func TestImportedMixKeepsEveryReferencedRecording(t *testing.T) {
+	app := &App{audio: audiostore.New()}
+	app.audio.Reset(map[string][]byte{"audio/a.bin": {1}, "audio/b.bin": {2}})
+	const manifest = `{"schemaVersion":2,"audio":{"file":"audio/a.bin","segments":[{"file":"audio/a.bin"},{"file":"audio/b.bin"}]}}`
+	p := filepath.Join(t.TempDir(), "mixed.lum")
+	if _, err := app.SaveProject(p, manifest, false); err != nil {
+		t.Fatal(err)
+	}
+	arc, err := lumfile.Read(p)
+	if err != nil || len(arc.Audio) != 2 {
+		t.Fatal("missing recording", err)
+	}
+}
+
 func TestBundledScoreRoundTrip(t *testing.T) {
 	app := NewApp()
 	for name, seconds := range map[string]int{"Afterglow": 48, "FieldLights": 32} {

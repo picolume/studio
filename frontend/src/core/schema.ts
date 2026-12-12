@@ -66,7 +66,24 @@ export const showSchema = z
         params: z.record(z.union([z.string(), z.number(), z.boolean()])),
       }),
     ),
-    audio: z.object({ file: z.string(), name: z.string(), offsetMs: z.number().finite() }).nullable(),
+    audio: z
+      .object({
+        file: z.string(),
+        name: z.string(),
+        offsetMs: z.number().finite(),
+        segments: z
+          .array(
+            z.object({
+              file: z.string().min(1),
+              startMs: z.number().finite().nonnegative(),
+              durationMs: z.number().finite().positive(),
+              volume: z.number().min(0).max(1),
+            }),
+          )
+          .min(1)
+          .optional(),
+      })
+      .nullable(),
   })
   .superRefine((s, ctx) => {
     for (const key of [

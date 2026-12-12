@@ -74,11 +74,13 @@ export const webFiles: Pick<
     const show = parseShow(json);
     const entries: Record<string, Uint8Array> = { 'show.json': strToU8(json) };
     if (show.audio) {
-      const url = audioUrl(show.audio.file);
-      if (!url) throw Error('Relink the missing soundtrack first');
-      const response = await fetch(url);
-      if (!response.ok) throw Error('Cannot load soundtrack');
-      entries[show.audio.file] = new Uint8Array(await response.arrayBuffer());
+      for (const file of new Set([show.audio.file, ...(show.audio.segments ?? []).map((p) => p.file)])) {
+        const url = audioUrl(file);
+        if (!url) throw Error('Relink the missing soundtrack first');
+        const response = await fetch(url);
+        if (!response.ok) throw Error('Cannot load soundtrack');
+        entries[file] = new Uint8Array(await response.arrayBuffer());
+      }
     }
     return download(
       (show.name.replace(/[^a-z0-9 _.-]/gi, '-') || 'Show') + '.lum',

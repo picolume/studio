@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { audioStartFor, computePeaks, type Peaks } from '../core/audio';
 import { getBackend } from '../platform/backend';
 import { useEditor } from './store';
+import type { AudioRef } from '../core/model';
 
 /**
  * Plays the show's music with Web Audio and exposes a clock for playback.
@@ -57,35 +58,48 @@ export function toggleMute() {
   applyGain();
 }
 
-async function load(file: string | null) {
+async function decode(file: string) {
+  const url = getBackend().audioUrl(file);
+  if (!url) throw new Error('Audio unavailable. Re-import the music file.');
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Could not read ' + file + '. Check your music files.');
+  return context().decodeAudioData(await res.arrayBuffer());
+}
+
+async function soundtrack(ref: AudioRef, seq: number) {
+  if (!ref.segments?.length) return decode(ref.file);
+  const duration = Math.max(...ref.segments.map((p) => p.startMs + p.durationMs)) / 1000;
+  if (duration > 1200) throw new Error('Imported mixes over 20 minutes need a single replacement recording.');
+  const rate = 44100;
+  const mix = new OfflineAudioContext(2, Math.ceil(duration * rate), rate);
+  const files = new Map<string, AudioBuffer>();
+  for (const part of ref.segments) {
+    if (seq !== loadSeq) return null;
+    const decoded = files.get(part.file) ?? (await decode(part.file));
+    files.set(part.file, decoded);
+    const source = mix.createBufferSource(),
+      gain = mix.createGain();
+    source.buffer = decoded;
+    gain.gain.value = part.volume;
+    source.connect(gain).connect(mix.destination);
+    source.start(part.startMs / 1000, 0, part.durationMs / 1000);
+  }
+  return mix.startRendering();
+}
+
+async function load(ref: AudioRef | null) {
   const seq = ++loadSeq;
   stopSource();
   buffer = null;
-  if (!file) {
+  if (!ref) {
     useAudio.setState({ status: 'none', file: null, peaks: null, error: null });
     return;
   }
-  const url = getBackend().audioUrl(file);
-  if (!url) {
-    useAudio.setState({
-      status: 'error',
-      file,
-      peaks: null,
-      error: 'The music file is not loaded. Add it again from the Music section.',
-    });
-    return;
-  }
+  const file = ref.file;
   useAudio.setState({ status: 'loading', file, peaks: null, error: null });
   try {
-    const res = await fetch(url);
-    if (!res.ok)
-      throw new Error(
-        res.status === 404
-          ? 'The music file is missing from this show.'
-          : `Could not load the music (${res.status}).`,
-      );
-    const decoded = await context().decodeAudioData(await res.arrayBuffer());
-    if (seq !== loadSeq) return;
+    const decoded = await soundtrack(ref, seq);
+    if (seq !== loadSeq || !decoded) return;
     buffer = decoded;
     const channels = Array.from({ length: Math.min(2, decoded.numberOfChannels) }, (_, i) =>
       decoded.getChannelData(i),
@@ -149,14 +163,14 @@ export function startClock(showMs: number): Clock {
 
 /** Keeps the loaded music in step with the show's audio reference. Returns a stop function. */
 export function startAudioWatch(): () => void {
-  void load(useEditor.getState().show.audio?.file ?? null);
+  void load(useEditor.getState().show.audio);
   const unsub = useEditor.subscribe((s, prev) => {
     const file = s.show.audio?.file ?? null;
     if (
       file !== (prev.show.audio?.file ?? null) ||
       (s.show !== prev.show && !s.dirty && !s.past.length && !s.future.length)
     )
-      void load(file);
+      void load(s.show.audio);
   });
   return () => {
     unsub();

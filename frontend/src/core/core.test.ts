@@ -153,6 +153,38 @@ describe('compileShow', () => {
 });
 
 describe('legacy import', () => {
+  it('preserves layout, Meteor tails, and separately timed audio', () => {
+    const input = {
+      ...legacy,
+      settings: {
+        ...legacy.settings,
+        fieldLayout: { 1: { x: 10, y: 50 }, 2: { x: 60, y: 25 }, 3: { x: 110, y: 50 } },
+      },
+      tracks: [
+        {
+          ...legacy.tracks[0],
+          clips: [
+            { id: 'a', type: 'audio', startTime: 500, duration: 2000, bufferId: 'a' },
+            { id: 'b', type: 'audio', startTime: 1250, duration: 2000, bufferId: 'ab', props: { volume: 0.4 } },
+          ],
+        },
+        {
+          ...legacy.tracks[1],
+          clips: [{ id: 'm', type: 'meteor', startTime: 0, duration: 1000, props: { tailLen: 0.6 } }],
+        },
+      ],
+    };
+    const { show } = importLegacyProject(JSON.stringify(input), ['audio/ab.bin', 'audio/a.bin']);
+    expect(show.audio?.offsetMs).toBe(-500);
+    expect(show.audio?.segments).toEqual([
+      { file: 'audio/a.bin', startMs: 0, durationMs: 2000, volume: 1 },
+      { file: 'audio/ab.bin', startMs: 750, durationMs: 2000, volume: 0.4 },
+    ]);
+    expect(show.drill[0]!.positions.prop_2!.x).toBe(50);
+    expect(show.drill[0]!.positions.prop_2!.y).toBeGreaterThan(show.drill[0]!.positions.prop_1!.y);
+    expect(compileShow(show).wire.events[0]!.width).toBe(0.6);
+    expect(parseShow(serializeShow(show))).toEqual(show);
+  });
   const legacy = {
     name: 'Old Show',
     duration: 30000,

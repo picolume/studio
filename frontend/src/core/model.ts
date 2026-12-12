@@ -105,6 +105,8 @@ export interface Clip {
 }
 
 export interface AudioRef {
+  /** Imported clips relative to the start of a single soundtrack. Originals remain in the archive. */
+  segments?: { file: string; startMs: number; durationMs: number; volume: number }[];
   /** Archive entry name, e.g. "audio/mix-v3.wav". */
   file: string;
   name: string;
