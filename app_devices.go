@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"sync"
 	"time"
 
@@ -71,11 +72,15 @@ func (a *App) ScanReceivers() ReceiverScan {
 
 // TagReceiver records which prop a connected receiver belongs to.
 func (a *App) TagReceiver(drive string, propID int) error {
+	if !uploadMu.TryLock() {
+		return errors.New("an upload is already running")
+	}
+	defer uploadMu.Unlock()
 	return a.devices.Tag(drive, propID)
 }
 
 // UploadShow writes the show to every receiver in upload mode, then asks them to reload.
-func (a *App) UploadShow(show showbin.Show) (*UploadResult, error) {
+func (a *App) UploadShow(show showbin.Show, reviewed []device.Receiver) (*UploadResult, error) {
 	if !uploadMu.TryLock() {
 		return nil, errors.New("an upload is already running")
 	}
@@ -87,7 +92,7 @@ func (a *App) UploadShow(show showbin.Show) (*UploadResult, error) {
 	}
 	res := &UploadResult{Hash: device.ShowHash(bin.Bytes), EventCount: bin.EventCount}
 
-	recv, _ := a.devices.Scan()
+	recv, ports := a.devices.Scan()
 	var targets []device.Receiver
 	for _, r := range recv {
 		if r.Mode == device.ModeUpload {
@@ -98,11 +103,32 @@ func (a *App) UploadShow(show showbin.Show) (*UploadResult, error) {
 		return nil, errors.New("no receivers are in upload mode. Hold CONFIG on a receiver while plugging it in, then try again")
 	}
 
+	changed := errors.New("connected receivers changed. Review the drives again before uploading")
+	if len(reviewed) != len(targets) {
+		return nil, changed
+	}
+	expected := make(map[string]device.Receiver)
+	for _, r := range reviewed {
+		expected[r.Drive] = r
+	}
+	seen := make(map[int]bool)
+	for _, r := range targets {
+		if !reflect.DeepEqual(expected[r.Drive], r) {
+			return nil, changed
+		}
+		delete(expected, r.Drive)
+		if r.PropID != nil {
+			if seen[*r.PropID] {
+				return nil, fmt.Errorf("duplicate prop #%d. Check receiver tags", *r.PropID)
+			}
+			seen[*r.PropID] = true
+		}
+	}
 	var written []string
 	for _, r := range targets {
 		a.emitProgress(UploadProgress{Drive: r.Drive, State: "writing", Message: "Writing show.bin"})
 		du := DriveUpload{Drive: r.Drive, PropID: r.PropID}
-		if err := a.devices.WriteShow(r.Drive, bin.Bytes); err != nil {
+		if err := a.devices.WriteShow(r, bin.Bytes); err != nil {
 			du.Error = err.Error()
 			a.emitProgress(UploadProgress{Drive: r.Drive, State: "failed", Message: du.Error})
 		} else {
@@ -116,10 +142,14 @@ func (a *App) UploadShow(show showbin.Show) (*UploadResult, error) {
 		res.Drives = append(res.Drives, du)
 	}
 
-	if len(written) > 0 {
+	if len(written) == len(targets) && len(ports) == len(targets) {
 		a.emitProgress(UploadProgress{State: "reloading", Message: fmt.Sprintf("Asking %d receiver%s to reload", len(written), plural(len(written)))})
-		res.Reset = a.devices.ResetAll()
+		res.Reset = a.devices.ResetReviewed(ports)
+	}
+	if len(res.Reset.Sent) > 0 {
 		res.StillMounted = a.devices.WaitForRemoval(written, a.reloadWait())
+	} else {
+		res.StillMounted = written
 	}
 	a.emitProgress(UploadProgress{State: "finished"})
 	return res, nil

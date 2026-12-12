@@ -113,6 +113,14 @@ export function compileShow(show: Show): CompileResult {
     if (p.propId == null) continue;
     byProp.set(p.propId, [...(byProp.get(p.propId) ?? []), p.id]);
   }
+  if ([...byProp.keys()].some((id) => id > 20))
+    diagnostics.push({
+      severity: 'warning',
+      code: 'firmware-id',
+      message:
+        'The standard receiver firmware selects IDs 1–20. This show uses higher IDs. Verify your firmware before uploading.',
+      performerIds: show.performers.filter((p) => (p.propId ?? 0) > 20).map((p) => p.id),
+    });
   for (const [prop, ids] of byProp) {
     if (ids.length > 1)
       diagnostics.push({

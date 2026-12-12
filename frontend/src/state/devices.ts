@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ReceiverScan } from '../core/fleet';
+import type { ReceiverInfo, ReceiverScan } from '../core/fleet';
 import type { Show } from '../core/model';
 import { getBackend, type UploadProgress, type UploadResult } from '../platform/backend';
 import { compiled, toast, useEditor } from './store';
@@ -69,6 +69,8 @@ export function startDeviceWatch(): () => void {
   if (!get().supported) return () => undefined;
   let hashTimer: ReturnType<typeof setTimeout> | undefined;
   const scheduleHash = (show: Show) => {
+    hashSeq++;
+    set({ currentHash: null });
     clearTimeout(hashTimer);
     hashTimer = setTimeout(() => void refreshHash(show), 350);
   };
@@ -122,7 +124,7 @@ export async function tagReceiver(drive: string, propId: number) {
 const list = (a: string[] | null | undefined) => a ?? [];
 
 /** Writes the current show to every receiver in upload mode, then asks them to reload. */
-export async function uploadToReceivers() {
+export async function uploadToReceivers(reviewed: ReceiverInfo[]) {
   if (get().upload.running) return;
   if (!get().supported) return toast('Uploading to receivers needs the desktop app.', 'error');
   const r = compiled(useEditor.getState().show);
@@ -134,7 +136,7 @@ export async function uploadToReceivers() {
   }
   set({ upload: { running: true, progress: {}, phase: 'Writing show.bin', last: null } });
   try {
-    const res = await backend.uploadShow(r.wire);
+    const res = await backend.uploadShow(r.wire, reviewed);
     // Per-drive progress is only meaningful while running; the summary keeps the outcome.
     set({ upload: { running: false, progress: {}, phase: '', last: res } });
     const ok = res.drives.filter((d) => d.ok).length;
@@ -150,7 +152,7 @@ export async function uploadToReceivers() {
       );
     else if (stuck)
       toast(
-        `${stuck} receiver${stuck > 1 ? 's' : ''} did not reload. Eject ${stuck > 1 ? 'them' : 'it'} before unplugging.`,
+        `${stuck} receiver${stuck > 1 ? 's' : ''} still mounted. Eject ${stuck > 1 ? 'them' : 'it'} before unplugging.`,
         'error',
       );
     if (ok) toast(`Uploaded ${res.eventCount} events to ${ok} receiver${ok > 1 ? 's' : ''}.`);

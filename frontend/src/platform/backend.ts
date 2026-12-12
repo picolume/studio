@@ -2,7 +2,7 @@ import { webFiles } from './webFiles';
 import { parseShow } from '../core/schema';
 import { importLegacyProject } from '../core/legacy';
 import type { WireShow } from '../core/compile';
-import type { ReceiverScan } from '../core/fleet';
+import type { ReceiverInfo, ReceiverScan } from '../core/fleet';
 import { withSimulatedReceivers } from './simulatedReceivers';
 
 /**
@@ -31,7 +31,7 @@ export interface Backend {
   showHash(show: WireShow): Promise<string>;
   scanReceivers(): Promise<ReceiverScan>;
   tagReceiver(drive: string, propId: number): Promise<void>;
-  uploadShow(show: WireShow): Promise<UploadResult>;
+  uploadShow(show: WireShow, reviewed: ReceiverInfo[]): Promise<UploadResult>;
   /** Subscribes to upload progress; returns an unsubscribe function. */
   onUploadProgress(cb: (p: UploadProgress) => void): () => void;
 
@@ -75,7 +75,7 @@ interface WailsApp {
     known: ReceiverScan['known'] | null;
   }>;
   TagReceiver(drive: string, propId: number): Promise<void>;
-  UploadShow(show: WireShow): Promise<UploadResult>;
+  UploadShow(show: WireShow, reviewed: ReceiverInfo[]): Promise<UploadResult>;
   ImportAudio(): Promise<{ file: string; name: string } | null>;
 }
 
@@ -134,8 +134,8 @@ const desktop = (app: WailsApp): Backend => ({
   async tagReceiver(drive, propId) {
     await call(app.TagReceiver(drive, propId));
   },
-  async uploadShow(show) {
-    return call(app.UploadShow(show));
+  async uploadShow(show, reviewed) {
+    return call(app.UploadShow(show, reviewed));
   },
   onUploadProgress(cb) {
     return wailsRuntime()?.EventsOn('upload:progress', (d) => cb(d as UploadProgress)) ?? (() => undefined);

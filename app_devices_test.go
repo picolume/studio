@@ -36,7 +36,7 @@ func (f *fakeRig) Roots() []string {
 func (f *fakeRig) GetDetailedPortsList() ([]*enumerator.PortDetails, error) {
 	var out []*enumerator.PortDetails
 	for name := range f.portOf {
-		out = append(out, &enumerator.PortDetails{Name: name, IsUSB: true, VID: "2E8A"})
+		out = append(out, &enumerator.PortDetails{Name: name, IsUSB: true, VID: "2E8A", Product: "PicoLume Receiver"})
 	}
 	return out, nil
 }
@@ -76,7 +76,7 @@ func newRig(t *testing.T, n int) *fakeRig {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		os.WriteFile(filepath.Join(d, "INDEX.HTM"), []byte("x"), 0o644)
+		os.WriteFile(filepath.Join(d, "INDEX.HTM"), []byte("<title>PicoLume Receiver</title>"), 0o644)
 		os.WriteFile(filepath.Join(d, "show.bin"), nil, 0o644)
 		rig.drives = append(rig.drives, d)
 		rig.portOf["COM"+string(rune('5'+i))] = d
@@ -106,7 +106,7 @@ func TestUploadShowWritesTagsAndReloads(t *testing.T) {
 		t.Fatalf("scan = %+v", scan)
 	}
 
-	res, err := app.UploadShow(testShow)
+	res, err := app.UploadShow(testShow, app.ScanReceivers().Receivers)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestUploadShowReportsLockedPorts(t *testing.T) {
 	app := testApp(t, rig)
 	app.reloadTimeout = 50 * time.Millisecond
 
-	res, err := app.UploadShow(testShow)
+	res, err := app.UploadShow(testShow, app.ScanReceivers().Receivers)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,11 +144,64 @@ func TestUploadShowReportsLockedPorts(t *testing.T) {
 
 func TestUploadShowErrors(t *testing.T) {
 	app := testApp(t, newRig(t, 0))
-	if _, err := app.UploadShow(testShow); err == nil {
+	if _, err := app.UploadShow(testShow, app.ScanReceivers().Receivers); err == nil {
 		t.Error("expected an error with no receivers")
 	}
 	app = testApp(t, newRig(t, 1))
-	if _, err := app.UploadShow(showbin.Show{Events: []showbin.Event{{DurationMs: 1, Effect: "nope", Props: []int{1}}}}); err == nil {
+	if _, err := app.UploadShow(showbin.Show{Events: []showbin.Event{{DurationMs: 1, Effect: "nope", Props: []int{1}}}}, nil); err == nil {
 		t.Error("expected a compile error")
+	}
+}
+
+func TestEighteenPropUpload(t *testing.T) {
+	rig := newRig(t, 18)
+	app := testApp(t, rig)
+	show := showbin.Show{Events: []showbin.Event{testShow.Events[0]}}
+	show.Events[0].Props = nil
+	for i, drive := range rig.drives {
+		if err := app.TagReceiver(drive, i+1); err != nil {
+			t.Fatal(err)
+		}
+		show.Events[0].Props = append(show.Events[0].Props, i+1)
+	}
+	res, err := app.UploadShow(show, app.ScanReceivers().Receivers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rig.captured) != 18 || len(res.StillMounted) != 0 {
+		t.Fatal(res)
+	}
+	for drive, data := range rig.captured {
+		if device.ShowHash(data) != res.Hash {
+			t.Fatal(drive)
+		}
+	}
+}
+
+func TestRefuseChangesBeforeWriting(t *testing.T) {
+	rig := newRig(t, 2)
+	app := testApp(t, rig)
+	before := app.ScanReceivers().Receivers
+	if _, err := app.UploadShow(testShow, before[:1]); err == nil {
+		t.Fatal("unexpected extra drive")
+	}
+	for _, d := range rig.drives {
+		if err := app.TagReceiver(d, 7); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := app.UploadShow(testShow, before); err == nil {
+		t.Fatal("changed tags")
+	}
+	if _, err := app.UploadShow(testShow, app.ScanReceivers().Receivers); err == nil {
+		t.Fatal("duplicate tags")
+	}
+	for _, r := range app.ScanReceivers().Receivers {
+		if r.ShowSize != 0 {
+			t.Fatal("unexpected write")
+		}
+	}
+	if len(rig.captured) != 0 {
+		t.Fatal("unexpected reset")
 	}
 }

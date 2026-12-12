@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { buildFleet, type PropRow, type PropStatus } from '../core/fleet';
+import { buildFleet, type PropRow, type PropStatus, type ReceiverInfo } from '../core/fleet';
 import { useEditor } from '../state/store';
 import { openPropsPanel, tagReceiver, uploadToReceivers, useDevices } from '../state/devices';
 import { Icon } from './icons';
@@ -52,6 +52,11 @@ type Filter = 'all' | 'connected' | 'needs';
 
 export function PropsPanel() {
   const open = useDevices((s) => s.panelOpen);
+  return open ? <ReceiverDrawer /> : null;
+}
+function ReceiverDrawer() {
+  const [review, setReview] = useState<{ hash: string; targets: ReceiverInfo[] } | null>(null);
+  const scanError = useDevices((s) => s.scanError);
   const supported = useDevices((s) => s.supported);
   const scan = useDevices((s) => s.scan);
   const hash = useDevices((s) => s.currentHash);
@@ -60,7 +65,8 @@ export function PropsPanel() {
   const [filter, setFilter] = useState<Filter>('all');
   const fleet = useMemo(() => buildFleet(show, scan, hash), [show, scan, hash]);
 
-  if (!open) return null;
+  const targets = scan?.receivers.filter((r) => r.mode === 'upload') ?? [];
+  const changed = review && (review.hash !== hash || JSON.stringify(targets) !== JSON.stringify(review.targets));
   const close = () => openPropsPanel(false);
   const needs = (r: PropRow) => r.connected && r.status !== 'current';
   const rows = fleet.rows.filter((r) =>
@@ -112,27 +118,69 @@ export function PropsPanel() {
                 </div>
               </div>
 
-              <div className="dev-tools">
-                <button
-                  className="pill-btn primary"
-                  disabled={upload.running || fleet.connectedCount === 0 || !hash}
-                  onClick={uploadToReceivers}
-                >
-                  <Icon name="download" size={13} />
-                  {upload.running
-                    ? 'Uploading…'
-                    : fleet.connectedCount
-                      ? `Upload to ${fleet.connectedCount} connected receiver${fleet.connectedCount > 1 ? 's' : ''}`
-                      : 'No receivers connected'}
-                </button>
-                <span style={{ color: 'var(--fg-3)', fontSize: 12.5 }}>
-                  {upload.running
-                    ? upload.phase
-                    : !hash
-                      ? 'Fix the show check errors to upload.'
-                      : 'Hold CONFIG on a receiver while plugging it in to put it in upload mode.'}
-                </span>
-              </div>
+              {scanError && <div className="note-box">Scan failed. {scanError}</div>}
+              {review ? (
+                <div className="note-box" style={{ marginBottom: 12 }}>
+                  <b>
+                    Replace show.bin on {review.targets.length} receiver(s) with “{show.name}”?
+                  </b>
+                  <p>
+                    {review.targets
+                      .map((t) => t.drive + ' ' + (t.propId === null ? 'Untagged' : '#' + t.propId))
+                      .join(' · ')}
+                  </p>
+                  {review.targets.some((t) => t.propId === null) && (
+                    <p>Untagged receivers will also be overwritten. Confirm their physical IDs.</p>
+                  )}
+                  {review.targets.some(
+                    (t) => t.propId !== null && !show.performers.some((p) => p.propId === t.propId),
+                  ) && <p>Some IDs are outside this show and will receive no lights.</p>}
+                  {changed && <p>The show or connected receivers changed. Cancel and review again.</p>}
+                  <div className="dev-tools">
+                    <button className="pill-btn" onClick={() => setReview(null)}>
+                      Cancel
+                    </button>
+                    <button
+                      className="pill-btn primary"
+                      disabled={!!changed || !!scanError || upload.running}
+                      onClick={() => {
+                        setReview(null);
+                        void uploadToReceivers(review.targets);
+                      }}
+                    >
+                      Replace and upload
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="dev-tools">
+                  <button
+                    className="pill-btn primary"
+                    disabled={
+                      upload.running ||
+                      targets.length === 0 ||
+                      !hash ||
+                      !!scanError ||
+                      fleet.duplicateProps.length > 0
+                    }
+                    onClick={() => hash && setReview({ hash, targets })}
+                  >
+                    <Icon name="download" size={13} />
+                    {upload.running
+                      ? 'Uploading…'
+                      : fleet.connectedCount
+                        ? `Review upload · ${targets.length} receiver${targets.length > 1 ? 's' : ''}`
+                        : 'No receivers connected'}
+                  </button>
+                  <span style={{ color: 'var(--fg-3)', fontSize: 12.5 }}>
+                    {upload.running
+                      ? upload.phase
+                      : !hash
+                        ? 'Fix the show check errors to upload.'
+                        : 'Hold CONFIG on a receiver while plugging it in to put it in upload mode.'}
+                  </span>
+                </div>
+              )}
 
               {fleet.duplicateProps.length > 0 && (
                 <div className="note-box" style={{ borderColor: 'var(--bad)', marginBottom: 10 }}>
@@ -159,7 +207,10 @@ export function PropsPanel() {
                     </div>
                   )}
                   {(last.stillMounted ?? []).length > 0 && (
-                    <div>Still mounted: {(last.stillMounted ?? []).join(', ')}. Eject before unplugging.</div>
+                    <div>
+                      Still mounted: {(last.stillMounted ?? []).join(', ')}. Eject in Windows, then reconnect
+                      without holding CONFIG.
+                    </div>
                   )}
                 </div>
               )}

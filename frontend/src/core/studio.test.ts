@@ -59,7 +59,7 @@ describe('PicoLume Studio', () => {
   it('retains the full-band 48-second demo', () => {
     const s = afterglow(),
       r = compileShow(s);
-    expect(r.diagnostics).toEqual([]);
+    expect(r.diagnostics.map((d) => d.code)).toEqual(['firmware-id']);
     expect(s.performers.length).toBe(120);
     expect(s.drill.length).toBe(5);
     expect(r.wire.cues).toEqual([0, 12000, 24000, 36000]);
@@ -125,7 +125,7 @@ describe('PicoLume Studio', () => {
       expect(result.clips.filter((c) => c.trackId === 's4').map((c) => [c.start, c.length])).toContainEqual([
         10, 6,
       ]);
-      expect(compileShow(result).diagnostics).toEqual([]);
+      expect(compileShow(result).diagnostics.map((d) => d.code)).toEqual(['firmware-id']);
       expect(parseShow(serializeShow(result))).toEqual(result);
     });
   it('paints Prism using the start formation, even as performers move', () => {

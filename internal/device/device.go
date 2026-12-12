@@ -3,8 +3,8 @@
 //
 // A receiver in upload mode appears as a removable drive containing INDEX.HTM
 // and show.bin. In the same mode it listens on its USB serial port for "r",
-// which makes it flush the drive and reboot into the new show. Running
-// receivers ignore serial input, so sending "r" to every port is safe.
+// which makes it flush the drive and reboot into the new show. Generic USB
+// serial ports cannot be identified reliably and require manual ejection.
 //
 // The drive does not say which prop it belongs to. Studio stores that in
 // PICOLUME.TXT on the drive ("prop=12"), written when the user tags a
@@ -22,6 +22,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -144,41 +145,51 @@ func (m *Manager) Scan() ([]Receiver, []SerialPort) {
 
 func exists(p string) bool { _, err := os.Stat(p); return err == nil }
 
+func readRegular(path string, limit int64) ([]byte, error) {
+	fi, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() || fi.Size() > limit {
+		return nil, errors.New("unexpected receiver file type or size")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if int64(len(b)) > limit {
+		return nil, errors.New("receiver file is too large")
+	}
+	return b, err
+}
+
 func inspectDrive(root string) (Receiver, bool) {
 	if exists(filepath.Join(root, "INFO_UF2.TXT")) {
 		return Receiver{Drive: root, Mode: ModeBootloader}, true
 	}
-	if !exists(filepath.Join(root, "INDEX.HTM")) && !exists(filepath.Join(root, showFile)) {
+	page, err := readRegular(filepath.Join(root, "INDEX.HTM"), 64<<10)
+	if err != nil || !bytes.Contains(page, []byte("<title>PicoLume Receiver</title>")) {
+		return Receiver{}, false
+	}
+	show, err := readRegular(filepath.Join(root, showFile), maxShowBytes)
+	if err != nil {
 		return Receiver{}, false
 	}
 	r := Receiver{Drive: root, Mode: ModeUpload}
 	if info, err := ReadInfo(root); err == nil {
 		r.PropID, r.IDSource, r.Firmware = info.PropID, info.Source, info.Firmware
+	} else if !os.IsNotExist(err) {
+		return Receiver{}, false
 	}
-	if f, err := os.Open(filepath.Join(root, showFile)); err == nil {
-		var buf bytes.Buffer
-		n, _ := buf.ReadFrom(io.LimitReader(f, maxShowBytes))
-		f.Close()
-		r.ShowSize = int(n)
-		r.ShowHash = ShowHash(buf.Bytes())
-	}
+	r.ShowSize = len(show)
+	r.ShowHash = ShowHash(show)
 	return r, true
 }
 
-func isKnownRP2040VID(vid string) bool {
-	v := strings.ToUpper(strings.TrimSpace(vid))
-	return v != "" && (strings.Contains(v, "2E8A") || strings.Contains(v, "239A") || strings.Contains(v, "1B4F") || strings.Contains(v, "1209"))
-}
-
 func isReceiverPort(p *enumerator.PortDetails) bool {
-	if p == nil || !p.IsUSB {
-		return false
-	}
-	if isKnownRP2040VID(p.VID) {
-		return true
-	}
-	prod := strings.ToUpper(p.Product)
-	return strings.Contains(prod, "PICO")
+	return p != nil && p.IsUSB && strings.EqualFold(strings.TrimSpace(p.Product), "PicoLume Receiver")
 }
 
 // ---------------------------------------------------------------- identity
@@ -192,7 +203,7 @@ type Info struct {
 
 // ReadInfo parses PICOLUME.TXT on a drive.
 func ReadInfo(root string) (Info, error) {
-	b, err := os.ReadFile(filepath.Join(root, InfoFile))
+	b, err := readRegular(filepath.Join(root, InfoFile), 4096)
 	if err != nil {
 		return Info{}, err
 	}
@@ -229,7 +240,7 @@ func (m *Manager) Tag(root string, propID int) error {
 	if propID < 1 || propID > 224 {
 		return fmt.Errorf("prop ID %d is outside 1-224", propID)
 	}
-	if !m.isKnownDrive(root) {
+	if !m.isKnownDrive(root, nil) {
 		return fmt.Errorf("%s is not a connected receiver", root)
 	}
 	if info, err := ReadInfo(root); err == nil && info.Source == "device" {
@@ -239,12 +250,11 @@ func (m *Manager) Tag(root string, propID int) error {
 	return writeSynced(filepath.Join(root, InfoFile), []byte(body))
 }
 
-func (m *Manager) isKnownDrive(root string) bool {
-	clean := filepath.Clean(root)
+func (m *Manager) isKnownDrive(root string, expected *Receiver) bool {
 	for _, r := range m.Drives.Roots() {
-		if filepath.Clean(r) == clean {
+		if r == root {
 			rec, ok := inspectDrive(r)
-			return ok && rec.Mode == ModeUpload
+			return ok && rec.Mode == ModeUpload && (expected == nil || reflect.DeepEqual(rec, *expected))
 		}
 	}
 	return false
@@ -253,15 +263,16 @@ func (m *Manager) isKnownDrive(root string) bool {
 // ---------------------------------------------------------------- upload
 
 // WriteShow writes show.bin to a connected receiver drive.
-func (m *Manager) WriteShow(root string, data []byte) error {
-	if !m.isKnownDrive(root) {
-		return fmt.Errorf("%s is no longer connected", root)
+func (m *Manager) WriteShow(target Receiver, data []byte) error {
+	root := target.Drive
+	if !m.isKnownDrive(root, &target) {
+		return fmt.Errorf("%s disconnected or changed since review", root)
 	}
 	if err := writeSynced(filepath.Join(root, showFile), data); err != nil {
 		return err
 	}
 	// Read back to catch drives that accept writes but drop them.
-	got, err := os.ReadFile(filepath.Join(root, showFile))
+	got, err := readRegular(filepath.Join(root, showFile), maxShowBytes)
 	if err != nil {
 		return fmt.Errorf("could not verify the upload: %w", err)
 	}
@@ -298,15 +309,21 @@ type ResetResult struct {
 	Failed []string `json:"failed"`
 }
 
-// ResetAll asks every receiver in upload mode to flush and reload.
-func (m *Manager) ResetAll() ResetResult {
+// ResetReviewed only contacts explicitly identified ports present at the initial scan.
+func (m *Manager) ResetReviewed(ports []SerialPort) ResetResult {
 	var res ResetResult
 	list, err := m.Ports.GetDetailedPortsList()
 	if err != nil {
 		return res
 	}
+	available := make(map[string]bool)
 	for _, p := range list {
-		if !isReceiverPort(p) {
+		if isReceiverPort(p) {
+			available[p.Name] = true
+		}
+	}
+	for _, p := range ports {
+		if !available[p.Name] {
 			continue
 		}
 		switch m.resetPort(p.Name) {

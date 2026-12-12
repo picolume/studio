@@ -63,12 +63,12 @@ func newTestManager(drives []string, s *fakeSerial) *Manager {
 }
 
 func TestScanIdentifiesDrivesAndPorts(t *testing.T) {
-	tagged := receiverDrive(t, map[string]string{"INDEX.HTM": "x", "show.bin": "PICO...", InfoFile: "prop=12\nsource=device\nfirmware=0.2.0\n"})
-	blank := receiverDrive(t, map[string]string{"INDEX.HTM": "x", "show.bin": ""})
+	tagged := receiverDrive(t, map[string]string{"INDEX.HTM": "<title>PicoLume Receiver</title>", "show.bin": "PICO...", InfoFile: "prop=12\nsource=device\nfirmware=0.2.0\n"})
+	blank := receiverDrive(t, map[string]string{"INDEX.HTM": "<title>PicoLume Receiver</title>", "show.bin": ""})
 	boot := receiverDrive(t, map[string]string{"INFO_UF2.TXT": "UF2"})
-	other := receiverDrive(t, map[string]string{"photo.jpg": "x"})
+	other := receiverDrive(t, map[string]string{"INDEX.HTM": "other device", "show.bin": "personal file"})
 	s := &fakeSerial{ports: []*enumerator.PortDetails{
-		{Name: "COM5", IsUSB: true, VID: "2E8A"},
+		{Name: "COM5", IsUSB: true, VID: "2E8A", Product: "PicoLume Receiver"},
 		{Name: "COM1", IsUSB: false},
 		{Name: "COM9", IsUSB: true, VID: "0403"},
 	}, open: map[string]*fakePort{}}
@@ -95,8 +95,8 @@ func TestScanIdentifiesDrivesAndPorts(t *testing.T) {
 }
 
 func TestTag(t *testing.T) {
-	d := receiverDrive(t, map[string]string{"INDEX.HTM": "x"})
-	devOwned := receiverDrive(t, map[string]string{"INDEX.HTM": "x", InfoFile: "prop=3\nsource=device\n"})
+	d := receiverDrive(t, map[string]string{"INDEX.HTM": "<title>PicoLume Receiver</title>", "show.bin": ""})
+	devOwned := receiverDrive(t, map[string]string{"INDEX.HTM": "<title>PicoLume Receiver</title>", "show.bin": "", InfoFile: "prop=3\nsource=device\n"})
 	m := newTestManager([]string{d, devOwned}, &fakeSerial{open: map[string]*fakePort{}})
 
 	if err := m.Tag(d, 7); err != nil {
@@ -118,32 +118,32 @@ func TestTag(t *testing.T) {
 }
 
 func TestWriteShowVerifies(t *testing.T) {
-	d := receiverDrive(t, map[string]string{"INDEX.HTM": "x", "show.bin": "old"})
+	d := receiverDrive(t, map[string]string{"INDEX.HTM": "<title>PicoLume Receiver</title>", "show.bin": "old"})
 	m := newTestManager([]string{d}, &fakeSerial{open: map[string]*fakePort{}})
-	if err := m.WriteShow(d, []byte("new show")); err != nil {
+	if err := m.WriteShow(Receiver{Drive: d, Mode: ModeUpload, ShowSize: 3, ShowHash: ShowHash([]byte("old"))}, []byte("new show")); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(filepath.Join(d, "show.bin"))
 	if string(b) != "new show" {
 		t.Fatalf("show.bin = %q", b)
 	}
-	if err := m.WriteShow(t.TempDir(), []byte("x")); err == nil {
+	if err := m.WriteShow(Receiver{Drive: t.TempDir()}, []byte("x")); err == nil {
 		t.Error("expected error for an unknown drive")
 	}
 }
 
-func TestResetAll(t *testing.T) {
+func TestResetReviewed(t *testing.T) {
 	s := &fakeSerial{
 		ports: []*enumerator.PortDetails{
-			{Name: "COM5", IsUSB: true, VID: "2E8A"},
+			{Name: "COM5", IsUSB: true, VID: "2E8A", Product: "PicoLume Receiver"},
 			{Name: "COM6", IsUSB: true, Product: "Pico"},
-			{Name: "COM7", IsUSB: true, VID: "2E8A"},
+			{Name: "COM7", IsUSB: true, VID: "2E8A", Product: "PicoLume Receiver"},
 		},
 		open:   map[string]*fakePort{},
 		locked: map[string]bool{"COM7": true},
 	}
-	res := newTestManager(nil, s).ResetAll()
-	if len(res.Sent) != 2 || len(res.Locked) != 1 || res.Locked[0] != "COM7" {
+	res := newTestManager(nil, s).ResetReviewed([]SerialPort{{"COM5"}, {"COM6"}, {"COM7"}})
+	if len(res.Sent) != 1 || len(res.Locked) != 1 || res.Locked[0] != "COM7" {
 		t.Fatalf("result = %+v", res)
 	}
 	if string(s.open["COM5"].written) != "r\n" {
