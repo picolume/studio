@@ -23,6 +23,9 @@ func main() {
 		return
 	}
 	app := NewApp()
+	if len(os.Args) == 2 {
+		app.launchFile = os.Args[1]
+	}
 	if err := wails.Run(studioOptions(app)); err != nil {
 		log.Fatal(err)
 	}

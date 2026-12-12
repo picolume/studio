@@ -2,7 +2,9 @@ import { estimateBpm } from '../core/pulse';
 import { useState, useRef, useMemo, useEffect } from 'react';
 import type { Draft, RecentFile } from '../platform/backend';
 import { parseShow } from '../core/schema';
-import { rehearsal, type Rehearsal } from '../core/rehearsal';
+import { rehearsal, lightingHash, type Rehearsal } from '../core/rehearsal';
+import { lightingDifferences, maxLightingBytes } from '../core/binary';
+import type { WireShow } from '../core/compile';
 import { guard } from './session';
 import { Download, Usb, X, Plus, Trash2, Music, CheckCircle2, Flag, Timer, Users } from 'lucide-react';
 import { compiled, edit, loadDocument, useEditor, toast } from '../state/store';
@@ -427,6 +429,56 @@ function RehearsalPack() {
     </>
   );
 }
+function CheckLighting({ wire }: { wire: WireShow }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [result, setResult] = useState<{ wire: WireShow; match: boolean; text: string }>();
+  const [checking, setChecking] = useState(false);
+  async function compare(file: File) {
+    setChecking(true);
+    setResult(undefined);
+    try {
+      if (file.size > maxLightingBytes) throw Error('Choose a v3 show.bin. This file is too large.');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const changes = lightingDifferences(wire, bytes);
+      const code = await lightingHash(bytes);
+      setResult({
+        wire,
+        match: !changes.length,
+        text: changes.length
+          ? `${file.name} (${code}) differs in ${changes.join(', ')}. Export again for the current show.`
+          : `${file.name} (${code}) matches the current lighting export byte for byte.`,
+      });
+    } catch (e) {
+      setResult({ wire, match: false, text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setChecking(false);
+    }
+  }
+  return (
+    <>
+      <input
+        hidden
+        type="file"
+        aria-label="Lighting file"
+        accept=".bin"
+        ref={input}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) void compare(file);
+        }}
+      />
+      <button disabled={checking} onClick={() => input.current?.click()}>
+        {checking ? 'Checking…' : 'Check show.bin'}
+      </button>
+      {result?.wire === wire && (
+        <p role="status" className={result.match ? 'ready' : 'warning'}>
+          {result.text}
+        </p>
+      )}
+    </>
+  );
+}
 function Export() {
   const s = useEditor((s) => s.show),
     r = compiled(s),
@@ -498,6 +550,11 @@ function Export() {
         </button>
         <button onClick={() => cmd.saveProject(true)}>Save .lum</button>
       </div>
+      {!blocked && (
+        <div style={{ marginTop: 12 }}>
+          <CheckLighting wire={r.wire} />
+        </div>
+      )}
       <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--line)' }}>
         <button className="soft" disabled={blocked} onClick={() => dialog('rehearsal')}>
           <Flag />

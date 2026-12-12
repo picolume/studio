@@ -64,8 +64,62 @@ func Read(p string) (*Archive, error) {
 	return Decode(data)
 }
 
+// ReadRehearsal reads only the editable project and lighting data. Never extract
+// paths or open the HTML in a supplied archive. Studio builds its own preview.
+func ReadRehearsal(p string) (*Archive, []byte, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, nil, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > MaxArchiveBytes+(12<<20) {
+		return nil, nil, errors.New("choose a rehearsal ZIP up to 512 MB")
+	}
+	zr, err := zip.NewReader(f, info.Size())
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(zr.File) != 3 {
+		return nil, nil, errors.New("expected Project.lum, show.bin and Run sheet.html")
+	}
+	files := map[string]*zip.File{}
+	for _, entry := range zr.File {
+		if !entry.Mode().IsRegular() {
+			return nil, nil, errors.New("invalid rehearsal entry")
+		}
+		files[entry.Name] = entry
+	}
+	project, lights, sheet := files["Project.lum"], files["show.bin"], files["Run sheet.html"]
+	if project == nil || lights == nil || sheet == nil || sheet.UncompressedSize64 > 10<<20 || lights.UncompressedSize64 == 0 {
+		return nil, nil, errors.New("invalid rehearsal ZIP. Check Project.lum, show.bin and Run sheet.html")
+	}
+	binary, err := readLimited(lights, 32<<10)
+	if err != nil {
+		return nil, nil, fmt.Errorf("invalid show.bin: %w", err)
+	}
+	data, err := readLimited(project, MaxArchiveBytes)
+	if err != nil {
+		return nil, nil, fmt.Errorf("invalid Project.lum: %w", err)
+	}
+	arc, err := Decode(data)
+	if err != nil {
+		return nil, nil, err
+	}
+	if arc.Kind != KindNext {
+		return nil, nil, errors.New("an editable Studio project is required")
+	}
+	return arc, binary, nil
+}
+
 // Decode validates and decodes .lum bytes.
 func Decode(data []byte) (*Archive, error) {
+	if len(data) > MaxArchiveBytes {
+		return nil, errors.New("project exceeds 500 MB")
+	}
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return nil, fmt.Errorf("not a .lum archive: %w", err)

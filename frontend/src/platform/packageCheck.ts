@@ -28,6 +28,15 @@ export async function checkPackage(probe: Probe) {
     if ((await backend.showHash(bundle.wire)) !== bundle.hash)
       throw Error('Native and browser binary writers disagree');
     await probe.CheckRehearsal(bundle);
+    const pack = await backend.openProject({ startup: true });
+    if (
+      !pack?.packed ||
+      pack.path ||
+      pack.json !== bundle.manifest ||
+      !pack.audioNames.includes(show.audio.file) ||
+      (await backend.openProject({ startup: true }))
+    )
+      throw Error('Could not reopen a rehearsal copy');
     if (!(await (await fetch('./manual.html')).text()).includes('From first beat to field'))
       throw Error('Guide missing');
     const path = await probe.ProjectPath();

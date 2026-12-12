@@ -4,13 +4,14 @@ import { importLegacyProject } from '../core/legacy';
 import type { WireShow } from '../core/compile';
 import type { ReceiverInfo, ReceiverScan } from '../core/fleet';
 import { withSimulatedReceivers } from './simulatedReceivers';
-import type { Rehearsal } from '../core/rehearsal';
+import { verifyRehearsal, type Rehearsal } from '../core/rehearsal';
 
 /**
  * Everything the editor needs from the host. The desktop app (Wails) and a
  * plain browser provide different implementations; UI code only sees this.
  */
 export interface OpenedProject {
+  packed?: boolean;
   path: string | null;
   kind: 'legacy' | 'next';
   json: string;
@@ -34,7 +35,7 @@ export interface Backend {
   openDraft(id: string): Promise<string>;
   readonly kind: 'desktop' | 'web';
   resetAudio(): Promise<void>;
-  openProject(recentPath?: string): Promise<OpenedProject | null>;
+  openProject(source?: string | { startup: true }): Promise<OpenedProject | null>;
   /** Returns the saved path, or null when cancelled. */
   saveProject(path: string | null, showJSON: string, isLegacySource: boolean): Promise<string | null>;
   /** Returns the saved path, or null when cancelled. */
@@ -76,6 +77,7 @@ interface WailsApp {
   ListRecent(): Promise<RecentFile[]>;
   ClearRecent(): Promise<void>;
   OpenRecent(path: string): ReturnType<WailsApp['OpenProject']>;
+  OpenStartupProject(): ReturnType<WailsApp['OpenProject']>;
   ListDrafts(): Promise<Draft[]>;
   SaveDraft(id: string, json: string): Promise<void>;
   OpenDraft(id: string): Promise<{ json: string; token: number }>;
@@ -83,6 +85,7 @@ interface WailsApp {
   AcceptProject(token: number): Promise<void>;
   ResetAudio(): Promise<void>;
   OpenProject(): Promise<{
+    lighting?: string;
     token: number;
     path: string;
     kind: 'legacy' | 'next';
@@ -142,14 +145,34 @@ const desktop = (app: WailsApp): Backend => ({
     return json;
   },
   resetAudio: () => call(app.ResetAudio()),
-  async openProject(recentPath) {
-    const r = await call(recentPath ? app.OpenRecent(recentPath) : app.OpenProject());
+  async openProject(source) {
+    const r = await call(
+      typeof source === 'string'
+        ? app.OpenRecent(source)
+        : source?.startup
+          ? app.OpenStartupProject()
+          : app.OpenProject(),
+    );
     if (r) {
-      if (r.kind === 'next') parseShow(r.json);
+      if (r.lighting != null)
+        verifyRehearsal(
+          parseShow(r.json),
+          r.audioNames ?? [],
+          Uint8Array.from(atob(r.lighting), (ch) => ch.charCodeAt(0)),
+        );
+      else if (r.kind === 'next') parseShow(r.json);
       else importLegacyProject(r.json, r.audioNames ?? []);
       await call(app.AcceptProject(r.token));
     }
-    return r ? { path: r.path, kind: r.kind, json: r.json, audioNames: r.audioNames ?? [] } : null;
+    return r
+      ? {
+          path: r.path || null,
+          kind: r.kind,
+          json: r.json,
+          audioNames: r.audioNames ?? [],
+          packed: r.lighting != null,
+        }
+      : null;
   },
   async saveProject(path, json, isLegacy) {
     return (await call(app.SaveProject(path ?? '', json, isLegacy))) || null;

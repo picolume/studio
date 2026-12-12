@@ -22,7 +22,7 @@ import (
 )
 
 // Version is the PicoLume Studio version reported to the UI.
-const Version = "0.3.0-beta.2"
+const Version = "0.3.0-beta.3"
 
 // App is the backend bound to the frontend. Its exported methods become
 // JavaScript functions under window.go.main.App.
@@ -41,6 +41,7 @@ type App struct {
 	pending    *pendingProject
 	sequence   uint64
 	recentPath string
+	launchFile string
 	current    fileRevision
 	dirty      atomic.Bool
 	// reloadTimeout overrides how long uploads wait for receivers to reload (tests).
@@ -131,6 +132,7 @@ type OpenResult struct {
 	Kind       string   `json:"kind"` // "legacy" or "next"
 	JSON       string   `json:"json"`
 	AudioNames []string `json:"audioNames"`
+	Lighting   []byte   `json:"lighting,omitempty"` // Only present when opening a rehearsal copy.
 }
 
 // CompileResult describes a written show.bin.
@@ -145,16 +147,48 @@ type CompileResult struct {
 // GetVersion returns the app version.
 func (a *App) GetVersion() string { return Version }
 
-// OpenProject asks for a .lum file and reads it. Returns nil when cancelled.
+// OpenStartupProject consumes the file passed by Explorer or the command line once.
+func (a *App) OpenStartupProject() (*OpenResult, error) {
+	a.filesMu.Lock()
+	p := a.launchFile
+	a.launchFile = ""
+	a.filesMu.Unlock()
+	if p == "" {
+		return nil, nil
+	}
+	full, err := filepath.Abs(p)
+	if err != nil {
+		return nil, err
+	}
+	return a.openShow(full)
+}
+
+// OpenProject asks for a .lum file or a rehearsal ZIP. Returns nil when cancelled.
 func (a *App) OpenProject() (*OpenResult, error) {
 	p, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
 		Title:   "Open show",
-		Filters: []runtime.FileFilter{{DisplayName: "PicoLume shows (*.lum)", Pattern: "*.lum"}},
+		Filters: []runtime.FileFilter{{DisplayName: "PicoLume shows and rehearsal packs (*.lum, *.zip)", Pattern: "*.lum;*.zip"}},
 	})
 	if err != nil || p == "" {
 		return nil, err
 	}
-	return a.openArchive(p, false)
+	return a.openShow(p)
+}
+
+func (a *App) openShow(p string) (*OpenResult, error) {
+	switch strings.ToLower(filepath.Ext(p)) {
+	case ".lum":
+		return a.openArchive(p, false)
+	case ".zip":
+		arc, lighting, err := lumfile.ReadRehearsal(p)
+		if err != nil {
+			return nil, fmt.Errorf("could not open rehearsal ZIP: %w", err)
+		}
+		// Keep the source pack read-only. Save always asks for a new .lum path.
+		return a.stageProject("", arc, lighting), nil
+	default:
+		return nil, errors.New("choose a .lum project or rehearsal ZIP")
+	}
 }
 
 func (a *App) openArchive(p string, recovered bool) (*OpenResult, error) {
@@ -165,11 +199,15 @@ func (a *App) openArchive(p string, recovered bool) (*OpenResult, error) {
 	if recovered {
 		p = ""
 	}
+	return a.stageProject(p, arc, nil), nil
+}
+
+func (a *App) stageProject(p string, arc *lumfile.Archive, lighting []byte) *OpenResult {
 	a.filesMu.Lock()
 	defer a.filesMu.Unlock()
 	a.sequence++
 	a.pending = &pendingProject{fileRevision{p, arc.Digest}, arc.Audio, a.sequence}
-	return &OpenResult{Token: a.sequence, Path: p, Kind: string(arc.Kind), JSON: arc.JSON, AudioNames: arc.AudioNames}, nil
+	return &OpenResult{Token: a.sequence, Path: p, Kind: string(arc.Kind), JSON: arc.JSON, AudioNames: arc.AudioNames, Lighting: lighting}
 }
 
 // SaveProject writes the show to path, or asks for a path when path is empty

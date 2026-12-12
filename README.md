@@ -1,4 +1,4 @@
-# PicoLume Studio 0.3.0-beta.2
+# PicoLume Studio 0.3.0-beta.3
 
 Open **PicoLumeStudio.exe** from the extracted package or the local build/bin folder on Windows x64 with WebView2. The editor, fonts, and original demo scores run locally. No account, receiver, or development server is needed.
 
@@ -13,6 +13,10 @@ The six triangles run from prop 1 on the left to prop 18 on the right. Click **+
 Choose **New show** from the project menu for the same layout with an empty timeline. Change the performer or section counts to start with a different roster. **18-prop starter** reopens the example.
 
 ## Pack for rehearsal
+
+Use **Open show** to open a rehearsal ZIP as an editable copy. On Windows, drop a .lum file or rehearsal ZIP onto PicoLumeStudio.exe in Explorer. Opening a pack compares the enclosed show.bin with a fresh compilation before switching shows. If it fails, extract Project.lum separately to investigate. Studio regenerates the run sheet from the project and ignores the supplied HTML.
+
+Use **Export → Check show.bin** to compare a standalone receiver file with the current show. Studio identifies differences in prop settings, lighting events and remote cues. A match covers the receiver bytes only. It cannot confirm physical playback, music or formation positions.
 
 Use **Export → Preview rehearsal ZIP** for a printable run sheet, the editable project with music and the matching receiver file. Extract each pack into a separate folder. The run sheet includes the lighting file identifier, remote cues, prop checklist and front-sideline formation diagrams. Packing a show leaves the current save location and undo history alone.
 
@@ -49,6 +53,8 @@ PicoLume Studio has a new editor, field renderer, formation tools, phrase genera
 On Windows, **Recent & recovery** lists the last eight projects you opened or saved. A normal save checks for external changes before replacing your project. If another editor has saved the same file, use **Save as** and compare the two copies.
 
 ## Development
+
+From a clean Studio Git checkout, run `./release-local.ps1 -Install` to build and test the Windows package, then collect it alongside the matching source ZIP, revision, guide, field checklist, samples and SHA-256 checksums under `build/bin/release`. This command does not publish anything. To rebuild from the source ZIP, extract it and run `./build-windows.ps1 -Install -Package` followed by `./test-package.ps1` with the tools below.
 
 From this directory, use PowerShell with Node 24, npm, Go with toolchain selection enabled, and the Wails v2 CLI. After packaging, run `./test-package.ps1` to verify the archive and run the embedded app with an isolated hidden WebView2 profile. Sample rehearsal ZIPs are in `build/bin/rehearsal`.
 

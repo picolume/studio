@@ -1,5 +1,36 @@
 import type { WireShow } from './compile';
-import { RECEIVER_MAX_EVENTS } from './compile';
+import { RECEIVER_MAX_EVENTS, HEADER_BYTES, EVENT_BYTES, CUE_BYTES } from './compile';
+
+export const maxLightingBytes = HEADER_BYTES + EVENT_BYTES * RECEIVER_MAX_EVENTS + CUE_BYTES;
+
+// Compare raw bytes, including padding and profile defaults. A matching event
+// count or a matching duration alone cannot identify a show.
+export function lightingDifferences(wire: WireShow, file: Uint8Array): string[] {
+  if (file.length < HEADER_BYTES || file.length > maxLightingBytes)
+    throw Error('Unexpected lighting file size. Choose a complete Studio show.bin.');
+  const data = new DataView(file.buffer, file.byteOffset, file.byteLength);
+  if (data.getUint32(0, true) !== 0x5049434f || data.getUint16(4, true) !== 3)
+    throw Error('Choose a PicoLume v3 show.bin.');
+  const count = data.getUint16(6, true);
+  const end = HEADER_BYTES + count * EVENT_BYTES;
+  if (count > RECEIVER_MAX_EVENTS || (file.length !== end && file.length !== end + CUE_BYTES))
+    throw Error('The lighting file is incomplete or has an invalid event count.');
+  const expected = showBinary(wire);
+  const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
+  const differences: string[] = [];
+  if (!same(expected.subarray(8, 16), file.subarray(8, 16))) differences.push('header');
+  if (!same(expected.subarray(16, HEADER_BYTES), file.subarray(16, HEADER_BYTES)))
+    differences.push('prop settings');
+  const expectedEnd = HEADER_BYTES + wire.events.length * EVENT_BYTES;
+  if (!same(expected.subarray(HEADER_BYTES, expectedEnd), file.subarray(HEADER_BYTES, end)))
+    differences.push(
+      count === wire.events.length
+        ? 'lighting events'
+        : `event count (${count} in file, ${wire.events.length} in Studio)`,
+    );
+  if (!same(expected.subarray(expectedEnd), file.subarray(end))) differences.push('remote cues');
+  return differences;
+}
 
 // Little endian v3 layout. Keep byte-for-byte parity with internal/showbin.
 const codes: Record<string, number> = {
@@ -24,7 +55,7 @@ const codes: Record<string, number> = {
 export function showBinary({ events, profiles, cues }: WireShow) {
   if (events.length > RECEIVER_MAX_EVENTS) throw Error('Receiver event limit exceeded');
   const hasCues = cues.some((c) => c != null);
-  const data = new Uint8Array(1808 + events.length * 48 + (hasCues ? 32 : 0));
+  const data = new Uint8Array(HEADER_BYTES + events.length * EVENT_BYTES + (hasCues ? CUE_BYTES : 0));
   const dv = new DataView(data.buffer);
   const word = (at: number, value: number) => dv.setUint16(at, value, true);
   const long = (at: number, value: number) => dv.setUint32(at, value, true);
@@ -40,7 +71,7 @@ export function showBinary({ events, profiles, cues }: WireShow) {
   long(0, 0x5049434f);
   word(4, 3);
   word(6, events.length);
-  for (let i = 16; i < 1808; i += 8) {
+  for (let i = 16; i < HEADER_BYTES; i += 8) {
     word(i, 164);
     data[i + 4] = 255;
   }
@@ -50,7 +81,7 @@ export function showBinary({ events, profiles, cues }: WireShow) {
       word(i, p.ledCount);
       data.set([p.ledType, p.colorOrder, p.brightnessCap], i + 2);
     }
-  let i = 1808;
+  let i = HEADER_BYTES;
   for (const e of events) {
     const code = codes[e.effect];
     if (typeof code !== 'number' || !e.durationMs || !e.props.length || e.startMs + e.durationMs > 0xffffffff)
@@ -65,7 +96,7 @@ export function showBinary({ events, profiles, cues }: WireShow) {
         address = i + 20 + (bit >> 3);
       data[address] = data[address]! | (1 << (bit % 8));
     }
-    i += 48;
+    i += EVENT_BYTES;
   }
   if (hasCues) {
     data.set([67, 85, 69, 49], i);

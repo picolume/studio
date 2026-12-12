@@ -245,10 +245,10 @@ export async function newSampleShow(sample: 'field' | 'band' | 'test') {
   }
 }
 
-export async function openProject(recentPath?: string) {
+export async function openProject(source?: string | { startup: true }) {
   try {
     setPlaying(false);
-    const r = await backend.openProject(recentPath);
+    const r = await backend.openProject(source);
     if (!r) return;
     if (r.kind === 'legacy') {
       const { show, notes } = importLegacyProject(r.json, r.audioNames);
@@ -257,7 +257,11 @@ export async function openProject(recentPath?: string) {
       return true;
     } else {
       loadDocument(parseShow(r.json), r.path, 'next');
-      toast(`Opened ${get().show.name}`);
+      toast(
+        r.packed
+          ? 'Opened a rehearsal copy. Lighting matches. Save to a new .lum file.'
+          : `Opened ${get().show.name}`,
+      );
       return false;
     }
   } catch (e) {

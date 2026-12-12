@@ -1,5 +1,5 @@
 import { unzipSync, strFromU8 } from 'fflate';
-import { projectArchive, rehearsalArchive } from '../core/rehearsal';
+import { projectArchive, rehearsalArchive, unpackRehearsal, verifyRehearsal } from '../core/rehearsal';
 import { demoFile, fieldFile } from '../core/studio';
 import { parseShow } from '../core/schema';
 import { importLegacyProject } from '../core/legacy';
@@ -136,15 +136,23 @@ export const webFiles: Pick<
   },
   resetAudio: async () => reset(),
   async openProject() {
-    const f = await choose('.lum,.json');
+    const f = await choose('.lum,.zip,.json');
     if (!f) return null;
-    if (f.size > 500 * 1024 ** 2) throw Error('Project exceeds 500 MB');
+    const packed = /\.zip$/i.test(f.name);
+    if (f.size > (packed ? 512 : 500) * 1024 ** 2) throw Error('File exceeds the Studio size limit');
+    let lighting: Uint8Array | undefined;
     let json: string;
     const files = new Map<string, Blob>();
-    if (/\.lum$/i.test(f.name)) {
+    if (packed || /\.lum$/i.test(f.name)) {
+      let bytes: Uint8Array = new Uint8Array(await f.arrayBuffer());
+      if (packed) {
+        const pack = unpackRehearsal(bytes);
+        bytes = pack.project;
+        lighting = pack.lighting;
+      }
       let size = 0;
       const seen = new Set<string>();
-      const zip = unzipSync(new Uint8Array(await f.arrayBuffer()), {
+      const zip = unzipSync(bytes, {
         filter(e) {
           if (seen.size >= 100 || seen.has(e.name)) throw Error('Invalid or duplicate project entries');
           seen.add(e.name);
@@ -167,11 +175,12 @@ export const webFiles: Pick<
     }
     const kind = JSON.parse(json)?.schemaVersion != null ? 'next' : 'legacy';
     const audioNames = [...files.keys()];
-    if (kind === 'next') parseShow(json);
+    if (lighting) verifyRehearsal(parseShow(json), audioNames, lighting);
+    else if (kind === 'next') parseShow(json);
     else importLegacyProject(json, audioNames);
     reset();
     for (const [key, file] of files) music.set(key, URL.createObjectURL(file));
-    return { path: null, json, kind, audioNames };
+    return { path: null, json, kind, audioNames, packed };
   },
   async saveProject(_, json, legacy) {
     const show = parseShow(json);

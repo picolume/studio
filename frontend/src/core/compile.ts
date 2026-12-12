@@ -23,9 +23,9 @@ import { tempoMapOf, type TempoMap } from './tempo';
 export const RECEIVER_MAX_EVENTS = 512;
 /** Number of position bands a Field Wipe is split into. Two events per band. */
 export { FIELD_WIPE_BANDS } from './spatial';
-const HEADER_BYTES = 16 + 224 * 8;
-const EVENT_BYTES = 48;
-const CUE_BYTES = 32;
+export const HEADER_BYTES = 16 + 224 * 8;
+export const EVENT_BYTES = 48;
+export const CUE_BYTES = 32;
 
 export interface WireEvent {
   startMs: number;

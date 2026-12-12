@@ -404,4 +404,10 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById('root')!).render(<App />);
+async function start() {
+  // Load Explorer's selection before the starter show can receive edits.
+  if (!packageProbe && cmd.backendKind === 'desktop' && (await cmd.openProject({ startup: true })))
+    dialog('importReport');
+  createRoot(document.getElementById('root')!).render(<App />);
+}
+void start();

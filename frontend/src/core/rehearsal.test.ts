@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8, unzipSync, zipSync } from 'fflate';
 import { compileShow } from './compile';
-import { showBinary } from './binary';
+import { showBinary, lightingDifferences } from './binary';
 import { parseShow } from './schema';
 import { openingShow, lightCheck, afterglow } from './studio';
 import { clockTime } from './runSheet';
-import { rehearsal, projectArchive, rehearsalArchive } from './rehearsal';
+import { rehearsal, projectArchive, rehearsalArchive, unpackRehearsal, verifyRehearsal } from './rehearsal';
 
 describe('Rehearsal export', () => {
   it.each([openingShow(), lightCheck(), afterglow()])(
@@ -17,7 +17,11 @@ describe('Rehearsal export', () => {
       const audio: Record<string, Uint8Array> = {};
       if (show.audio) audio[show.audio.file] = readFileSync('public/' + show.audio.file.split('/').pop());
       const project = projectArchive(bundle.manifest, audio);
-      const zip = unzipSync(await rehearsalArchive(bundle, project));
+      const data = await rehearsalArchive(bundle, project);
+      const pack = unpackRehearsal(data);
+      expect(Buffer.from(pack.project).equals(project)).toBe(true);
+      verifyRehearsal(show, Object.keys(audio), pack.lighting);
+      const zip = unzipSync(data);
       expect(Object.keys(zip)).toEqual(['Project.lum', 'show.bin', 'Run sheet.html']);
       expect(zip['show.bin']).toEqual(showBinary(result.wire));
       const files = unzipSync(zip['Project.lum']!);
@@ -47,5 +51,55 @@ describe('Rehearsal export', () => {
     show.performers[1]!.propId = 1;
     await expect(rehearsal(show, compileShow(show))).rejects.toThrow();
     await expect(rehearsal({ ...show, clips: [] }, compileShow({ ...show, clips: [] }))).rejects.toThrow();
+  });
+});
+
+describe('Lighting comparisons', () => {
+  const show = openingShow();
+  const result = compileShow(show);
+  const lights = showBinary(result.wire);
+  it('requires an exact match, including prop settings, event data and cues', () => {
+    expect(lightingDifferences(result.wire, lights)).toEqual([]);
+    for (const [offset, reason] of [
+      [8, 'header'],
+      [24, 'prop settings'],
+      [1810, 'lighting events'],
+      [lights.length - 1, 'remote cues'],
+    ] as const) {
+      const changed = lights.slice();
+      changed[offset] = changed[offset]! ^ 1;
+      expect(lightingDifferences(result.wire, changed)).toEqual([reason]);
+      expect(() => verifyRehearsal(show, [show.audio!.file], changed)).toThrow(reason);
+    }
+    expect(lightingDifferences(result.wire, showBinary(compileShow(lightCheck()).wire))).toEqual([
+      'prop settings',
+      'lighting events',
+      'remote cues',
+    ]);
+    expect(lightingDifferences(result.wire, showBinary(compileShow(afterglow()).wire)).join(' ')).toContain(
+      'event count',
+    );
+    expect(() => verifyRehearsal(show, [], lights)).toThrow('Missing music');
+  });
+  it('rejects an incomplete, unrelated or unsupported receiver file', () => {
+    for (const file of [
+      lights.slice(0, 10),
+      lights.slice(0, -1),
+      lights.slice(0, 1808),
+      new Uint8Array(30000),
+      new Uint8Array(lights.length),
+    ]) {
+      expect(() => lightingDifferences(result.wire, file)).toThrow();
+    }
+  });
+  it('rejects unrelated archives, missing files and oversized data', () => {
+    const pack = { 'Project.lum': new Uint8Array(1), 'show.bin': lights, 'Run sheet.html': new Uint8Array(1) };
+    for (const entries of [
+      { 'Project.lum': pack['Project.lum'] },
+      { ...pack, '../show.bin': lights },
+      { ...pack, 'show.bin': new Uint8Array(40000) },
+    ]) {
+      expect(() => unpackRehearsal(zipSync(entries))).toThrow();
+    }
   });
 });

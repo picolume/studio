@@ -42,6 +42,9 @@ func (p *PackageProbe) CheckRehearsal(bundle Rehearsal) error {
 		}
 		f.Close()
 	}
+	p.app.filesMu.Lock()
+	p.app.launchFile = path
+	p.app.filesMu.Unlock()
 	return nil
 }
 func (p *PackageProbe) Finish(message string) {

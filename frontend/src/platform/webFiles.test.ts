@@ -7,6 +7,7 @@ import { importLegacyProject } from '../core/legacy';
 import { webFiles } from './webFiles';
 import { compileShow } from '../core/compile';
 import { showBinary } from '../core/binary';
+import { rehearsal, rehearsalArchive } from '../core/rehearsal';
 import { createHash } from 'node:crypto';
 
 afterEach(async () => {
@@ -63,8 +64,20 @@ it.each([afterglow(), openingShow()])(
     file = new File([archive], name!);
     const opened = await webFiles.openProject();
     expect(parseShow(opened!.json)).toEqual(demo);
+    const pack = await rehearsal(demo, compileShow(demo));
+    const packed = await rehearsalArchive(pack, archive);
+    file = new File([new Uint8Array(packed)], pack.name);
+    const copy = await webFiles.openProject();
+    expect(copy?.packed).toBe(true);
+    expect(copy?.path).toBeNull();
+    expect(copy?.audioNames).toContain(demoFile);
     const url = webFiles.audioUrl(demoFile)!;
     expect(url).toMatch(/^blob:/);
+    const mismatched = unzipSync(packed);
+    mismatched['show.bin'] = showBinary(compileShow(lightCheck()).wire);
+    file = new File([new Uint8Array(zipSync(mismatched, { level: 0 }))], pack.name);
+    await expect(webFiles.openProject()).rejects.toThrow(/differ/);
+    expect(webFiles.audioUrl(demoFile)).toBe(url);
     file = new File([new Uint8Array(zipSync({ 'show.json': strToU8('{"schemaVersion":2}') }))], 'invalid.lum');
     await expect(webFiles.openProject()).rejects.toThrow();
     expect(webFiles.audioUrl(demoFile)).toBe(url);
