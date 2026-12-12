@@ -507,6 +507,7 @@ function Recovery() {
   );
 }
 const titles = {
+  importReport: 'Original Studio import',
   recovery: 'Recent & recovery',
   manual: 'PicoLume Studio guide',
   new: 'New show',
@@ -517,6 +518,7 @@ const titles = {
   shortcuts: 'Keyboard shortcuts',
 };
 export function Dialogs() {
+  const notes = useEditor((s) => s.importNotes);
   const { dialog: d, onDiscard } = useSpace();
 
   if (!d) return null;
@@ -544,7 +546,29 @@ export function Dialogs() {
           </Btn>
         </div>
         <div className="dialogBody">
-          {d === 'manual' ? (
+          {d === 'importReport' ? (
+            <>
+              <p>Review the conversion before rehearsal. The original file stays intact.</p>
+              {notes.map((note, i) => (
+                <p className="note-box" key={i}>
+                  {note}
+                </p>
+              ))}
+              <div className="inline">
+                <button className="primary" onClick={close}>
+                  Review show
+                </button>
+                <button
+                  onClick={async () => {
+                    await cmd.saveProject();
+                    if (get().sourceKind === 'next') close();
+                  }}
+                >
+                  Save converted copy
+                </button>
+              </div>
+            </>
+          ) : d === 'manual' ? (
             <iframe
               title="Studio guide"
               style={{ border: 0, width: '100%', height: '70vh' }}

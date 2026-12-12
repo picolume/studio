@@ -17,15 +17,21 @@ import (
 // fakeRig simulates receivers: each serial port maps to a drive directory, and
 // sending "r" to the port "reboots" the receiver by unmounting its drive.
 type fakeRig struct {
-	drives   []string
-	portOf   map[string]string // port name -> drive
-	captured map[string][]byte // drive -> show.bin at reboot
-	locked   map[string]bool
+	drives            []string
+	portOf            map[string]string // port name -> drive
+	captured          map[string][]byte // drive -> show.bin at reboot
+	locked            map[string]bool
+	generic           bool
+	disconnectOnWrite string
+	scanned           bool
 }
 
 func (f *fakeRig) Roots() []string {
 	var out []string
 	for _, d := range f.drives {
+		if f.scanned && d == f.disconnectOnWrite {
+			continue
+		}
 		if _, err := os.Stat(d); err == nil {
 			out = append(out, d)
 		}
@@ -34,9 +40,14 @@ func (f *fakeRig) Roots() []string {
 }
 
 func (f *fakeRig) GetDetailedPortsList() ([]*enumerator.PortDetails, error) {
+	f.scanned = true
 	var out []*enumerator.PortDetails
+	product := "PicoLume Receiver"
+	if f.generic {
+		product = "Pico"
+	}
 	for name := range f.portOf {
-		out = append(out, &enumerator.PortDetails{Name: name, IsUSB: true, VID: "2E8A", Product: "PicoLume Receiver"})
+		out = append(out, &enumerator.PortDetails{Name: name, IsUSB: true, VID: "2E8A", Product: product})
 	}
 	return out, nil
 }
@@ -150,6 +161,35 @@ func TestUploadShowErrors(t *testing.T) {
 	app = testApp(t, newRig(t, 1))
 	if _, err := app.UploadShow(showbin.Show{Events: []showbin.Event{{DurationMs: 1, Effect: "nope", Props: []int{1}}}}, nil); err == nil {
 		t.Error("expected a compile error")
+	}
+}
+
+func TestUploadGenericUSBRequiresManualEject(t *testing.T) {
+	rig := newRig(t, 1)
+	rig.generic = true
+	app := testApp(t, rig)
+	review := app.ScanReceivers()
+	res, err := app.UploadShow(testShow, review.Receivers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Drives[0].OK || len(res.StillMounted) != 1 || len(rig.captured) != 0 {
+		t.Fatal(res)
+	}
+}
+
+func TestPartialUploadDoesNotResetAnyReceiver(t *testing.T) {
+	rig := newRig(t, 2)
+	app := testApp(t, rig)
+	review := app.ScanReceivers()
+	rig.scanned = false
+	rig.disconnectOnWrite = rig.drives[1]
+	res, err := app.UploadShow(testShow, review.Receivers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Drives[0].OK || res.Drives[1].OK || res.Drives[1].Error == "" || len(res.StillMounted) != 1 || len(rig.captured) != 0 {
+		t.Fatal(res)
 	}
 }
 

@@ -10,7 +10,7 @@ import type { Clip } from '../core/model';
 export const modes = ['Sequence', 'Formation', 'Rehearse'] as const;
 export type Mode = (typeof modes)[number];
 export type Dialog =
-  'project' | 'new' | 'export' | 'shortcuts' | 'discard' | 'music' | 'recovery' | 'manual' | null;
+  'project' | 'new' | 'export' | 'shortcuts' | 'discard' | 'music' | 'recovery' | 'manual' | 'importReport' | null;
 interface Workspace {
   mode: Mode;
   dialog: Dialog;

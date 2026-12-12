@@ -24,6 +24,7 @@ export interface Toast {
 
 export interface EditorState {
   sessionId: string;
+  importNotes: string[];
   show: Show;
   filePath: string | null;
   sourceKind: SourceKind;
@@ -45,6 +46,7 @@ const MAX_HISTORY = 300;
 const initialShow = openingShow();
 export const useEditor = create<EditorState>()(() => ({
   sessionId: newId('draft'),
+  importNotes: [],
   show: initialShow,
   filePath: null,
   sourceKind: 'sample',
@@ -134,6 +136,7 @@ export function loadDocument(show: Show, filePath: string | null, sourceKind: So
   saved = recovered ? '' : JSON.stringify(show);
   set({
     sessionId: newId('draft'),
+    importNotes: [],
     show,
     ui: { ...get().ui, pps: 1 },
     loop: { on: false, startBeat: 0, endBeat: show.lengthBeats },

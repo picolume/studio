@@ -253,7 +253,8 @@ export async function openProject() {
     if (r.kind === 'legacy') {
       const { show, notes } = importLegacyProject(r.json, r.audioNames);
       loadDocument(show, r.path, 'legacy');
-      notes.forEach((n) => toast(n));
+      set({ importNotes: notes });
+      return true;
     } else {
       loadDocument(parseShow(r.json), r.path, 'next');
       toast(`Opened ${get().show.name}`);

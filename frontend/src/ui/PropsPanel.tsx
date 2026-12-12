@@ -24,10 +24,10 @@ function ago(iso: string | null): string {
   return new Date(t).toLocaleDateString();
 }
 
-function TagControl({ drive, options }: { drive: string; options: number[] }) {
-  const [value, setValue] = useState<string>(options[0] ? String(options[0]) : '');
+function TagControl({ drive, options, used }: { drive: string; options: number[]; used: number[] }) {
+  const [value, setValue] = useState<string>('');
   const n = Number(value);
-  const valid = Number.isInteger(n) && n >= 1 && n <= 224;
+  const valid = Number.isInteger(n) && n >= 1 && n <= 224 && !used.includes(n);
   return (
     <span className="pair">
       <label className="u" htmlFor={`tag-${drive}`}>
@@ -36,12 +36,18 @@ function TagControl({ drive, options }: { drive: string; options: number[] }) {
       <input
         id={`tag-${drive}`}
         className="inp mono"
+        placeholder={options.length ? 'ID' : '1–224'}
         list="tag-options"
         value={value}
         onChange={(e) => setValue(e.target.value.replace(/[^0-9]/g, ''))}
         style={{ width: 70 }}
       />
-      <button className="sm-btn" disabled={!valid} onClick={() => tagReceiver(drive, n)}>
+      <button
+        className="sm-btn"
+        title={used.includes(n) ? 'ID already connected' : 'Record this prop ID'}
+        disabled={!valid}
+        onClick={() => tagReceiver(drive, n)}
+      >
         Tag
       </button>
     </span>
@@ -66,13 +72,14 @@ function ReceiverDrawer() {
   const fleet = useMemo(() => buildFleet(show, scan, hash), [show, scan, hash]);
 
   const targets = scan?.receivers.filter((r) => r.mode === 'upload') ?? [];
+  const used = targets.flatMap((r) => (r.propId == null ? [] : [r.propId]));
   const changed = review && (review.hash !== hash || JSON.stringify(targets) !== JSON.stringify(review.targets));
   const close = () => openPropsPanel(false);
   const needs = (r: PropRow) => r.connected && r.status !== 'current';
   const rows = fleet.rows.filter((r) =>
     filter === 'all' ? true : filter === 'connected' ? r.connected : needs(r),
   );
-  const needCount = fleet.rows.filter(needs).length;
+  const needCount = fleet.connectedCount - fleet.connectedCurrent;
   const taggable = fleet.rows.filter((r) => r.inShow && !r.connected).map((r) => r.propId);
   const last = upload.last;
 
@@ -92,8 +99,8 @@ function ReceiverDrawer() {
         <div className="drawer-body">
           {!supported ? (
             <div className="note-box">
-              Receivers can only be reached from the desktop app. Run <span className="mono">wails dev</span> or
-              the built app to upload.
+              Use the Windows app to connect receivers over USB. In this browser, choose Export to download
+              show.bin.
             </div>
           ) : (
             <>
@@ -122,7 +129,8 @@ function ReceiverDrawer() {
               {review ? (
                 <div className="note-box" style={{ marginBottom: 12 }}>
                   <b>
-                    Replace show.bin on {review.targets.length} receiver(s) with “{show.name}”?
+                    Replace show.bin on {review.targets.length} receiver{review.targets.length === 1 ? '' : 's'}{' '}
+                    with “{show.name}”?
                   </b>
                   <p>
                     {review.targets
@@ -131,6 +139,12 @@ function ReceiverDrawer() {
                   </p>
                   {review.targets.some((t) => t.propId === null) && (
                     <p>Untagged receivers will also be overwritten. Confirm their physical IDs.</p>
+                  )}
+                  {scan?.serialPorts.length !== targets.length && (
+                    <p>After upload, eject the drives in Windows and reconnect without CONFIG.</p>
+                  )}
+                  {show.performers.some((p) => (p.propId ?? 0) > 20) && (
+                    <p>Standard firmware selects IDs 1–20. Check firmware support for higher IDs.</p>
                   )}
                   {review.targets.some(
                     (t) => t.propId !== null && !show.performers.some((p) => p.propId === t.propId),
@@ -184,8 +198,8 @@ function ReceiverDrawer() {
 
               {fleet.duplicateProps.length > 0 && (
                 <div className="note-box" style={{ borderColor: 'var(--bad)', marginBottom: 10 }}>
-                  <b>Two receivers say they are prop #{fleet.duplicateProps.join(', #')}.</b> Re-tag one of them
-                  before rehearsal, or both will light the same part.
+                  <b>Duplicate prop IDs · #{fleet.duplicateProps.join(', #')}</b> Verify the physical IDs and
+                  correct the tags below. Device-reported IDs must be changed on the receiver.
                 </div>
               )}
 
@@ -215,37 +229,60 @@ function ReceiverDrawer() {
                 </div>
               )}
 
-              {fleet.untagged.length > 0 && (
+              {!review && !upload.running && targets.some((t) => t.idSource !== 'device') && (
                 <div style={{ marginBottom: 14 }}>
-                  <span className="lbl" style={{ display: 'block', marginBottom: 6 }}>
-                    Receivers to identify
-                  </span>
                   <datalist id="tag-options">
                     {taggable.map((n) => (
                       <option key={n} value={n} />
                     ))}
                   </datalist>
-                  {fleet.untagged.map((r) => (
-                    <div key={r.drive} className="issue" style={{ gridTemplateColumns: '64px 1fr auto' }}>
-                      <span className="mono">{r.drive}</span>
-                      <p style={{ margin: 0 }}>
-                        {r.showHash
-                          ? r.showHash === hash
-                            ? 'Holds this show.'
-                            : 'Holds a different show.'
-                          : 'Holds no show.'}{' '}
-                        Check the prop number on its screen, then tag it.
-                      </p>
-                      <TagControl drive={r.drive} options={taggable} />
-                    </div>
-                  ))}
+                  {targets.some((t) => t.propId !== null && t.idSource !== 'device') && (
+                    <details open={fleet.duplicateProps.length > 0 || undefined}>
+                      <summary style={{ cursor: 'pointer' }}>Correct a receiver tag</summary>
+                      <p>Tags identify drives in Studio. Set the physical ID on the receiver itself.</p>
+                      {targets
+                        .filter((t) => t.propId !== null && t.idSource !== 'device')
+                        .map((t) => (
+                          <div
+                            className="issue"
+                            key={t.drive + '-' + t.propId}
+                            style={{ gridTemplateColumns: '64px 1fr auto' }}
+                          >
+                            <span className="mono">{t.drive}</span>
+                            <span>Tagged #{t.propId}</span>
+                            <TagControl drive={t.drive} options={taggable} used={used} />
+                          </div>
+                        ))}
+                    </details>
+                  )}
+                  {fleet.untagged.length > 0 && (
+                    <>
+                      <span className="lbl" style={{ display: 'block', marginBottom: 6 }}>
+                        Receivers to identify
+                      </span>
+                      {fleet.untagged.map((r) => (
+                        <div key={r.drive} className="issue" style={{ gridTemplateColumns: '64px 1fr auto' }}>
+                          <span className="mono">{r.drive}</span>
+                          <p style={{ margin: 0 }}>
+                            {r.showHash
+                              ? r.showHash === hash
+                                ? 'Holds this show.'
+                                : 'Holds a different show.'
+                              : 'Holds no show.'}{' '}
+                            Check the prop number on its screen, then tag it.
+                          </p>
+                          <TagControl drive={r.drive} options={taggable} used={used} />
+                        </div>
+                      ))}
+                    </>
+                  )}
                 </div>
               )}
 
               {fleet.bootloader.map((r) => (
                 <div key={r.drive} className="note-box" style={{ marginBottom: 10 }}>
-                  <b>{r.drive}</b> is a receiver in firmware-update mode. Unplug it and plug it back in while
-                  holding CONFIG to upload a show.
+                  <b>{r.drive}</b> is in firmware-update mode. If this is your receiver, reconnect it while holding
+                  CONFIG to upload a show.
                 </div>
               ))}
 

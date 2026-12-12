@@ -1,6 +1,8 @@
 # PicoLume Studio 0.3.0-beta.1
 
-Open **PicoLumeStudio.exe** from the extracted package or the local build/bin folder on Windows x64 with WebView2. The editor, fonts, and original demo score run locally. No account, receiver, or development server is needed.
+Open **PicoLumeStudio.exe** from the extracted package or the local build/bin folder on Windows x64 with WebView2. The editor, fonts, and original demo scores run locally. No account, receiver, or development server is needed.
+
+See **Studio guide** in the project menu for the complete first-show walkthrough. When you open an original Studio file, the import report lists conversion details. Reopen it from the project menu while that document is open.
 
 ## Start with 18 props
 

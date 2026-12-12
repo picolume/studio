@@ -64,11 +64,14 @@ import { tempoMapOf } from './core/tempo';
 function open() {
   guard(() => {
     mode('Sequence');
-    void cmd.openProject();
+    void cmd.openProject().then((imported) => {
+      if (imported) dialog('importReport');
+    });
   });
 }
 function Header() {
   const m = useSpace((s) => s.mode);
+  const hasReport = useEditor((s) => s.importNotes.length > 0);
   const name = useEditor((s) => s.show.name),
     dirty = useEditor((s) => s.dirty);
   const undo = useEditor((s) => s.past.at(-1)),
@@ -107,6 +110,12 @@ function Header() {
             <History />
             Recent &amp; recovery
           </button>
+          {hasReport && (
+            <button onClick={() => dialog('importReport')}>
+              <FileInput />
+              Import report
+            </button>
+          )}
           <button onClick={() => cmd.saveProject()}>
             <Save />
             Save<kbd>Ctrl S</kbd>

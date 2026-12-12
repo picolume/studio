@@ -80,7 +80,7 @@ export interface LegacyImport {
   notes: string[];
 }
 
-const toBeats = (ms: number) => Math.round((ms / MS_PER_BEAT) * 1000) / 1000;
+const toBeats = (ms: number) => Math.trunc(ms) / MS_PER_BEAT;
 const isHex = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
 
 export function importLegacyProject(json: string, audioNames: readonly string[] = []): LegacyImport {
@@ -94,7 +94,7 @@ export function importLegacyProject(json: string, audioNames: readonly string[] 
     throw new Error('This file has no Studio tracks.');
   const p = legacySchema.parse(raw);
   const notes: string[] = [
-    `Imported with a steady tempo of ${LEGACY_BPM} BPM in 4/4. Set the real tempo map to edit in measures; clip times are unchanged.`,
+    `Imported with a steady tempo of ${LEGACY_BPM} BPM in 4/4. Set the real tempo map to edit in measures. Lighting retains receiver timing.`,
   ];
 
   // Profiles, and which profile each prop uses (assignedIds in order, then patch overrides).
@@ -184,21 +184,27 @@ export function importLegacyProject(json: string, audioNames: readonly string[] 
         skippedUnknown++;
         return;
       }
-      if (!(c.duration > 0)) return;
+      if (c.duration < 1 || c.startTime < 0) {
+        notes.push('Skipped an invalid clip on ' + t.label + '.');
+        return;
+      }
       const pr = c.props;
-      const params: Clip['params'] = {};
-      const color = isHex(pr.color)
-        ? pr.color
-        : isHex(pr.colorA)
-          ? pr.colorA
-          : isHex(pr.colorStart)
-            ? pr.colorStart
-            : undefined;
-      const color2 = isHex(pr.color2) ? pr.color2 : isHex(pr.colorB) ? pr.colorB : undefined;
-      if (color) params.color = color;
-      if (color2) params.color2 = color2;
-      if (typeof pr.speed === 'number') params.speed = pr.speed;
-      if (typeof pr.width === 'number') params.width = pr.width;
+      // Match the original binary writer's fallbacks even when the new editor
+      // offers different starting colors, speed and width for new clips.
+      const alternate = c.type === 'alternate' && !isHex(pr.color2);
+      const params: Clip['params'] = {
+        color:
+          alternate && isHex(pr.colorA)
+            ? pr.colorA
+            : isHex(pr.color)
+              ? pr.color
+              : isHex(pr.colorStart)
+                ? pr.colorStart
+                : '#ffffff',
+        color2: isHex(pr.color2) ? pr.color2 : alternate && isHex(pr.colorB) ? pr.colorB : '#000000',
+        speed: typeof pr.speed === 'number' && pr.speed > 0 ? pr.speed : 1,
+        width: typeof pr.width === 'number' ? pr.width : 0,
+      };
       if (c.type === 'meteor' && typeof pr.tailLen === 'number' && pr.tailLen > 0) params.width = pr.tailLen;
       if (typeof pr.reverse === 'boolean') params.reverse = pr.reverse;
       clips.push({
@@ -237,11 +243,14 @@ export function importLegacyProject(json: string, audioNames: readonly string[] 
   }
   marks.sort((a, b) => a.beat - b.beat);
 
+  const lengthBeats = clips.reduce((last, c) => Math.max(last, c.start + c.length), toBeats(p.duration));
+  if (lengthBeats > toBeats(p.duration))
+    notes.push('Extended the timeline to retain lighting past the original end.');
   const show: Show = {
     schemaVersion: SCHEMA_VERSION,
     name: p.name,
     subtitle: 'Imported from the original Studio',
-    lengthBeats: toBeats(p.duration),
+    lengthBeats,
     tempo: [{ startBeat: 0, bpm: LEGACY_BPM, beatsPerMeasure: 4 }],
     marks,
     cues,

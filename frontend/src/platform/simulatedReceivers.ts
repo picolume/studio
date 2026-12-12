@@ -90,16 +90,18 @@ export function withSimulatedReceivers(base: Backend): Backend {
       r.propId = propId;
       r.idSource = 'studio';
     },
-    async uploadShow(w): Promise<UploadResult> {
+    async uploadShow(w, reviewed): Promise<UploadResult> {
       const hash = hashWire(w);
       const targets = receivers.filter((r) => r.mode === 'upload');
+      if (JSON.stringify(targets) !== JSON.stringify(reviewed))
+        throw new Error('Connected receivers changed. Review the drives again.');
       if (!targets.length) throw new Error('no receivers are in upload mode');
       const drives: UploadResult['drives'] = [];
       for (const r of targets) {
         emit({ drive: r.drive, state: 'writing', message: 'Writing show.bin' });
         await sleep(450);
         r.showHash = hash;
-        r.showSize = 1808 + w.events.length * 48;
+        r.showSize = 1808 + w.events.length * 48 + (w.cues.some((c) => c !== null) ? 32 : 0);
         if (r.propId != null)
           known.set(r.propId, {
             propId: r.propId,

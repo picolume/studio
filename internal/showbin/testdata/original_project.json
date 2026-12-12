@@ -1,0 +1,248 @@
+{
+  "name": "Original Studio effect survey",
+  "duration": 36000,
+  "settings": {
+    "profiles": [
+      {
+        "id": "standard",
+        "name": "Standard Prop",
+        "assignedIds": "1-18",
+        "ledCount": 164,
+        "ledType": 0,
+        "colorOrder": 1,
+        "brightnessCap": 180
+      },
+      {
+        "id": "short",
+        "name": "Short strip",
+        "assignedIds": "5-8",
+        "ledCount": 90,
+        "ledType": 1,
+        "colorOrder": 0,
+        "brightnessCap": 128
+      }
+    ],
+    "patch": {
+      "18": "short"
+    }
+  },
+  "propGroups": [
+    {
+      "id": "all",
+      "name": "All props",
+      "ids": "1-18"
+    },
+    {
+      "id": "trio",
+      "name": "Final trio",
+      "ids": "16-18"
+    }
+  ],
+  "tracks": [
+    {
+      "id": "high",
+      "type": "led",
+      "label": "Top",
+      "groupId": "trio",
+      "clips": [
+        {
+          "id": "overlap",
+          "type": "chase",
+          "startTime": 4000.8,
+          "duration": 2200.6,
+          "props": {
+            "reverse": true
+          }
+        },
+        {
+          "id": "overlap2",
+          "type": "solid",
+          "startTime": 4000.8,
+          "duration": 500,
+          "props": {}
+        }
+      ]
+    },
+    {
+      "id": "base",
+      "type": "led",
+      "label": "All effects",
+      "groupId": "all",
+      "clips": [
+        {
+          "id": "c0",
+          "type": "solid",
+          "startTime": 0,
+          "duration": 2000,
+          "props": {
+            "color": "#ff0000"
+          }
+        },
+        {
+          "id": "c1",
+          "type": "rainbowHold",
+          "startTime": 2000,
+          "duration": 2000,
+          "props": {}
+        },
+        {
+          "id": "c2",
+          "type": "alternate",
+          "startTime": 4000,
+          "duration": 2000,
+          "props": {
+            "colorA": "#ff0000",
+            "colorB": "#0000ff"
+          }
+        },
+        {
+          "id": "c3",
+          "type": "flash",
+          "startTime": 6000,
+          "duration": 2000,
+          "props": {}
+        },
+        {
+          "id": "c4",
+          "type": "strobe",
+          "startTime": 8000,
+          "duration": 2000,
+          "props": {
+            "color": "#ff0000"
+          }
+        },
+        {
+          "id": "c5",
+          "type": "breathe",
+          "startTime": 10000,
+          "duration": 2000,
+          "props": {
+            "color": "#00ffff",
+            "speed": 1
+          }
+        },
+        {
+          "id": "c6",
+          "type": "heartbeat",
+          "startTime": 12000,
+          "duration": 2000,
+          "props": {
+            "color": "#ff0000"
+          }
+        },
+        {
+          "id": "c7",
+          "type": "wipe",
+          "startTime": 14000,
+          "duration": 2000,
+          "props": {
+            "color": "#0000ff",
+            "reverse": false
+          }
+        },
+        {
+          "id": "c8",
+          "type": "chase",
+          "startTime": 16000,
+          "duration": 2000,
+          "props": {
+            "color": "#00ff00",
+            "speed": 1,
+            "width": 0.1,
+            "reverse": false
+          }
+        },
+        {
+          "id": "c9",
+          "type": "scanner",
+          "startTime": 18000,
+          "duration": 2000,
+          "props": {
+            "color": "#ff00ff",
+            "speed": 1,
+            "width": 0.1
+          }
+        },
+        {
+          "id": "c10",
+          "type": "meteor",
+          "startTime": 20000,
+          "duration": 2000,
+          "props": {
+            "color": "#ffaa00",
+            "speed": 1,
+            "tailLen": 0.3,
+            "reverse": false
+          }
+        },
+        {
+          "id": "c11",
+          "type": "rainbow",
+          "startTime": 22000,
+          "duration": 2000,
+          "props": {
+            "speed": 1
+          }
+        },
+        {
+          "id": "c12",
+          "type": "fire",
+          "startTime": 24000,
+          "duration": 2000,
+          "props": {}
+        },
+        {
+          "id": "c13",
+          "type": "sparkle",
+          "startTime": 26000,
+          "duration": 2000,
+          "props": {
+            "color": "#0000ff"
+          }
+        },
+        {
+          "id": "c14",
+          "type": "glitch",
+          "startTime": 28000,
+          "duration": 2000,
+          "props": {
+            "color": "#ff0000",
+            "color2": "#00ff00"
+          }
+        },
+        {
+          "id": "c15",
+          "type": "energy",
+          "startTime": 30000,
+          "duration": 2000,
+          "props": {
+            "color": "#ff00ff",
+            "color2": "#00ffff"
+          }
+        }
+      ]
+    }
+  ],
+  "cues": [
+    {
+      "id": "A",
+      "enabled": true,
+      "timeMs": 0
+    },
+    {
+      "id": "B",
+      "enabled": true,
+      "timeMs": 8000
+    },
+    {
+      "id": "C",
+      "enabled": true,
+      "timeMs": 16000
+    },
+    {
+      "id": "D",
+      "enabled": true,
+      "timeMs": 24000
+    }
+  ]
+}

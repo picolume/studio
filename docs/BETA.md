@@ -15,4 +15,4 @@ Extract the ZIP to a new folder. Run PicoLumeStudio.exe on Windows x64 with WebV
 
 Before making this the default download, record the Windows version, receiver firmware, strip profiles and results of the physical tests above. Confirm the package on a clean Windows installation. Compare representative original project files. Verify the website preview, download destination, source distribution and signing plan. Keep the prior release available during the transition.
 
-The automated tests compare exported bytes across desktop and web and simulate USB drives and serial ports. Physical playback, a clean Windows installation and deployment require separate verification.
+The automated tests compare exported bytes across desktop and web and simulate USB drives and serial ports. The reference project in internal/showbin/testdata/original_project.json covers the 16 effects in the original Studio catalog, overlapping tracks, four cues and a hardware patch. Its expected SHA-256 comes from the original bingen.GenerateFromJSON at af74189. Physical playback, a clean Windows installation and deployment require separate verification.
