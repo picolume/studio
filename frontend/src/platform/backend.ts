@@ -1,0 +1,182 @@
+import { webFiles } from './webFiles';
+import { parseShow } from '../core/schema';
+import { importLegacyProject } from '../core/legacy';
+import type { WireShow } from '../core/compile';
+import type { ReceiverScan } from '../core/fleet';
+import { withSimulatedReceivers } from './simulatedReceivers';
+
+/**
+ * Everything the editor needs from the host. The desktop app (Wails) and a
+ * plain browser provide different implementations; UI code only sees this.
+ */
+export interface OpenedProject {
+  path: string | null;
+  kind: 'legacy' | 'next';
+  json: string;
+  audioNames: string[];
+}
+
+export interface Backend {
+  readonly kind: 'desktop' | 'web';
+  resetAudio(): Promise<void>;
+  openProject(): Promise<OpenedProject | null>;
+  /** Returns the saved path, or null when cancelled. */
+  saveProject(path: string | null, showJSON: string, isLegacySource: boolean): Promise<string | null>;
+  /** Returns the saved path, or null when cancelled. */
+  exportShowBin(show: WireShow): Promise<string | null>;
+
+  /** False in the browser, where USB receivers cannot be reached. */
+  readonly supportsDevices: boolean;
+  /** Hash of the show.bin this show compiles to; receivers holding it are current. */
+  showHash(show: WireShow): Promise<string>;
+  scanReceivers(): Promise<ReceiverScan>;
+  tagReceiver(drive: string, propId: number): Promise<void>;
+  uploadShow(show: WireShow): Promise<UploadResult>;
+  /** Subscribes to upload progress; returns an unsubscribe function. */
+  onUploadProgress(cb: (p: UploadProgress) => void): () => void;
+
+  /** Asks for a music file and adds it to the open show. Null when cancelled. */
+  importAudio(): Promise<{ file: string; name: string } | null>;
+  /** URL the editor can fetch an audio entry from, or null when it isn't available. */
+  audioUrl(file: string): string | null;
+}
+
+export interface UploadProgress {
+  drive: string;
+  state: 'writing' | 'done' | 'failed' | 'reloading' | 'finished';
+  message: string;
+}
+
+export interface UploadResult {
+  hash: string;
+  eventCount: number;
+  drives: { drive: string; propId: number | null; ok: boolean; error: string }[];
+  reset: { sent: string[] | null; locked: string[] | null; failed: string[] | null };
+  stillMounted: string[] | null;
+}
+
+/** Shape of the Wails bindings for main.App (see app.go). */
+interface WailsApp {
+  SetDirty(value: boolean): Promise<void>;
+  AcceptAudio(): Promise<void>;
+  ResetAudio(): Promise<void>;
+  OpenProject(): Promise<{
+    path: string;
+    kind: 'legacy' | 'next';
+    json: string;
+    audioNames: string[] | null;
+  } | null>;
+  SaveProject(path: string, showJSON: string, isLegacySource: boolean): Promise<string>;
+  ExportShowBin(show: WireShow): Promise<string>;
+  CompileShow(show: WireShow): Promise<{ hash: string; eventCount: number; size: number }>;
+  ScanReceivers(): Promise<{
+    receivers: ReceiverScan['receivers'] | null;
+    serialPorts: ReceiverScan['serialPorts'] | null;
+    known: ReceiverScan['known'] | null;
+  }>;
+  TagReceiver(drive: string, propId: number): Promise<void>;
+  UploadShow(show: WireShow): Promise<UploadResult>;
+  ImportAudio(): Promise<{ file: string; name: string } | null>;
+}
+
+interface WailsRuntime {
+  EventsOn(name: string, cb: (data: unknown) => void): () => void;
+}
+
+function wailsApp(): WailsApp | null {
+  const w = window as unknown as { go?: { main?: { App?: WailsApp } } };
+  return w.go?.main?.App ?? null;
+}
+
+export function notifyDirty(value: boolean) {
+  void wailsApp()?.SetDirty(value);
+}
+
+function wailsRuntime(): WailsRuntime | null {
+  return (window as unknown as { runtime?: WailsRuntime }).runtime ?? null;
+}
+
+/** Wails rejects with a plain string; normalize to Error. */
+async function call<T>(p: Promise<T>): Promise<T> {
+  try {
+    return await p;
+  } catch (e) {
+    throw e instanceof Error ? e : new Error(String(e));
+  }
+}
+
+const desktop = (app: WailsApp): Backend => ({
+  kind: 'desktop',
+  resetAudio: () => call(app.ResetAudio()),
+  async openProject() {
+    const r = await call(app.OpenProject());
+    if (r) {
+      if (r.kind === 'next') parseShow(r.json);
+      else importLegacyProject(r.json, r.audioNames ?? []);
+      await call(app.AcceptAudio());
+    }
+    return r ? { path: r.path, kind: r.kind, json: r.json, audioNames: r.audioNames ?? [] } : null;
+  },
+  async saveProject(path, json, isLegacy) {
+    return (await call(app.SaveProject(path ?? '', json, isLegacy))) || null;
+  },
+  async exportShowBin(show) {
+    return (await call(app.ExportShowBin(show))) || null;
+  },
+  supportsDevices: true,
+  async showHash(show) {
+    return (await call(app.CompileShow(show))).hash;
+  },
+  async scanReceivers() {
+    const r = await call(app.ScanReceivers());
+    return { receivers: r.receivers ?? [], serialPorts: r.serialPorts ?? [], known: r.known ?? [] };
+  },
+  async tagReceiver(drive, propId) {
+    await call(app.TagReceiver(drive, propId));
+  },
+  async uploadShow(show) {
+    return call(app.UploadShow(show));
+  },
+  onUploadProgress(cb) {
+    return wailsRuntime()?.EventsOn('upload:progress', (d) => cb(d as UploadProgress)) ?? (() => undefined);
+  },
+  async importAudio() {
+    return (await call(app.ImportAudio())) ?? null;
+  },
+  audioUrl(file) {
+    // Served by internal/audiostore's middleware; the entry is one escaped path segment.
+    return file ? `/__audio/${encodeURIComponent(file)}` : null;
+  },
+});
+
+const web: Backend = {
+  kind: 'web',
+  ...webFiles,
+  supportsDevices: false,
+  async showHash() {
+    throw new Error('Receivers need the desktop app.');
+  },
+  async scanReceivers() {
+    return { receivers: [], serialPorts: [], known: [] };
+  },
+  async tagReceiver() {
+    throw new Error('Receivers need the desktop app.');
+  },
+  async uploadShow() {
+    throw new Error('Uploading to receivers needs the desktop app.');
+  },
+  onUploadProgress() {
+    return () => undefined;
+  },
+};
+
+let instance: Backend | null = null;
+export function getBackend(): Backend {
+  if (!instance) {
+    const app = wailsApp();
+    instance = app ? desktop(app) : web;
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has('simulate-receivers'))
+      instance = withSimulatedReceivers(instance);
+  }
+  return instance;
+}

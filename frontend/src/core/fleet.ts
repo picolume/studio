@@ -1,0 +1,150 @@
+import type { Show } from './model';
+
+/**
+ * Joins the show's roster with what Studio knows about receivers: those
+ * plugged in now, and the ledger of receivers seen before.
+ *
+ * A receiver is "current" when the show.bin it holds has the same hash as the
+ * show compiled right now. A connected receiver is the source of truth; the
+ * ledger only fills in props that are not plugged in.
+ */
+
+export interface ReceiverInfo {
+  drive: string;
+  mode: 'upload' | 'bootloader';
+  propId: number | null;
+  /** "device" when firmware reported the prop ID, "studio" when Studio tagged it. */
+  idSource: string;
+  firmware: string;
+  showHash: string;
+  showSize: number;
+}
+
+export interface ReceiverRecord {
+  propId: number;
+  showHash: string;
+  firmware: string;
+  lastSeen: string;
+  uploadedAt?: string;
+}
+
+export interface ReceiverScan {
+  receivers: ReceiverInfo[];
+  serialPorts: { name: string }[];
+  known: ReceiverRecord[];
+}
+
+export type PropStatus = 'current' | 'outdated' | 'empty' | 'unknown';
+
+export interface PropRow {
+  propId: number;
+  performer: string | null;
+  sectionColor: string | null;
+  profile: string | null;
+  inShow: boolean;
+  connected: boolean;
+  drive: string | null;
+  status: PropStatus;
+  /** True when the status comes from the ledger rather than a connected receiver. */
+  fromLedger: boolean;
+  firmware: string;
+  lastSeen: string | null;
+}
+
+export interface Fleet {
+  rows: PropRow[];
+  /** Connected receivers in upload mode with no prop ID yet. */
+  untagged: ReceiverInfo[];
+  bootloader: ReceiverInfo[];
+  /** Prop IDs claimed by more than one connected receiver. */
+  duplicateProps: number[];
+  connectedCount: number;
+  connectedCurrent: number;
+  showCurrent: number;
+  showTotal: number;
+}
+
+function statusOf(hash: string, current: string | null): PropStatus {
+  if (!hash) return 'empty';
+  if (!current) return 'unknown';
+  return hash === current ? 'current' : 'outdated';
+}
+
+export function buildFleet(show: Show, scan: ReceiverScan | null, currentHash: string | null): Fleet {
+  const receivers = scan?.receivers ?? [];
+  const uploadMode = receivers.filter((r) => r.mode === 'upload');
+  const byProp = new Map<number, ReceiverInfo[]>();
+  for (const r of uploadMode) if (r.propId != null) byProp.set(r.propId, [...(byProp.get(r.propId) ?? []), r]);
+  const ledger = new Map((scan?.known ?? []).map((k) => [k.propId, k]));
+  const sections = new Map(show.sections.map((s) => [s.id, s]));
+  const profiles = new Map(show.profiles.map((p) => [p.id, p]));
+
+  const rows: PropRow[] = [];
+  const seen = new Set<number>();
+  const pushRow = (propId: number, base: Pick<PropRow, 'performer' | 'sectionColor' | 'profile' | 'inShow'>) => {
+    seen.add(propId);
+    const live = byProp.get(propId)?.[0];
+    const rec = ledger.get(propId);
+    if (live) {
+      rows.push({
+        ...base,
+        propId,
+        connected: true,
+        drive: live.drive,
+        status: statusOf(live.showHash, currentHash),
+        fromLedger: false,
+        firmware: live.firmware || rec?.firmware || '',
+        lastSeen: null,
+      });
+    } else if (rec) {
+      rows.push({
+        ...base,
+        propId,
+        connected: false,
+        drive: null,
+        status: statusOf(rec.showHash, currentHash),
+        fromLedger: true,
+        firmware: rec.firmware,
+        lastSeen: rec.lastSeen,
+      });
+    } else {
+      rows.push({
+        ...base,
+        propId,
+        connected: false,
+        drive: null,
+        status: 'unknown',
+        fromLedger: false,
+        firmware: '',
+        lastSeen: null,
+      });
+    }
+  };
+
+  for (const p of show.performers) {
+    if (p.propId == null || seen.has(p.propId)) continue;
+    const sec = p.sectionId ? sections.get(p.sectionId) : undefined;
+    pushRow(p.propId, {
+      performer: p.label,
+      sectionColor: sec?.color ?? null,
+      profile: p.profileId ? (profiles.get(p.profileId)?.name ?? null) : null,
+      inShow: true,
+    });
+  }
+  for (const id of [...byProp.keys(), ...ledger.keys()]) {
+    if (!seen.has(id)) pushRow(id, { performer: null, sectionColor: null, profile: null, inShow: false });
+  }
+  rows.sort((a, b) => a.propId - b.propId);
+
+  const inShow = rows.filter((r) => r.inShow);
+  return {
+    rows,
+    untagged: uploadMode.filter((r) => r.propId == null),
+    bootloader: receivers.filter((r) => r.mode === 'bootloader'),
+    duplicateProps: [...byProp].filter(([, list]) => list.length > 1).map(([id]) => id),
+    connectedCount: uploadMode.length,
+    connectedCurrent: currentHash ? uploadMode.filter((r) => r.showHash === currentHash).length : 0,
+    showCurrent: inShow.filter((r) => r.status === 'current').length,
+    showTotal: inShow.length,
+  };
+}

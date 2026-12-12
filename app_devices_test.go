@@ -1,0 +1,154 @@
+package main
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/picolume/studio/internal/device"
+	"github.com/picolume/studio/internal/showbin"
+
+	"go.bug.st/serial"
+	"go.bug.st/serial/enumerator"
+)
+
+// fakeRig simulates receivers: each serial port maps to a drive directory, and
+// sending "r" to the port "reboots" the receiver by unmounting its drive.
+type fakeRig struct {
+	drives   []string
+	portOf   map[string]string // port name -> drive
+	captured map[string][]byte // drive -> show.bin at reboot
+	locked   map[string]bool
+}
+
+func (f *fakeRig) Roots() []string {
+	var out []string
+	for _, d := range f.drives {
+		if _, err := os.Stat(d); err == nil {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+func (f *fakeRig) GetDetailedPortsList() ([]*enumerator.PortDetails, error) {
+	var out []*enumerator.PortDetails
+	for name := range f.portOf {
+		out = append(out, &enumerator.PortDetails{Name: name, IsUSB: true, VID: "2E8A"})
+	}
+	return out, nil
+}
+
+func (f *fakeRig) Open(name string, _ *serial.Mode) (device.Port, error) {
+	if f.locked[name] {
+		return nil, errors.New("Access is denied.")
+	}
+	return &fakeRigPort{rig: f, drive: f.portOf[name]}, nil
+}
+
+type fakeRigPort struct {
+	rig   *fakeRig
+	drive string
+}
+
+func (p *fakeRigPort) SetDTR(bool) error { return nil }
+func (p *fakeRigPort) SetRTS(bool) error { return nil }
+func (p *fakeRigPort) Close() error      { return nil }
+func (p *fakeRigPort) Write(b []byte) (int, error) {
+	if len(b) > 0 && b[0] == 'r' {
+		data, _ := os.ReadFile(filepath.Join(p.drive, "show.bin"))
+		p.rig.captured[p.drive] = data
+		if err := os.RemoveAll(p.drive); err != nil {
+			return 0, err
+		}
+	}
+	return len(b), nil
+}
+
+func newRig(t *testing.T, n int) *fakeRig {
+	t.Helper()
+	rig := &fakeRig{portOf: map[string]string{}, captured: map[string][]byte{}, locked: map[string]bool{}}
+	base := t.TempDir()
+	for i := 0; i < n; i++ {
+		d := filepath.Join(base, string(rune('E'+i)))
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		os.WriteFile(filepath.Join(d, "INDEX.HTM"), []byte("x"), 0o644)
+		os.WriteFile(filepath.Join(d, "show.bin"), nil, 0o644)
+		rig.drives = append(rig.drives, d)
+		rig.portOf["COM"+string(rune('5'+i))] = d
+	}
+	return rig
+}
+
+func testApp(t *testing.T, rig *fakeRig) *App {
+	t.Helper()
+	return &App{
+		devices: &device.Manager{Drives: rig, Ports: rig, Opener: rig, Sleep: func(time.Duration) {}},
+		ledger:  device.OpenLedger(filepath.Join(t.TempDir(), "receivers.json")),
+	}
+}
+
+var testShow = showbin.Show{Events: []showbin.Event{{StartMs: 0, DurationMs: 1000, Effect: "solid", Color: "#ff0000", Props: []int{1, 2}}}}
+
+func TestUploadShowWritesTagsAndReloads(t *testing.T) {
+	rig := newRig(t, 2)
+	app := testApp(t, rig)
+	if err := app.TagReceiver(rig.drives[0], 1); err != nil {
+		t.Fatal(err)
+	}
+
+	scan := app.ScanReceivers()
+	if len(scan.Receivers) != 2 || len(scan.SerialPorts) != 2 {
+		t.Fatalf("scan = %+v", scan)
+	}
+
+	res, err := app.UploadShow(testShow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Drives) != 2 || !res.Drives[0].OK || !res.Drives[1].OK {
+		t.Fatalf("drives = %+v", res.Drives)
+	}
+	if len(res.Reset.Sent) != 2 || len(res.StillMounted) != 0 {
+		t.Fatalf("reset = %+v, still = %v", res.Reset, res.StillMounted)
+	}
+	for _, d := range rig.drives {
+		if device.ShowHash(rig.captured[d]) != res.Hash {
+			t.Errorf("%s held %d bytes at reboot, want the uploaded show", d, len(rig.captured[d]))
+		}
+	}
+	known := app.ledger.Records()
+	if len(known) != 1 || known[0].PropID != 1 || known[0].ShowHash != res.Hash || known[0].UploadedAt.IsZero() {
+		t.Fatalf("ledger = %+v", known)
+	}
+}
+
+func TestUploadShowReportsLockedPorts(t *testing.T) {
+	rig := newRig(t, 1)
+	rig.locked["COM5"] = true
+	app := testApp(t, rig)
+	app.reloadTimeout = 50 * time.Millisecond
+
+	res, err := app.UploadShow(testShow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Drives[0].OK || len(res.Reset.Locked) != 1 || len(res.StillMounted) != 1 {
+		t.Fatalf("res = %+v", res)
+	}
+}
+
+func TestUploadShowErrors(t *testing.T) {
+	app := testApp(t, newRig(t, 0))
+	if _, err := app.UploadShow(testShow); err == nil {
+		t.Error("expected an error with no receivers")
+	}
+	app = testApp(t, newRig(t, 1))
+	if _, err := app.UploadShow(showbin.Show{Events: []showbin.Event{{DurationMs: 1, Effect: "nope", Props: []int{1}}}}); err == nil {
+		t.Error("expected a compile error")
+	}
+}

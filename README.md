@@ -1,78 +1,55 @@
 # PicoLume Studio
 
-**The Open Source Wireless Lighting Platform for the Marching Arts.**
+Open **build/bin/PicoLumeStudio.exe** on Windows x64 with WebView2. The editor, fonts, and original demo score run locally. No account, receiver, or development server is needed.
 
-PicoLume Studio is a timeline sequencer designed specifically for marching bands, drum corps, and winter guards. It bridges the gap between expensive professional DMX gear and fragile DIY hobbyist projects.
+## Start with 18 props
 
-Designed to work with the **PicoLume Hardware Ecosystem**, it allows directors and designers to choreograph complex lighting shows synchronized to music without writing a single line of code.
+The editor opens on **Field Lights**, a 32-second sequence with one **All props** track and an original 120 BPM soundtrack. Press **Space** to play. The six trios move into a line, a chevron and a wave, then return home on the final chord. Open **Formation** to adjust each move or **Soundtrack → Replace** to choose your own music.
 
-## Why PicoLume?
+The six triangles run from prop 1 on the left to prop 18 on the right. Click **+** beside Tracks and choose **Trio 1** through **Trio 6** under **Target group** to layer a separate effect over three props.
 
-Traditional lighting solutions (like WLED) are **state-based** (Turn On / Turn Off). Marching bands are **time-based**.
+Choose **New show** from the project menu for the same layout with an empty timeline. Change the performer or section counts to start with a different roster. **18-prop starter** reopens the example.
 
-PicoLume Studio provides a video-editor-style timeline that allows you to:
+## Try the full band demo
 
-- **Visualize:** See your lighting effects alongside the audio waveform.
-- **Group:** Organize hundreds of props into logical groups (e.g., "Snares," "Trumpets," "Color Guard").
-- **Compile:** Export optimized binary instructions ensuring perfect sync on low-cost hardware.
+Choose **Full band demo** from the project menu to open **Afterglow** during **Bloom**, with 120 performers in the Wings set. Press **Home** then **Space** for the full 48-second show. Press **F** for a field-only view and **Esc** to return.
 
-## Features
+1. Click a lit prop in **Sequence**. Its active clip opens in the inspector. Change its color and scrub the waveform. The sun button at the top right of the field toggles prop glow in Stadium and Overhead without changing the show. Switch the camera to **LED strips** for a closer look at each sequence.
+2. Open **Effects → Phrases**, select a pattern, duration and palette, then apply it. PicoLume Studio replaces the chosen span across unlocked tracks and preserves clips outside it. **Ctrl+Z** undoes the entire operation.
+3. In **Formation**, scrub to a beat and click a shape, or drag an individual performer. Shift-click to move several together. A change between existing sets creates a new set. Select a set in the list to rename it or change how many counts the move takes. Stage a **Prism** or **Field Wipe** clip to turn the positions at its start into a spatial lighting pattern.
+4. In **Rehearse**, choose a cue to start playback there. **Loop on cue** repeats the section through the next marker. These controls run the local simulation.
+5. **Save** creates an editable `.lum` with the music. **Export** checks the compiled event budget, cue assignments, hardware and overlaps, then writes the receiver's `show.bin`. Afterglow uses 121 events and 7,648 bytes on the receiver.
 
-- **Cross-Platform:** Built with [Wails](https://wails.io/) (Go + Web Technologies), running natively on Windows, macOS, and Linux.
-- **Smart Patching:** decoupled hardware addresses from logical groups. Swap a broken receiver without reprogramming the show.
-- **Binary Compilation:** Compiles shows into a lightweight binary format (`.bin`) optimized for the RP2040 microcontroller.
-- **Auto-Upload:** One-click upload and reset for PicoLume devices via USB. On Windows, automatically ejects the USB drive for maximum reliability.
+## Create your own show
 
-## The Ecosystem
+Use the menu beside **PicoLume Studio → New show**. Pick the size of the ensemble, number of sections, tempo and length. Each player starts with a sequential prop ID and a default 164-LED strip. Review **Roster & hardware** before deploying. Groups can overlap. Click a track name to reassign its group or change priority.
 
-PicoLume is more than just software. It is a complete ecosystem:
+* **Soundtrack** imports one local recording. Check the tempo suggestion against the downbeat or tap along. The estimate uses the envelope of up to 90 seconds of music and can pick half or double time. It never changes the tempo without a click. Scrub to the first downbeat and choose **Beat one is at the playhead**. Use **Fit show to music** after adjusting the tempo.
+* **Show settings** edits tempo segments, meter, rehearsal marks and remote slots A–D. Counts start at beat 0. Measure and count displays start at 1. Changing tempo moves clips with their counts. Timecode shows minutes, seconds, and hundredths.
+* **Import drill** accepts coordinate text copied from printed sheets and CSV/TSV data. Match labels, check the field preview, and confirm the import. Assign hardware to any newly added players. Drill is a design aid. Receivers only play lighting events.
+* **Effects → Library** supports drag and drop. Click an effect to insert it on the selected track at the playhead. Drag clip edges to trim. Hold Alt to bypass snap. Shift-click clips for batch editing. Drag the divider above the transport to resize the timeline. The footer lists keyboard shortcuts.
+* The highest active track wins. Within a track, the latest starting clip wins. Equal starts favor the latest entry. Hide and solo are preview controls. Every track exports.
 
-- **[PicoLume Firmware](https://github.com/picolume/firmware):** (Coming Soon) The C/C++ firmware for the RP2040 and RFM69 radio modules.
-- **[PicoLume Hardware](https://github.com/picolume/hardware):** (Coming Soon) Open-source KiCad PCB designs for the wireless badges.
+## Compatibility and limits
 
-## Development Setup
+PicoLume Studio has a new editor, field renderer, formation tools, phrase generator, soundtrack, and browser archive and binary writers. It builds on the local Studio Next project model, legacy importer, tempo, drill, roster, receiver management, and Wails backend. It has no runtime dependency on either sibling project.
 
-PicoLume Studio is built using **Wails**. To run it locally:
+* Legacy Studio archives with `project.json` import at 120 BPM to preserve timestamps. Only the first music clip transfers. Unsupported clips may be omitted. Check the import notices and save a new file. PicoLume Studio writes schema 2 `show.json` archives. Keep originals separate, especially when using new effects.
+* The field samples strips and approximates brightness, color, and random effects. The inspector ribbon illustrates an effect independently of playback. Confirm physical appearance on a small set of props before deployment.
+* The desktop **Receivers** panel scans attached hardware. Tagging records a prop number on the drive. Upload writes to **all connected receivers in upload mode**, reads back each file and requests a reload. The receiver ledger lives in the user config directory under `PicoLumeStudio`. No hardware is required for export.
+* The v3 format supports 224 prop IDs and 512 events. Beat Pulse uses a colored solid and a blackout per full count. Prism and Field Wipe split targets into up to eight position bands. Fix blocking diagnostics before uploading.
+* Save explicitly. PicoLume Studio warns when switching documents or closing with unsaved changes. There is no crash recovery.
 
-### Prerequisites
+## Development
 
-- [Go 1.23+](https://go.dev/)
-- [Node.js](https://nodejs.org/) (npm)
-- [Wails CLI](https://wails.io/docs/gettingstarted/installation)
+From this directory, use PowerShell with Node 24, npm, Go with toolchain selection enabled, and the Wails v2 CLI.
 
-### Run in Dev Mode
-
-```bash
-wails dev
+```powershell
+./build-windows.ps1 -Install
 ```
 
-## Verification
+Subsequent builds use `./build-windows.ps1`. The script checks the frontend, builds the web assets, runs the Go tests, and packages the Windows executable. It selects Go 1.25.13 for the invocation. The installed Wails 2.13 CLI had a static analysis failure with Go 1.27.4. PicoLume Studio uses the Wails 2.11 library pinned in go.mod and a typed runtime adapter. The build skips redundant binding and embed generation.
 
-Run these from the `studio/` directory unless noted otherwise.
+For browser development, run `npm ci` and `npm run dev` in `frontend`. The web build supports project files, soundtrack playback and binary downloads. USB access requires desktop. Append `?simulate-receivers` to the development URL for a simulated receiver fleet.
 
-### Go backend
-
-```bash
-go test ./...
-go test -cover ./...
-```
-
-### Frontend
-
-```bash
-cd frontend
-npm run test:run
-npm run test:coverage
-```
-
-Notes:
-
-- Frontend coverage uses the Vitest `v8` provider explicitly.
-- HTML and JSON summary coverage reports are written to `frontend/coverage/`.
-- The Vitest cache lives under `build/vitest/` so it does not interfere with the Go embed tree under `frontend/`.
-
-## Learn the Codebase
-
-If you want a course-style walkthrough of how PicoLume Studio works (architecture, patterns, backend API, file formats), see:
-
-- `studio/docs/class/README.md`
+Run `npm run test:run` and `npm run build` in `frontend`, then `go test ./...` here. After intentional changes to Afterglow or compilation, regenerate the cross-language fixture with `npm run fixture` in `frontend`. Tests compare the exact SHA-256 of the browser and Go outputs. `npm run score` and `npm run icon` reproduce the bundled score and app artwork.

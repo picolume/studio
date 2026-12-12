@@ -1,0 +1,197 @@
+// Package lumfile reads and writes .lum project archives.
+//
+// A .lum file is a ZIP archive. Two layouts exist:
+//   - Legacy (original Studio, v0.x): project.json plus audio/<bufferId>.<ext>
+//   - PicoLume Studio: show.json plus audio/<file>
+//
+// Reading accepts both and reports which one it found; the editor converts
+// legacy projects. Writing always produces the PicoLume Studio layout.
+package lumfile
+
+import (
+	"archive/zip"
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+)
+
+// Limits protect against oversized or malicious archives (zip bombs).
+const (
+	MaxArchiveBytes   = 500 << 20
+	MaxJSONBytes      = 10 << 20
+	MaxAudioFileBytes = 200 << 20
+	MaxTotalBytes     = 1 << 30
+	MaxEntries        = 100
+)
+
+// Kind identifies the archive layout.
+type Kind string
+
+const (
+	KindLegacy Kind = "legacy"
+	KindNext   Kind = "next"
+)
+
+// Archive is the decoded content of a .lum file.
+type Archive struct {
+	Kind  Kind              `json:"kind"`
+	JSON  string            `json:"json"`
+	Audio map[string][]byte `json:"-"`
+	// AudioNames lists the audio entries found, for the editor to request on demand.
+	AudioNames []string `json:"audioNames"`
+}
+
+// Read opens and validates a .lum archive.
+func Read(p string) (*Archive, error) {
+	info, err := os.Stat(p)
+	if err != nil {
+		return nil, err
+	}
+	if info.Size() > MaxArchiveBytes {
+		return nil, fmt.Errorf("file is %d MB; the limit is %d MB", info.Size()>>20, MaxArchiveBytes>>20)
+	}
+	data, err := os.ReadFile(p)
+	if err != nil {
+		return nil, err
+	}
+	return Decode(data)
+}
+
+// Decode validates and decodes .lum bytes.
+func Decode(data []byte) (*Archive, error) {
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return nil, fmt.Errorf("not a .lum archive: %w", err)
+	}
+	if len(zr.File) > MaxEntries {
+		return nil, fmt.Errorf("archive has %d entries; the limit is %d", len(zr.File), MaxEntries)
+	}
+
+	a := &Archive{Audio: map[string][]byte{}}
+	var total int64
+	var nextJSON, legacyJSON []byte
+	for _, f := range zr.File {
+		name := path.Clean(strings.ReplaceAll(f.Name, "\\", "/"))
+		if strings.HasPrefix(name, "../") || strings.HasPrefix(name, "/") || name == ".." {
+			return nil, fmt.Errorf("archive entry %q escapes the archive", f.Name)
+		}
+		if f.FileInfo().IsDir() {
+			continue
+		}
+		limit := int64(0)
+		switch {
+		case name == "show.json" || name == "project.json":
+			limit = MaxJSONBytes
+		case strings.HasPrefix(name, "audio/"):
+			limit = MaxAudioFileBytes
+		default:
+			continue // ignore unknown entries
+		}
+		b, err := readLimited(f, limit)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		total += int64(len(b))
+		if total > MaxTotalBytes {
+			return nil, errors.New("archive expands past 1 GB")
+		}
+		switch name {
+		case "show.json":
+			nextJSON = b
+		case "project.json":
+			legacyJSON = b
+		default:
+			a.Audio[name] = b
+			a.AudioNames = append(a.AudioNames, name)
+		}
+	}
+
+	switch {
+	case nextJSON != nil:
+		a.Kind, a.JSON = KindNext, string(nextJSON)
+	case legacyJSON != nil:
+		a.Kind, a.JSON = KindLegacy, string(legacyJSON)
+	default:
+		return nil, errors.New("archive has no show.json or project.json")
+	}
+	return a, nil
+}
+
+func readLimited(f *zip.File, limit int64) ([]byte, error) {
+	if f.UncompressedSize64 > uint64(limit) {
+		return nil, fmt.Errorf("entry is larger than %d MB", limit>>20)
+	}
+	rc, err := f.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer rc.Close()
+	// Header sizes can lie; enforce the limit on the actual stream too.
+	b, err := io.ReadAll(io.LimitReader(rc, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(b)) > limit {
+		return nil, fmt.Errorf("entry is larger than %d MB", limit>>20)
+	}
+	return b, nil
+}
+
+// Write saves a PicoLume Studio archive atomically (temp file, then rename).
+func Write(p string, showJSON string, audio map[string][]byte) error {
+	if len(showJSON) > MaxJSONBytes {
+		return errors.New("show is larger than 10 MB")
+	}
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	w, err := zw.Create("show.json")
+	if err != nil {
+		return err
+	}
+	if _, err := io.WriteString(w, showJSON); err != nil {
+		return err
+	}
+	for name, b := range audio {
+		clean := path.Clean(strings.ReplaceAll(name, "\\", "/"))
+		if !strings.HasPrefix(clean, "audio/") || strings.Contains(clean, "..") {
+			return fmt.Errorf("audio entry %q must be under audio/", name)
+		}
+		// Audio is already compressed; store it.
+		w, err := zw.CreateHeader(&zip.FileHeader{Name: clean, Method: zip.Store})
+		if err != nil {
+			return err
+		}
+		if _, err := w.Write(b); err != nil {
+			return err
+		}
+	}
+	if err := zw.Close(); err != nil {
+		return err
+	}
+
+	dir := filepath.Dir(p)
+	tmp, err := os.CreateTemp(dir, ".lum-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	if _, err := tmp.Write(buf.Bytes()); err != nil {
+		tmp.Close()
+		os.Remove(tmpName)
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmpName)
+		return err
+	}
+	if err := os.Rename(tmpName, p); err != nil {
+		os.Remove(tmpName)
+		return err
+	}
+	return nil
+}

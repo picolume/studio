@@ -1,0 +1,136 @@
+/**
+ * Show model, schema version 2.
+ *
+ * Time is stored in beats (counts), not milliseconds. One beat is one count of
+ * the tempo map; beat 0 is the downbeat of measure 1. Converting to time goes
+ * through the tempo map, so changing a tempo keeps every clip on its count.
+ *
+ * Everything in this folder is plain TypeScript with no DOM or React imports,
+ * so it can be unit tested and reused by the desktop app, the web build and
+ * future tools (CLI compiler, firmware simulator).
+ */
+
+export const SCHEMA_VERSION = 2 as const;
+
+/** Counts from the start of the show. Fractions are allowed (half counts). */
+export type Beat = number;
+/** Color as #RRGGBB. */
+export type Hex = string;
+export type Id = string;
+
+export interface TempoSegment {
+  startBeat: Beat;
+  bpm: number;
+  beatsPerMeasure: number;
+}
+
+export interface RehearsalMark {
+  id: Id;
+  label: string;
+  beat: Beat;
+}
+
+export const CUE_SLOTS = ['A', 'B', 'C', 'D'] as const;
+export type CueSlot = (typeof CUE_SLOTS)[number];
+
+export interface HardwareProfile {
+  id: Id;
+  name: string;
+  ledCount: number;
+  /** Chipset enum understood by firmware (0 = WS2812B). */
+  ledType: number;
+  /** Color order enum understood by firmware (0 = GRB). */
+  colorOrder: number;
+  /** 0-255. */
+  brightnessCap: number;
+}
+
+export interface Section {
+  id: Id;
+  name: string;
+  color: Hex;
+}
+
+export interface Performer {
+  id: Id;
+  /** Drill label, e.g. "B12". */
+  label: string;
+  sectionId: Id | null;
+  /** Receiver prop ID (1-224) carried by this performer, if any. */
+  propId: number | null;
+  profileId: Id | null;
+}
+
+export interface Group {
+  id: Id;
+  name: string;
+  color: Hex;
+  performerIds: Id[];
+}
+
+/** Field coordinates in yards: x from the left goal line (0-100), y from the front sideline (0-53.33). */
+export interface FieldPoint {
+  x: number;
+  y: number;
+}
+
+export interface DrillSet {
+  id: Id;
+  label: string;
+  /** Beat at which performers arrive at this set. */
+  beat: Beat;
+  /** Counts spent moving into this set, ending at `beat`. Ignored for the first set. */
+  moveCounts: number;
+  positions: Record<Id, FieldPoint>;
+}
+
+export interface Track {
+  id: Id;
+  name: string;
+  groupId: Id;
+  mute: boolean;
+  solo: boolean;
+  lock: boolean;
+}
+
+export type ParamValue = string | number | boolean;
+
+export interface Clip {
+  id: Id;
+  trackId: Id;
+  effect: string;
+  start: Beat;
+  length: Beat;
+  params: Record<string, ParamValue>;
+}
+
+export interface AudioRef {
+  /** Archive entry name, e.g. "audio/mix-v3.wav". */
+  file: string;
+  name: string;
+  /** Where beat 0 falls in the audio file. */
+  offsetMs: number;
+}
+
+export interface Show {
+  schemaVersion: typeof SCHEMA_VERSION;
+  name: string;
+  subtitle: string;
+  lengthBeats: Beat;
+  tempo: TempoSegment[];
+  marks: RehearsalMark[];
+  /** Remote cue buttons, each pointing at a rehearsal mark ID. */
+  cues: Record<CueSlot, Id | null>;
+  profiles: HardwareProfile[];
+  sections: Section[];
+  performers: Performer[];
+  groups: Group[];
+  drill: DrillSet[];
+  /** Index 0 is the top track, which wins wherever tracks overlap. */
+  tracks: Track[];
+  clips: Clip[];
+  audio: AudioRef | null;
+}
+
+export const FIELD = { length: 100, width: 53.33 } as const;
+export const MAX_PROP_ID = 224;

@@ -1,4 +1,4 @@
-module PicoLume
+module github.com/picolume/studio
 
 go 1.23
 
@@ -37,5 +37,3 @@ require (
 	golang.org/x/net v0.35.0 // indirect
 	golang.org/x/text v0.22.0 // indirect
 )
-
-// replace github.com/wailsapp/wails/v2 v2.11.0 => C:\Users\henson\go\pkg\mod

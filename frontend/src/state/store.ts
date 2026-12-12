@@ -1,0 +1,169 @@
+import { create } from 'zustand';
+import { applyPatches, enablePatches, produce, produceWithPatches, type Draft, type Patch } from 'immer';
+import type { Id, Show } from '../core/model';
+import { openingShow } from '../core/studio';
+import { compileShow, type CompileResult } from '../core/compile';
+
+enablePatches();
+
+export type SourceKind = 'sample' | 'next' | 'legacy';
+export type ViewMode = 'field' | 'props';
+
+interface HistoryEntry {
+  label: string;
+  patches: Patch[];
+  inverse: Patch[];
+}
+
+export interface Toast {
+  id: number;
+  text: string;
+  tone: 'info' | 'error';
+}
+
+export interface EditorState {
+  show: Show;
+  filePath: string | null;
+  sourceKind: SourceKind;
+  dirty: boolean;
+
+  selection: { clipIds: Id[]; trackId: Id | null };
+  ui: { pps: number; snap: number; view: ViewMode; checkOpen: boolean; hoverGroupId: Id | null };
+  playheadMs: number;
+  playing: boolean;
+  loop: { on: boolean; startBeat: number; endBeat: number };
+
+  past: HistoryEntry[];
+  future: HistoryEntry[];
+  toasts: Toast[];
+}
+
+const MAX_HISTORY = 300;
+
+const initialShow = openingShow();
+export const useEditor = create<EditorState>()(() => ({
+  show: initialShow,
+  filePath: null,
+  sourceKind: 'sample',
+  dirty: false,
+  selection: { clipIds: [initialShow.clips[0]!.id], trackId: null },
+  ui: { pps: 1, snap: 1, view: 'field', checkOpen: false, hoverGroupId: null },
+  playheadMs: 0,
+  playing: false,
+  loop: { on: false, startBeat: 0, endBeat: initialShow.lengthBeats },
+  past: [],
+  future: [],
+  toasts: [],
+}));
+
+const get = useEditor.getState;
+const set = useEditor.setState;
+let saved = JSON.stringify(get().show);
+export function markSaved() {
+  saved = JSON.stringify(get().show);
+}
+
+/** Applies an undoable change to the show. */
+export function edit(label: string, recipe: (draft: Draft<Show>) => void): void {
+  const [next, patches, inverse] = produceWithPatches(get().show, recipe);
+  if (patches.length === 0) return;
+  set((s) => ({
+    show: next,
+    dirty: true,
+    past: [...s.past, { label, patches, inverse }].slice(-MAX_HISTORY),
+    future: [],
+  }));
+  pruneSelection();
+}
+
+/**
+ * Continuous gestures (dragging, slider scrubbing): call preview() as often as
+ * needed with a recipe computed from the gesture's starting show, then commit()
+ * once. Only the commit lands in history.
+ */
+export function beginGesture() {
+  const base = get().show;
+  return {
+    preview(recipe: (draft: Draft<Show>) => void) {
+      set({ show: produce(base, recipe) });
+    },
+    commit(label: string, recipe: (draft: Draft<Show>) => void) {
+      const [next, patches, inverse] = produceWithPatches(base, recipe);
+      if (patches.length === 0) {
+        set({ show: base });
+        return;
+      }
+      set((s) => ({
+        show: next,
+        dirty: true,
+        past: [...s.past, { label, patches, inverse }].slice(-MAX_HISTORY),
+        future: [],
+      }));
+    },
+    cancel() {
+      set({ show: base });
+    },
+  };
+}
+
+export function undo(): string | null {
+  const s = get();
+  const e = s.past[s.past.length - 1];
+  if (!e) return null;
+  const show = applyPatches(s.show, e.inverse);
+  set({ show, past: s.past.slice(0, -1), future: [...s.future, e], dirty: JSON.stringify(show) !== saved });
+  pruneSelection();
+  return e.label;
+}
+
+export function redo(): string | null {
+  const s = get();
+  const e = s.future[s.future.length - 1];
+  if (!e) return null;
+  const show = applyPatches(s.show, e.patches);
+  set({ show, future: s.future.slice(0, -1), past: [...s.past, e], dirty: JSON.stringify(show) !== saved });
+  pruneSelection();
+  return e.label;
+}
+
+/** Replaces the whole document (open, new). Clears history. */
+export function loadDocument(show: Show, filePath: string | null, sourceKind: SourceKind) {
+  saved = JSON.stringify(show);
+  set({
+    show,
+    ui: { ...get().ui, pps: 1 },
+    loop: { on: false, startBeat: 0, endBeat: show.lengthBeats },
+    filePath,
+    sourceKind,
+    dirty: false,
+    past: [],
+    future: [],
+    selection: { clipIds: [], trackId: null },
+    playheadMs: 0,
+    playing: false,
+  });
+}
+
+function pruneSelection() {
+  const { show, selection } = get();
+  const ids = new Set(show.clips.map((c) => c.id));
+  const clipIds = selection.clipIds.filter((id) => ids.has(id));
+  const trackId =
+    selection.trackId && show.tracks.some((t) => t.id === selection.trackId) ? selection.trackId : null;
+  if (clipIds.length !== selection.clipIds.length || trackId !== selection.trackId)
+    set({ selection: { clipIds, trackId } });
+}
+
+let toastId = 0;
+export function toast(text: string, tone: Toast['tone'] = 'info') {
+  const id = ++toastId;
+  set((s) => ({ toasts: [...s.toasts, { id, text, tone }] }));
+  setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), tone === 'error' ? 6000 : 3200);
+}
+
+/** Compile result for the current show, memoized by show identity. */
+let lastCompiled: { show: Show; result: CompileResult } | null = null;
+export function compiled(show: Show): CompileResult {
+  if (lastCompiled?.show !== show) lastCompiled = { show, result: compileShow(show) };
+  return lastCompiled.result;
+}

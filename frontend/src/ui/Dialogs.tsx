@@ -1,0 +1,536 @@
+import { estimateBpm } from '../core/pulse';
+import { useState, useRef, useMemo } from 'react';
+import { Download, Usb, X, Plus, Trash2, Music, CheckCircle2, Flag, Timer, Users } from 'lucide-react';
+import { compiled, edit, loadDocument, useEditor, toast } from '../state/store';
+import { getBackend } from '../platform/backend';
+import { defaultProps, starter } from '../core/studio';
+
+import { CUE_SLOTS } from '../core/model';
+import { tempoMapOf } from '../core/tempo';
+import { bpmFromTaps } from '../core/audio';
+import { useAudio } from '../state/audio';
+import * as cmd from '../state/commands';
+import { openPropsPanel } from '../state/devices';
+import { openRoster } from './RosterEditor';
+import { dialog, mode, useSpace, select, get, beat, newMark, seek, time, space } from './session';
+import { Btn, Num } from './kit';
+
+function NewShow() {
+  const [name, rename] = useState('Untitled show'),
+    [count, people] = useState(defaultProps),
+    [groups, sections] = useState(1),
+    [bpm, tempo] = useState(120),
+    [beats, length] = useState(128);
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        cmd.setPlaying(false);
+        await getBackend().resetAudio();
+        loadDocument(
+          starter(name.trim() || 'Untitled show', count, Math.min(count, groups), bpm, beats),
+          null,
+          'next',
+        );
+        mode('Sequence');
+        dialog(null);
+        select([], 's0');
+        space({ tab: 'Effects' });
+      }}
+    >
+      <label>
+        Show name
+        <input autoFocus required value={name} onChange={(e) => rename(e.target.value)} />
+      </label>
+      <div className="two">
+        <label>
+          Performers
+          <Num label="Performers" value={count} min={1} max={224} onValue={people} />
+        </label>
+        <label>
+          Sections
+          <Num label="Sections" value={groups} min={1} max={Math.min(16, count)} onValue={sections} />
+        </label>
+        <label>
+          Tempo
+          <Num label="Tempo" value={bpm} unit="BPM" min={20} max={400} onValue={tempo} />
+        </label>
+        <label>
+          Length
+          <Num label="Length" value={beats} min={1} unit="beats" onValue={length} />
+        </label>
+      </div>
+      <p>
+        {count === defaultProps && groups === 1
+          ? 'Starts with six trios, prop IDs 1–18 and one empty track for all props. Each trio is also available as a target group.'
+          : 'Starts with an empty track for each section and sequential prop IDs. You can change assignments in the roster.'}
+      </p>
+      <button className="primary wide" type="submit">
+        Create show
+      </button>
+    </form>
+  );
+}
+function MusicSettings() {
+  const show = useEditor((s) => s.show);
+  const { peaks, status, error } = useAudio();
+  const audio = show.audio;
+  const estimate = useMemo(() => (peaks ? estimateBpm(peaks) : null), [peaks]);
+  const taps = useRef<number[]>([]);
+  const [bpm, setBpm] = useState<number | null>(null);
+  return (
+    <>
+      <h3>{audio?.name ?? 'No music loaded'}</h3>
+      <p>
+        {error ??
+          (peaks ? time(peaks.durationMs) : status === 'loading' ? 'Decoding…' : 'Choose a local audio file.')}
+      </p>
+      <div className="inline">
+        <button className="soft" onClick={cmd.importMusic}>
+          <Music />
+          {audio ? 'Replace' : 'Add music'}
+        </button>
+        {audio && (
+          <>
+            <button className="soft" disabled={!peaks} onClick={() => cmd.fitLengthToMusic(peaks!.durationMs)}>
+              Fit show to music
+            </button>
+            <button onClick={cmd.removeMusic}>Remove</button>
+          </>
+        )}
+      </div>
+      {audio && (
+        <>
+          <label>
+            First beat in audio
+            <Num
+              label="Music offset"
+              unit="ms"
+              min={-9999999}
+              max={9999999}
+              value={audio.offsetMs}
+              onValue={cmd.setMusicOffset}
+            />
+          </label>
+          <p>A negative offset delays the music. Scrub the timeline to the downbeat, then align it here.</p>
+          <button className="soft" onClick={cmd.setBeatOneAtPlayhead}>
+            Beat one is at the playhead
+          </button>
+          {peaks && (
+            <>
+              <hr />
+              <div className="between">
+                <h4>Tempo estimate</h4>
+                <strong>{estimate ? estimate + ' BPM' : 'No clear pulse'}</strong>
+              </div>
+              {estimate && (
+                <>
+                  <p>
+                    Estimated from the first {Math.min(90, Math.round(peaks.durationMs / 1000))} seconds. Check
+                    against the music before applying to the current tempo segment.
+                  </p>
+                  <div className="inline">
+                    {[0.5, 1, 2].map((n) => (
+                      <button
+                        className={n === 1 ? 'soft accent' : 'soft'}
+                        key={n}
+                        onClick={() => cmd.setTempoAt(beat(), estimate * n)}
+                      >
+                        Use {+(estimate * n).toFixed(1)} BPM
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </>
+      )}
+      <hr />
+      <div className="inline">
+        <button
+          className="soft"
+          onClick={() => {
+            const now = performance.now();
+            if (now - (taps.current.at(-1) ?? 0) > 2000) taps.current = [];
+            taps.current.push(now);
+            setBpm(bpmFromTaps(taps.current));
+          }}
+        >
+          <Timer />
+          Tap tempo
+        </button>
+        {bpm ? (
+          <button onClick={() => cmd.setTempoAt(beat(), bpm)}>Apply {bpm} BPM</button>
+        ) : (
+          <p>Tap at least four times</p>
+        )}
+      </div>
+    </>
+  );
+}
+function Project() {
+  const show = useEditor((s) => s.show);
+  const tm = tempoMapOf(show.tempo);
+  return (
+    <>
+      <label>
+        Show name
+        <input
+          value={show.name}
+          onChange={(e) =>
+            edit('Rename show', (d) => {
+              d.name = e.target.value;
+            })
+          }
+        />
+      </label>
+      <div className="two">
+        <label>
+          Show length
+          <Num
+            label="Show length"
+            value={show.lengthBeats}
+            unit="beats"
+            min={1}
+            max={99999}
+            onValue={(v) =>
+              edit('Set length', (d) => {
+                d.lengthBeats = v;
+              })
+            }
+          />
+        </label>
+        <label>
+          Duration<div className="numBox">{time(tm.beatToMs(show.lengthBeats))}</div>
+        </label>
+      </div>
+      <hr />
+      <div className="between">
+        <h4>Tempo map</h4>
+        <button
+          onClick={() => {
+            const b = tm.beatOf(tm.position(beat()).measure);
+            if (show.tempo.some((t) => t.startBeat === b)) return toast('Tempo already set for this measure');
+            edit('Add tempo change', (d) => {
+              d.tempo.push({ startBeat: b, bpm: tm.bpmAt(b), beatsPerMeasure: tm.position(b).beatsPerMeasure });
+              d.tempo.sort((a, b) => a.startBeat - b.startBeat);
+            });
+          }}
+        >
+          <Plus />
+          At current measure
+        </button>
+      </div>
+      {show.tempo.map((s, i) => (
+        <div key={s.startBeat} className="formRow">
+          <button onClick={() => seek(s.startBeat)}>Beat {s.startBeat}</button>
+          <Num
+            label="Tempo"
+            value={s.bpm}
+            min={20}
+            max={400}
+            step={0.1}
+            unit="BPM"
+            onValue={(v) =>
+              edit('Set tempo', (d) => {
+                d.tempo[i]!.bpm = v;
+              })
+            }
+          />
+          <Num
+            label="Counts per measure"
+            value={s.beatsPerMeasure}
+            min={1}
+            max={32}
+            unit="counts"
+            onValue={(v) =>
+              edit('Set meter', (d) => {
+                d.tempo[i]!.beatsPerMeasure = v;
+              })
+            }
+          />
+          <Btn
+            title="Remove tempo"
+            disabled={s.startBeat === 0}
+            onClick={() =>
+              edit('Delete tempo', (d) => {
+                d.tempo.splice(i, 1);
+              })
+            }
+          >
+            <Trash2 />
+          </Btn>
+        </div>
+      ))}
+      <hr />
+      <div className="between">
+        <h4>Rehearsal markers</h4>
+        <button onClick={newMark}>
+          <Plus />
+          At playhead
+        </button>
+      </div>
+      {show.marks.map((m, i) => (
+        <div className="formRow marks" key={m.id}>
+          <Btn title="Jump to marker" onClick={() => seek(m.beat)}>
+            <Flag />
+          </Btn>
+          <input
+            aria-label="Marker name"
+            key={m.label}
+            defaultValue={m.label}
+            onBlur={(e) => {
+              const label = e.target.value.trim() || m.label;
+              e.target.value = label;
+              edit('Rename marker', (d) => {
+                d.marks[i]!.label = label;
+              });
+            }}
+          />
+          <Num
+            label="Marker beat"
+            value={m.beat}
+            step={0.25}
+            unit="beat"
+            max={show.lengthBeats - 0.01}
+            onValue={(v) =>
+              edit('Move marker', (d) => {
+                d.marks[i]!.beat = v;
+              })
+            }
+          />
+          <Btn
+            title="Delete marker"
+            onClick={() =>
+              edit('Delete marker', (d) => {
+                d.marks.splice(i, 1);
+                for (const k of CUE_SLOTS) if (d.cues[k] === m.id) d.cues[k] = null;
+              })
+            }
+          >
+            <Trash2 />
+          </Btn>
+        </div>
+      ))}
+      <hr />
+      <h4>Remote buttons</h4>
+      <div className="two">
+        {CUE_SLOTS.map((k) => (
+          <div className="inline" key={k}>
+            {k}
+            <select
+              aria-label={'Cue ' + k}
+              value={show.cues[k] ?? ''}
+              onChange={(e) =>
+                edit('Assign cue', (d) => {
+                  d.cues[k] = e.target.value || null;
+                })
+              }
+            >
+              <option value="">Unassigned</option>
+              {show.marks.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        ))}
+      </div>
+      <hr />
+      <div className="inline">
+        <button onClick={() => dialog('music')}>
+          <Music />
+          Soundtrack
+        </button>
+        <button
+          onClick={() => {
+            dialog(null);
+            openRoster();
+          }}
+        >
+          <Users />
+          Roster & hardware
+        </button>
+      </div>
+    </>
+  );
+}
+function Export() {
+  const s = useEditor((s) => s.show),
+    r = compiled(s),
+    empty = !r.eventCount;
+  const blocked = empty || r.diagnostics.some((d) => d.severity === 'error');
+  return (
+    <>
+      <h3>{s.name}</h3>
+      <p>
+        Receiver format v3 · {r.byteSize.toLocaleString()} bytes · {r.eventCount} of 512 events
+      </p>
+      <progress max="512" value={r.eventCount} />
+      {empty && <p className="warning">The show has no playable events. Add a clip to a patched track first.</p>}
+      {!empty && !r.diagnostics.length && (
+        <p className="ready inline">
+          <CheckCircle2 />
+          All show checks passed
+        </p>
+      )}
+      {r.diagnostics.map((d, i) => (
+        <div key={i} className="issue">
+          <span className={'sev ' + (d.severity === 'error' ? 'bad' : d.severity === 'warning' ? 'warn' : 'info')}>
+            {d.severity}
+          </span>
+          <p>{d.message}</p>
+          {d.clipIds && (
+            <button
+              onClick={() => {
+                mode('Sequence');
+                select(d.clipIds);
+                const c = s.clips.find((c) => c.id === d.clipIds?.[0]);
+                if (c) seek(c.start);
+                dialog(null);
+              }}
+            >
+              View
+            </button>
+          )}
+          {d.performerIds && (
+            <button
+              onClick={() => {
+                dialog(null);
+                openRoster();
+              }}
+            >
+              Roster
+            </button>
+          )}
+        </div>
+      ))}
+      <p>
+        Save a .lum project to keep the soundtrack and editable timeline. The receiver file contains lighting
+        instructions and remote cues.
+      </p>
+      <div className="inline">
+        <button className="primary" disabled={blocked} onClick={() => cmd.exportShowBin()}>
+          <Download />
+          Export show.bin
+        </button>
+        <button
+          className="soft"
+          onClick={() => {
+            dialog(null);
+            openPropsPanel(true);
+          }}
+        >
+          <Usb />
+          Receivers
+        </button>
+        <button onClick={() => cmd.saveProject(true)}>Save .lum</button>
+      </div>
+    </>
+  );
+}
+const keys = [
+  ['Play / pause', 'Space'],
+  ['Jump to start', 'Home'],
+  ['Previous / next marker', '[ / ]'],
+  ['Add marker', 'M'],
+  ['Loop section', 'Ctrl L'],
+  ['Expand field', 'F'],
+  ['Select multiple', 'Shift + click'],
+  ['Free drag', 'Alt + drag'],
+  ['Nudge selection', '← / →'],
+  ['Split selection', 'S'],
+  ['Duplicate', 'Ctrl D'],
+  ['Remove clip', 'Delete'],
+  ['Cut / copy / paste', 'Ctrl X / C / V'],
+  ['Undo / redo', 'Ctrl Z / Y'],
+  ['Open / save', 'Ctrl O / S'],
+  ['Export', 'Ctrl E'],
+];
+const titles = {
+  new: 'New show',
+  project: 'Show settings',
+  music: 'Soundtrack',
+  discard: 'Unsaved changes',
+  export: 'Export show',
+  shortcuts: 'Keyboard shortcuts',
+};
+export function Dialogs() {
+  const { dialog: d, onDiscard } = useSpace();
+
+  if (!d) return null;
+  const close = () => dialog(null);
+  return (
+    <div
+      className="modalWrap"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <dialog
+        role="dialog"
+        open
+        aria-label={titles[d]}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') close();
+        }}
+      >
+        <div className="between title">
+          <h2>{titles[d]}</h2>
+          <Btn title="Close" onClick={close}>
+            <X />
+          </Btn>
+        </div>
+        <div className="dialogBody">
+          {d === 'project' ? (
+            <Project />
+          ) : d === 'new' ? (
+            <NewShow />
+          ) : d === 'export' ? (
+            <Export />
+          ) : d === 'music' ? (
+            <MusicSettings />
+          ) : d === 'discard' ? (
+            <>
+              <p>Save your changes before switching shows?</p>
+              <div className="inline">
+                <button
+                  className="primary"
+                  onClick={async () => {
+                    await cmd.saveProject();
+                    if (!get().dirty) {
+                      close();
+                      onDiscard?.();
+                    }
+                  }}
+                >
+                  Save
+                </button>
+                <button
+                  onClick={() => {
+                    close();
+                    onDiscard?.();
+                  }}
+                >
+                  Discard
+                </button>
+                <button onClick={close}>Cancel</button>
+              </div>
+            </>
+          ) : (
+            <>
+              {keys.map(([a, b]) => (
+                <div className="between key" key={a}>
+                  {a}
+                  <kbd>{b}</kbd>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      </dialog>
+    </div>
+  );
+}

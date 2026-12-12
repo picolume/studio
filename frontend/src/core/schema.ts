@@ -1,0 +1,134 @@
+import { z } from 'zod';
+import { CUE_SLOTS, MAX_PROP_ID, SCHEMA_VERSION, type Show } from './model';
+
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a #RRGGBB color');
+const id = z.string().min(1);
+const beat = z.number().finite().min(0);
+const point = z.object({ x: z.number().finite(), y: z.number().finite() });
+
+export const showSchema = z
+  .object({
+    schemaVersion: z.literal(SCHEMA_VERSION),
+    name: z.string(),
+    subtitle: z.string().default(''),
+    lengthBeats: z.number().finite().positive().max(100000),
+    tempo: z
+      .array(
+        z.object({
+          startBeat: beat,
+          bpm: z.number().min(20).max(400),
+          beatsPerMeasure: z.number().int().min(1).max(32),
+        }),
+      )
+      .min(1)
+      .refine((t) => t.some((s) => s.startBeat === 0), 'tempo map must start at beat 0'),
+    marks: z.array(z.object({ id, label: z.string().min(1), beat })),
+    cues: z.object(
+      Object.fromEntries(CUE_SLOTS.map((s) => [s, id.nullable()])) as Record<
+        (typeof CUE_SLOTS)[number],
+        z.ZodNullable<z.ZodString>
+      >,
+    ),
+    profiles: z.array(
+      z.object({
+        id,
+        name: z.string(),
+        ledCount: z.number().int().min(1).max(4096),
+        ledType: z.number().int().min(0).max(255),
+        colorOrder: z.number().int().min(0).max(255),
+        brightnessCap: z.number().int().min(0).max(255),
+      }),
+    ),
+    sections: z.array(z.object({ id, name: z.string(), color: hex })),
+    performers: z.array(
+      z.object({
+        id,
+        label: z.string(),
+        sectionId: id.nullable(),
+        propId: z.number().int().min(1).max(MAX_PROP_ID).nullable(),
+        profileId: id.nullable(),
+      }),
+    ),
+    groups: z.array(z.object({ id, name: z.string(), color: hex, performerIds: z.array(id) })),
+    drill: z.array(
+      z.object({ id, label: z.string(), beat, moveCounts: z.number().min(0), positions: z.record(id, point) }),
+    ),
+    tracks: z.array(
+      z.object({ id, name: z.string(), groupId: id, mute: z.boolean(), solo: z.boolean(), lock: z.boolean() }),
+    ),
+    clips: z.array(
+      z.object({
+        id,
+        trackId: id,
+        effect: z.string().min(1),
+        start: beat,
+        length: z.number().finite().positive(),
+        params: z.record(z.union([z.string(), z.number(), z.boolean()])),
+      }),
+    ),
+    audio: z.object({ file: z.string(), name: z.string(), offsetMs: z.number().finite() }).nullable(),
+  })
+  .superRefine((s, ctx) => {
+    for (const key of [
+      'clips',
+      'marks',
+      'performers',
+      'profiles',
+      'groups',
+      'sections',
+      'drill',
+      'tracks',
+    ] as const) {
+      const ids = s[key].map((item) => item.id);
+      if (new Set(ids).size !== ids.length)
+        ctx.addIssue({ code: 'custom', path: [key], message: 'duplicate IDs' });
+    }
+    const groups = new Set(s.groups.map((g) => g.id));
+    const tracks = new Set(s.tracks.map((t) => t.id));
+    const marks = new Set(s.marks.map((m) => m.id));
+    s.tracks.forEach((t, i) => {
+      if (!groups.has(t.groupId))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['tracks', i, 'groupId'],
+          message: `track "${t.name}" points at a missing group`,
+        });
+    });
+    s.clips.forEach((c, i) => {
+      if (!tracks.has(c.trackId))
+        ctx.addIssue({ code: 'custom', path: ['clips', i, 'trackId'], message: 'clip points at a missing track' });
+    });
+    for (const slot of CUE_SLOTS) {
+      const m = s.cues[slot];
+      if (m && !marks.has(m))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['cues', slot],
+          message: `cue ${slot} points at a missing rehearsal mark`,
+        });
+    }
+  });
+
+/** Parses and validates a Studio Next show.json. Throws an Error with a readable message. */
+export function parseShow(json: string): Show {
+  let data: unknown;
+  try {
+    data = JSON.parse(json);
+  } catch {
+    throw new Error('The show file is not valid JSON.');
+  }
+  const v = (data as { schemaVersion?: unknown } | null)?.schemaVersion;
+  if (typeof v === 'number' && v > SCHEMA_VERSION) {
+    throw new Error(`This show was made by a newer Studio (format ${v}). Update Studio to open it.`);
+  }
+  const r = showSchema.safeParse(data);
+  if (!r.success) {
+    const first = r.error.issues.slice(0, 3).map((i) => `${i.path.join('.') || 'show'}: ${i.message}`);
+    throw new Error(`The show file is damaged: ${first.join('; ')}`);
+  }
+  return r.data as Show;
+}
+
+export function serializeShow(show: Show): string {
+  return JSON.stringify(show, null, 2);
+}

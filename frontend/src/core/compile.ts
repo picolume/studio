@@ -1,0 +1,328 @@
+import type { Clip, Hex, Id, Show } from './model';
+import { CUE_SLOTS } from './model';
+import { EFFECTS } from './effects';
+import { positionAt } from './drill';
+import { isSweepDirection, bandOf, bandColor, FIELD_WIPE_BANDS } from './spatial';
+import { tempoMapOf, type TempoMap } from './tempo';
+
+/**
+ * Compiles a Show into the flat event list that internal/showbin writes.
+ *
+ * Firmware plays the first event (in file order) that is active and targets a
+ * prop. So the compiler emits events by priority:
+ *   1. tracks from top (index 0) to bottom;
+ *   2. within a track, later-starting clips first, so a later clip wins where
+ *      clips on one track overlap. Ties go to the most recently added clip.
+ * No OFF events are emitted for gaps; an uncovered prop is already off, which
+ * lets lower tracks show through.
+ *
+ * Mute and solo are editing aids and do not affect the export.
+ */
+
+/** Mirrors ReceiverMaxEvents in internal/showbin and MAX_EVENTS in firmware. */
+export const RECEIVER_MAX_EVENTS = 512;
+/** Number of position bands a Field Wipe is split into. Two events per band. */
+export { FIELD_WIPE_BANDS } from './spatial';
+const HEADER_BYTES = 16 + 224 * 8;
+const EVENT_BYTES = 48;
+const CUE_BYTES = 32;
+
+export interface WireEvent {
+  startMs: number;
+  durationMs: number;
+  effect: string;
+  color: Hex;
+  color2: Hex;
+  speed: number;
+  width: number;
+  reverse: boolean;
+  props: number[];
+}
+
+export interface WireProfile {
+  props: number[];
+  ledCount: number;
+  ledType: number;
+  colorOrder: number;
+  brightnessCap: number;
+}
+
+/** JSON shape of showbin.Show. */
+export interface WireShow {
+  profiles: WireProfile[];
+  events: WireEvent[];
+  cues: [number | null, number | null, number | null, number | null];
+}
+
+export type Severity = 'error' | 'warning' | 'info';
+
+export interface Diagnostic {
+  severity: Severity;
+  code: string;
+  message: string;
+  clipIds?: Id[];
+  performerIds?: Id[];
+}
+
+export interface CompileResult {
+  wire: WireShow;
+  eventCount: number;
+  byteSize: number;
+  eventsPerClip: Record<Id, number>;
+  diagnostics: Diagnostic[];
+}
+
+const str = (v: unknown, d: string) => (typeof v === 'string' ? v : d);
+const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+
+export function scaleHex(hex: Hex, k: number): Hex {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((x) => Math.round(Math.max(0, Math.min(255, x * k))));
+  return '#' + c.map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+function span(tm: TempoMap, startBeat: number, endBeat: number): { startMs: number; durationMs: number } | null {
+  const startMs = Math.round(tm.beatToMs(startBeat));
+  const endMs = Math.round(tm.beatToMs(endBeat));
+  return endMs > startMs ? { startMs, durationMs: endMs - startMs } : null;
+}
+
+function baseEvent(clip: Clip, props: number[]): Omit<WireEvent, 'startMs' | 'durationMs'> {
+  return {
+    effect: clip.effect,
+    color: str(clip.params.color, '#ffffff'),
+    color2: str(clip.params.color2, '#000000'),
+    speed: num(clip.params.speed, 1),
+    width: num(clip.params.width, 0),
+    reverse: clip.params.reverse === true,
+    props,
+  };
+}
+
+export function compileShow(show: Show): CompileResult {
+  const tm = tempoMapOf(show.tempo);
+  const diagnostics: Diagnostic[] = [];
+  const eventsPerClip: Record<Id, number> = {};
+  const events: WireEvent[] = [];
+  const performers = new Map(show.performers.map((p) => [p.id, p]));
+  const profileIds = new Set(show.profiles.map((p) => p.id));
+
+  // --- performer and prop checks
+  const byProp = new Map<number, Id[]>();
+  for (const p of show.performers) {
+    if (p.propId == null) continue;
+    byProp.set(p.propId, [...(byProp.get(p.propId) ?? []), p.id]);
+  }
+  for (const [prop, ids] of byProp) {
+    if (ids.length > 1)
+      diagnostics.push({
+        severity: 'error',
+        code: 'duplicate-prop',
+        message: `Prop #${prop} is assigned to ${ids.map((id) => performers.get(id)?.label ?? id).join(' and ')}.`,
+        performerIds: ids,
+      });
+  }
+  const noProfile = show.performers.filter(
+    (p) => p.propId != null && (p.profileId == null || !profileIds.has(p.profileId)),
+  );
+  if (noProfile.length) {
+    diagnostics.push({
+      severity: 'error',
+      code: 'no-profile',
+      message: `${noProfile.length} prop${noProfile.length > 1 ? 's have' : ' has'} no hardware profile (${noProfile.map((p) => p.label).join(', ')}). Receivers will assume 164 LEDs.`,
+      performerIds: noProfile.map((p) => p.id),
+    });
+  }
+
+  // --- events, by priority
+  const propsOfGroup = (groupId: Id) => {
+    const g = show.groups.find((x) => x.id === groupId);
+    if (!g) return [] as { id: Id; prop: number }[];
+    return g.performerIds.flatMap((id) => {
+      const p = performers.get(id);
+      return p && p.propId != null ? [{ id, prop: p.propId }] : [];
+    });
+  };
+
+  for (const track of show.tracks) {
+    const targets = propsOfGroup(track.groupId);
+    const clips = show.clips
+      .filter((c) => c.trackId === track.id)
+      .reverse()
+      .sort((a, b) => b.start - a.start);
+    for (const clip of clips) {
+      const before = events.length;
+      const def = Object.hasOwn(EFFECTS, clip.effect) ? EFFECTS[clip.effect] : undefined;
+      const end = Math.min(clip.start + clip.length, show.lengthBeats);
+      if (!def) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'unknown-effect',
+          message: `Clip uses an unknown effect "${clip.effect}" and was skipped.`,
+          clipIds: [clip.id],
+        });
+        continue;
+      }
+      if (targets.length === 0) {
+        diagnostics.push({
+          severity: 'warning',
+          code: 'no-props',
+          message: `${def.name} on ${track.name} lights nobody: the track's group has no props.`,
+          clipIds: [clip.id],
+        });
+        continue;
+      }
+      if (clip.start + clip.length > show.lengthBeats + 1e-9) {
+        diagnostics.push({
+          severity: 'warning',
+          code: 'past-end',
+          message: `${def.name} on ${track.name} runs past the end of the show and was cut off.`,
+          clipIds: [clip.id],
+        });
+      }
+      const props = targets.map((t) => t.prop).sort((a, b) => a - b);
+
+      if (def.kind === 'native') {
+        const s = span(tm, clip.start, end);
+        if (s) events.push({ ...s, ...baseEvent(clip, props) });
+      } else if (clip.effect === 'beatPulse') {
+        const color = str(clip.params.color, '#ffffff');
+        for (let b = clip.start; b < end - 1e-9 && events.length <= RECEIVER_MAX_EVENTS; b += 1) {
+          const s = span(tm, b, Math.min(b + 0.27, end));
+          if (!s) continue;
+          const downbeat = Math.abs(tm.position(b).count - 1) < 1e-6;
+          events.push({
+            ...s,
+            ...baseEvent(clip, props),
+            effect: 'solid',
+            color: downbeat ? color : scaleHex(color, 0.55),
+          });
+          // Explicit black between pulses prevents lower-priority tracks from bleeding through.
+          const dark = span(tm, b + 0.27, Math.min(b + 1, end));
+          if (dark) events.push({ ...dark, ...baseEvent(clip, props), effect: 'solid', color: '#000000' });
+        }
+      } else if (clip.effect === 'fieldWipe' || clip.effect === 'prism') {
+        const dir = isSweepDirection(clip.params.direction) ? clip.params.direction : 'lr';
+        const bands = new Map<number, number[]>();
+        for (const t of targets) {
+          const k = bandOf(dir, positionAt(show, t.id, clip.start));
+          bands.set(k, [...(bands.get(k) ?? []), t.prop]);
+        }
+        for (const [k, bandProps] of [...bands].sort((a, b) => a[0] - b[0])) {
+          const cross = clip.start + ((k + 0.5) / FIELD_WIPE_BANDS) * (end - clip.start);
+          const sortedProps = bandProps.sort((a, b) => a - b);
+          if (clip.effect === 'prism') {
+            const interval = span(tm, clip.start, end);
+            const base = baseEvent(clip, sortedProps);
+            if (interval)
+              events.push({ ...interval, ...base, effect: 'solid', color: bandColor(base.color, base.color2, k) });
+            continue;
+          }
+          const behind = span(tm, clip.start, cross);
+          const front = span(tm, cross, end);
+          if (behind)
+            events.push({
+              ...behind,
+              ...baseEvent(clip, sortedProps),
+              effect: 'solid',
+              color: str(clip.params.color2, '#000000'),
+            });
+          if (front)
+            events.push({
+              ...front,
+              ...baseEvent(clip, sortedProps),
+              effect: 'solid',
+              color: str(clip.params.color, '#ffffff'),
+            });
+        }
+      }
+      eventsPerClip[clip.id] = events.length - before;
+    }
+  }
+
+  // --- same-track overlaps
+  for (const track of show.tracks) {
+    const clips = show.clips.filter((c) => c.trackId === track.id).sort((a, b) => a.start - b.start);
+    for (let i = 0; i < clips.length; i++) {
+      for (let j = i + 1; j < clips.length; j++) {
+        const a = clips[i]!;
+        const b = clips[j]!;
+        if (b.start >= a.start + a.length - 1e-9) break;
+        diagnostics.push({
+          severity: 'warning',
+          code: 'overlap',
+          message: `${EFFECTS[a.effect]?.name ?? a.effect} and ${EFFECTS[b.effect]?.name ?? b.effect} overlap on ${track.name}. The later clip wins.`,
+          clipIds: [a.id, b.id],
+        });
+      }
+    }
+  }
+
+  // --- cues
+  const cues = CUE_SLOTS.map((slot) => {
+    const markId = show.cues[slot];
+    const mark = markId ? show.marks.find((m) => m.id === markId) : undefined;
+    return mark ? Math.round(tm.beatToMs(mark.beat)) : null;
+  }) as WireShow['cues'];
+  const unassigned = CUE_SLOTS.filter((_, i) => cues[i] == null);
+  if (unassigned.length && unassigned.length < 4) {
+    diagnostics.push({
+      severity: 'info',
+      code: 'cue-unassigned',
+      message: `Remote cue ${unassigned.join(', ')} ${unassigned.length > 1 ? 'are' : 'is'} not assigned to a rehearsal mark.`,
+    });
+  }
+
+  if (show.tracks.some((t) => t.mute || t.solo)) {
+    diagnostics.push({
+      severity: 'info',
+      code: 'mute-exported',
+      message: 'Muted and soloed tracks only affect the preview. Every track is exported.',
+    });
+  }
+  if (events.length > RECEIVER_MAX_EVENTS) {
+    diagnostics.push({
+      severity: 'error',
+      code: 'event-limit',
+      message: `The show needs at least ${events.length} events. Receivers play at most ${RECEIVER_MAX_EVENTS}.`,
+    });
+  }
+
+  if (show.marks.some((m) => m.beat >= show.lengthBeats))
+    diagnostics.push({
+      severity: 'warning',
+      code: 'mark-past-end',
+      message: 'A rehearsal marker is at or beyond the end of the show.',
+    });
+  if (show.performers.some((p) => p.propId == null))
+    diagnostics.push({
+      severity: 'warning',
+      code: 'unpatched',
+      message: 'Some performers have no prop ID and will not receive lighting.',
+      performerIds: show.performers.filter((p) => p.propId == null).map((p) => p.id),
+    });
+  // --- profiles
+  const profiles: WireProfile[] = show.profiles
+    .map((pr) => ({
+      props: show.performers
+        .filter((p) => p.profileId === pr.id && p.propId != null)
+        .map((p) => p.propId!)
+        .sort((a, b) => a - b),
+      ledCount: pr.ledCount,
+      ledType: pr.ledType,
+      colorOrder: pr.colorOrder,
+      brightnessCap: pr.brightnessCap,
+    }))
+    .filter((p) => p.props.length > 0);
+
+  const order: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
+  diagnostics.sort((a, b) => order[a.severity] - order[b.severity]);
+
+  return {
+    wire: { profiles, events, cues },
+    eventCount: events.length,
+    byteSize: HEADER_BYTES + events.length * EVENT_BYTES + (cues.some((c) => c != null) ? CUE_BYTES : 0),
+    eventsPerClip,
+    diagnostics,
+  };
+}

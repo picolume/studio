@@ -1,24 +1,40 @@
 {
-    "name": "picolume-frontend",
-    "version": "0.2.4",
-    "description": "",
-    "main": "index.js",
-    "scripts": {
-        "build": "tailwindcss -i ./src/input.css -o ./src/style.css && node ../scripts/build-wasm.mjs",
-        "build:css": "tailwindcss -i ./src/input.css -o ./src/style.css --watch",
-        "build:wasm": "node ../scripts/build-wasm.mjs",
-        "test": "vitest",
-        "test:run": "vitest run",
-        "test:ui": "vitest --ui",
-        "test:coverage": "vitest run --coverage"
-    },
-    "keywords": [],
-    "author": "",
-    "license": "GPL-3.0-only",
-    "devDependencies": {
-        "@vitest/coverage-v8": "^4.0.18",
-        "happy-dom": "^20.0.11",
-        "tailwindcss": "^3.4.1",
-        "vitest": "^4.0.15"
-    }
+  "name": "picolume-studio",
+  "private": true,
+  "version": "0.1.0",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "icon": "node scripts/icon.mjs",
+    "score": "node scripts/score.mjs",
+    "dev": "vite",
+    "build": "tsc --noEmit -p . && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "fixture": "vite-node scripts/write-contract-fixture.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "fflate": "^0.8.4",
+    "immer": "^10.1.1",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zod": "^3.25.76",
+    "zustand": "^5.0.3"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/node": "^24.19.5",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.4.1",
+    "prettier": "^3.10.2",
+    "typescript": "~5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.4"
+  }
 }

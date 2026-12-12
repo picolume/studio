@@ -1,0 +1,357 @@
+import { notifyDirty } from './platform/backend';
+import { createRoot } from 'react-dom/client';
+import { useEffect, useState } from 'react';
+import {
+  AudioLines,
+  Shapes,
+  Presentation,
+  Save,
+  Undo2,
+  Redo2,
+  FolderOpen,
+  FilePlus,
+  Settings2,
+  Users,
+  Music,
+  Keyboard,
+  Usb,
+  Download,
+  CheckCircle2,
+  AlertCircle,
+  Folder,
+  FileAudio,
+  FileInput,
+  HardDrive,
+} from 'lucide-react';
+import '@fontsource/jetbrains-mono/latin-400.css';
+import './ui/utility.css';
+import './ui/studio.css';
+import { compiled, useEditor } from './state/store';
+import * as cmd from './state/commands';
+import { startDeviceWatch, useDevices, openPropsPanel } from './state/devices';
+import { startAudioWatch } from './state/audio';
+import { Stage } from './ui/Stage';
+import { Inspector } from './ui/Inspector';
+import { Timeline, Transport } from './ui/Timeline';
+import { FormationPanel, Rehearsal } from './ui/Modes';
+import { Dialogs } from './ui/Dialogs';
+import { Btn, Menu, drag } from './ui/kit';
+import {
+  mode,
+  modes,
+  space,
+  useSpace,
+  get,
+  select,
+  dialog,
+  guard,
+  seek,
+  newMark,
+  copy,
+  paste,
+  split,
+  clamp,
+} from './ui/session';
+import { RosterEditor, openRoster } from './ui/RosterEditor';
+import { DrillImport, openDrillImport } from './ui/DrillImport';
+import { PropsPanel } from './ui/PropsPanel';
+import { tempoMapOf } from './core/tempo';
+
+function open() {
+  guard(() => {
+    mode('Sequence');
+    void cmd.openProject();
+  });
+}
+function Header() {
+  const m = useSpace((s) => s.mode);
+  const name = useEditor((s) => s.show.name),
+    dirty = useEditor((s) => s.dirty);
+  const undo = useEditor((s) => s.past.at(-1)),
+    redo = useEditor((s) => s.future.at(-1));
+  return (
+    <header>
+      <div className="inline">
+        <strong className="logo">
+          <img src="./studio.svg" alt="" />
+          <span>
+            PicoLume <span className="studio-name">Studio</span>
+          </span>
+        </strong>
+        <i />
+        <Menu
+          title="Project menu"
+          label={
+            <>
+              <Folder size={16} />
+              <b>
+                {name || 'Untitled'}
+                {dirty ? ' •' : ''}
+              </b>
+            </>
+          }
+        >
+          <button onClick={() => guard(() => dialog('new'))}>
+            <FilePlus />
+            New show
+          </button>
+          <button onClick={open}>
+            <FolderOpen />
+            Open show<kbd>Ctrl O</kbd>
+          </button>
+          <button onClick={() => cmd.saveProject()}>
+            <Save />
+            Save<kbd>Ctrl S</kbd>
+          </button>
+          <button onClick={() => cmd.saveProject(true)}>
+            <HardDrive />
+            Save as…
+          </button>
+          <hr />
+          <button onClick={() => dialog('project')}>
+            <Settings2 />
+            Show settings
+          </button>
+          <button onClick={() => dialog('music')}>
+            <Music />
+            Soundtrack
+          </button>
+          <button onClick={() => openRoster()}>
+            <Users />
+            Roster & hardware
+          </button>
+          <button onClick={openDrillImport}>
+            <FileInput />
+            Import drill
+          </button>
+          <hr />
+          {(['field', 'band'] as const).map((sample) => (
+            <button
+              key={sample}
+              onClick={() =>
+                guard(() => {
+                  mode('Sequence');
+                  void cmd.newSampleShow(sample);
+                })
+              }
+            >
+              {sample === 'field' ? <Shapes /> : <FileAudio />}
+              {sample === 'field' ? '18-prop starter' : 'Full band demo'}
+            </button>
+          ))}
+          <button onClick={() => dialog('shortcuts')}>
+            <Keyboard />
+            Shortcuts<kbd>?</kbd>
+          </button>
+        </Menu>
+      </div>
+      <nav>
+        {modes.map((k, i) => {
+          const Icon = [AudioLines, Shapes, Presentation][i]!;
+          return (
+            <button key={k} className={k === m ? 'on' : ''} onClick={() => mode(k)}>
+              <Icon />
+              {k}
+            </button>
+          );
+        })}
+      </nav>
+      <div className="inline actions">
+        <Btn title={'Undo ' + (undo?.label ?? '')} disabled={!undo} onClick={cmd.undo}>
+          <Undo2 />
+        </Btn>
+        <Btn title={'Redo ' + (redo?.label ?? '')} disabled={!redo} onClick={cmd.redo}>
+          <Redo2 />
+        </Btn>
+        <i />
+        <Btn title="Save show (Ctrl S)" onClick={() => cmd.saveProject()}>
+          <Save />
+          <span>Save</span>
+        </Btn>
+        <button className="primary" onClick={() => dialog('export')}>
+          <Download />
+          Export
+        </button>
+      </div>
+    </header>
+  );
+}
+function Footer() {
+  const show = useEditor((s) => s.show);
+  const scan = useDevices((s) => s.scan);
+  const r = compiled(show),
+    issues = r.diagnostics.filter((d) => d.severity !== 'info');
+  return (
+    <footer>
+      <button className={issues.length ? 'warning' : 'ready'} onClick={() => dialog('export')}>
+        {issues.length ? (
+          <>
+            <AlertCircle />
+            {issues.length} issues
+          </>
+        ) : (
+          <>
+            <CheckCircle2 />
+            {r.eventCount ? 'Show ready' : 'No events'}
+          </>
+        )}
+      </button>
+      <i />
+      <button onClick={() => openRoster()}>
+        <Users />
+        {show.performers.length} performers
+      </button>
+      <button onClick={() => dialog('export')}>
+        <AudioLines />
+        {r.eventCount} / 512 events
+      </button>
+      <div className="grow" />
+      <button onClick={() => openPropsPanel(true)}>
+        <Usb />
+        {scan ? scan.receivers.length + ' receivers' : 'Receivers'}
+      </button>
+      <i />
+      <Btn title="Keyboard shortcuts" onClick={() => dialog('shortcuts')}>
+        <Keyboard />
+        Shortcuts
+      </Btn>
+      <Btn title="Show settings" onClick={() => dialog('project')}>
+        <Settings2 />
+      </Btn>
+    </footer>
+  );
+}
+function Notifications() {
+  const toasts = useEditor((s) => s.toasts);
+  return (
+    <div className="toasts" aria-live="polite">
+      {toasts.slice(-3).map((t) => (
+        <div key={t.id} className={'toast ' + t.tone}>
+          {t.text}
+        </div>
+      ))}
+    </div>
+  );
+}
+function key(e: KeyboardEvent) {
+  const el = e.target as HTMLElement,
+    k = e.key.toLowerCase(),
+    ctrl = e.ctrlKey || e.metaKey;
+  if (e.key === 'Escape' && useSpace.getState().dialog) {
+    dialog(null);
+    return;
+  }
+  if (
+    document.querySelector('[role=dialog]') ||
+    el.closest('input:not([type=range]),select,textarea,[contenteditable]')
+  )
+    return;
+  const { selection, show, playheadMs, ui } = get();
+  const shortcuts: Record<string, () => unknown> = ctrl
+    ? {
+        s: () => cmd.saveProject(e.shiftKey),
+        o: open,
+        z: e.shiftKey ? cmd.redo : cmd.undo,
+        y: cmd.redo,
+        d: cmd.duplicateSelection,
+        l: cmd.toggleLoop,
+        e: () => dialog('export'),
+        c: copy,
+        v: paste,
+        x: () => {
+          copy();
+          cmd.deleteSelection();
+        },
+      }
+    : {
+        ' ': cmd.togglePlay,
+        home: () => seek(0),
+        end: () => seek(show.lengthBeats),
+        '[': () => cmd.jumpMark(-1),
+        ']': () => cmd.jumpMark(1),
+        m: newMark,
+        s: split,
+        '?': () => dialog('shortcuts'),
+        delete: cmd.deleteSelection,
+        backspace: cmd.deleteSelection,
+        escape: () => {
+          select();
+          space({ expanded: false, selected: [] });
+        },
+        f: () => space((s) => ({ expanded: !s.expanded })),
+      };
+  if (!ctrl && (k === 'arrowleft' || k === 'arrowright')) {
+    const v = (k === 'arrowleft' ? -1 : 1) * (ui.snap || 1) * (e.shiftKey ? 4 : 1);
+    shortcuts[k] = () =>
+      selection.clipIds.length ? cmd.nudgeSelection(v) : seek(tempoMapOf(show.tempo).msToBeat(playheadMs) + v);
+  }
+  const fn = shortcuts[k];
+  if (Object.hasOwn(shortcuts, k) && typeof fn === 'function') {
+    e.preventDefault();
+    fn();
+  }
+}
+function App() {
+  const { expanded, mode: m } = useSpace();
+  const [height, resize] = useState(0);
+  useEffect(() => {
+    const stop = startAudioWatch(),
+      end = startDeviceWatch();
+    const sync = useEditor.subscribe((s, p) => {
+      if (s.dirty !== p.dirty) notifyDirty(s.dirty);
+    });
+    function leave(e: BeforeUnloadEvent) {
+      if (cmd.backendKind === 'web' && get().dirty) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    }
+    window.addEventListener('keydown', key);
+    window.addEventListener('beforeunload', leave);
+    return () => {
+      stop();
+      end();
+      sync();
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('beforeunload', leave);
+    };
+  }, []);
+  return (
+    <div className={'app ' + (expanded ? 'expanded' : '')}>
+      {!expanded && <Header />}
+      <main>
+        <div className="workspace">
+          <Stage />
+          {!expanded && m !== 'Rehearse' && (
+            <div
+              className="divider"
+              title="Resize field and timeline"
+              onDoubleClick={() => resize(0)}
+              onPointerDown={(e) => {
+                const h = e.currentTarget.parentElement!.querySelector('.timeline')!.clientHeight;
+                drag(e, (_, dy) => resize(clamp(h - dy, 150, window.innerHeight - 350)));
+              }}
+            />
+          )}
+          <Transport />
+          {!expanded &&
+            (m === 'Rehearse' ? (
+              <Rehearsal />
+            ) : (
+              <div className="sequencer" style={height ? { height } : undefined}>
+                <Timeline />
+              </div>
+            ))}
+        </div>
+        {!expanded && (m === 'Sequence' ? <Inspector /> : m === 'Formation' ? <FormationPanel /> : null)}
+      </main>
+      {!expanded && <Footer />}
+      <Dialogs />
+      <PropsPanel />
+      <DrillImport />
+      <RosterEditor />
+      <Notifications />
+    </div>
+  );
+}
+createRoot(document.getElementById('root')!).render(<App />);
