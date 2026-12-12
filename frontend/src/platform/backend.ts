@@ -21,13 +21,19 @@ export interface Draft {
   name: string;
   updated: number;
 }
+export interface RecentFile {
+  path: string;
+  updated: number;
+}
 export interface Backend {
+  listRecent(): Promise<RecentFile[]>;
+  clearRecent(): Promise<void>;
   listDrafts(): Promise<Draft[]>;
   saveDraft(id: string, json: string): Promise<void>;
   openDraft(id: string): Promise<string>;
   readonly kind: 'desktop' | 'web';
   resetAudio(): Promise<void>;
-  openProject(): Promise<OpenedProject | null>;
+  openProject(recentPath?: string): Promise<OpenedProject | null>;
   /** Returns the saved path, or null when cancelled. */
   saveProject(path: string | null, showJSON: string, isLegacySource: boolean): Promise<string | null>;
   /** Returns the saved path, or null when cancelled. */
@@ -65,13 +71,17 @@ export interface UploadResult {
 
 /** Shape of the Wails bindings for main.App (see app.go). */
 interface WailsApp {
+  ListRecent(): Promise<RecentFile[]>;
+  ClearRecent(): Promise<void>;
+  OpenRecent(path: string): ReturnType<WailsApp['OpenProject']>;
   ListDrafts(): Promise<Draft[]>;
   SaveDraft(id: string, json: string): Promise<void>;
-  OpenDraft(id: string): Promise<{ json: string }>;
+  OpenDraft(id: string): Promise<{ json: string; token: number }>;
   SetDirty(value: boolean): Promise<void>;
-  AcceptAudio(): Promise<void>;
+  AcceptProject(token: number): Promise<void>;
   ResetAudio(): Promise<void>;
   OpenProject(): Promise<{
+    token: number;
     path: string;
     kind: 'legacy' | 'next';
     json: string;
@@ -118,21 +128,23 @@ async function call<T>(p: Promise<T>): Promise<T> {
 
 const desktop = (app: WailsApp): Backend => ({
   kind: 'desktop',
+  listRecent: () => call(app.ListRecent()),
+  clearRecent: () => call(app.ClearRecent()),
   listDrafts: () => call(app.ListDrafts()),
   saveDraft: (id, json) => call(app.SaveDraft(id, json)),
   async openDraft(id) {
-    const { json } = await call(app.OpenDraft(id));
+    const { json, token } = await call(app.OpenDraft(id));
     parseShow(json);
-    await call(app.AcceptAudio());
+    await call(app.AcceptProject(token));
     return json;
   },
   resetAudio: () => call(app.ResetAudio()),
-  async openProject() {
-    const r = await call(app.OpenProject());
+  async openProject(recentPath) {
+    const r = await call(recentPath ? app.OpenRecent(recentPath) : app.OpenProject());
     if (r) {
       if (r.kind === 'next') parseShow(r.json);
       else importLegacyProject(r.json, r.audioNames ?? []);
-      await call(app.AcceptAudio());
+      await call(app.AcceptProject(r.token));
     }
     return r ? { path: r.path, kind: r.kind, json: r.json, audioNames: r.audioNames ?? [] } : null;
   },
@@ -170,6 +182,10 @@ const desktop = (app: WailsApp): Backend => ({
 
 const web: Backend = {
   kind: 'web',
+  async listRecent() {
+    return [];
+  },
+  async clearRecent() {},
   ...webFiles,
   supportsDevices: false,
   async showHash() {

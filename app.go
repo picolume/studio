@@ -2,12 +2,14 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -20,7 +22,7 @@ import (
 )
 
 // Version is the PicoLume Studio version reported to the UI.
-const Version = "0.3.0-beta.1"
+const Version = "0.3.0-beta.2"
 
 // App is the backend bound to the frontend. Its exported methods become
 // JavaScript functions under window.go.main.App.
@@ -34,22 +36,34 @@ type App struct {
 	devices     *device.Manager
 	ledger      *device.Ledger
 	// audio holds the open show's audio files and serves them at audiostore.URLPrefix.
-	audio        *audiostore.Store
-	pendingAudio map[string][]byte
-	dirty        atomic.Bool
+	audio      *audiostore.Store
+	filesMu    sync.Mutex
+	pending    *pendingProject
+	sequence   uint64
+	recentPath string
+	current    fileRevision
+	dirty      atomic.Bool
 	// reloadTimeout overrides how long uploads wait for receivers to reload (tests).
 	reloadTimeout time.Duration
 }
 
 // NewApp creates the backend.
 func NewApp() *App {
-	ledgerPath := ""
 	if dir, err := os.UserConfigDir(); err == nil {
-		ledgerPath = filepath.Join(dir, "PicoLumeStudio", "receivers.json")
+		return newAppAt(filepath.Join(dir, "PicoLumeStudio"))
+	}
+	return newAppAt("")
+}
+
+func newAppAt(config string) *App {
+	ledgerPath := ""
+	if config != "" {
+		ledgerPath = filepath.Join(config, "receivers.json")
 	}
 	app := &App{devices: device.NewManager(), ledger: device.OpenLedger(ledgerPath), audio: audiostore.New()}
 	if ledgerPath != "" {
 		app.recoveryDir = filepath.Join(filepath.Dir(ledgerPath), "Recovery")
+		app.recentPath = filepath.Join(filepath.Dir(ledgerPath), "recent.json")
 	}
 	app.ResetAudio()
 	return app
@@ -63,16 +77,36 @@ func (a *App) ResetAudio() {
 			scores["audio/"+file] = data
 		}
 	}
+	a.filesMu.Lock()
+	defer a.filesMu.Unlock()
 	a.audio.Reset(scores)
-	a.pendingAudio = nil
+	a.pending = nil
+	a.current = fileRevision{}
 }
 
-// AcceptAudio commits an open only after the frontend validates its manifest.
-func (a *App) AcceptAudio() {
-	if a.pendingAudio != nil {
-		a.audio.Reset(a.pendingAudio)
-		a.pendingAudio = nil
+type fileRevision struct {
+	path   string
+	digest [32]byte
+}
+
+type pendingProject struct {
+	revision fileRevision
+	audio    map[string][]byte
+	token    uint64
+}
+
+// AcceptProject changes audio, file identity and history together after validation.
+func (a *App) AcceptProject(token uint64) error {
+	a.filesMu.Lock()
+	defer a.filesMu.Unlock()
+	if a.pending == nil || a.pending.token != token {
+		return errors.New("another project was opened first")
 	}
+	a.audio.Reset(a.pending.audio)
+	a.current = a.pending.revision
+	a.pending = nil
+	a.remember(a.current.path)
+	return nil
 }
 
 func (a *App) startup(ctx context.Context) { a.ctx = ctx }
@@ -92,6 +126,7 @@ func (a *App) beforeClose(ctx context.Context) bool {
 
 // OpenResult is a project read from disk.
 type OpenResult struct {
+	Token      uint64   `json:"token"`
 	Path       string   `json:"path"`
 	Kind       string   `json:"kind"` // "legacy" or "next"
 	JSON       string   `json:"json"`
@@ -119,16 +154,22 @@ func (a *App) OpenProject() (*OpenResult, error) {
 	if err != nil || p == "" {
 		return nil, err
 	}
-	return a.openArchive(p)
+	return a.openArchive(p, false)
 }
 
-func (a *App) openArchive(p string) (*OpenResult, error) {
+func (a *App) openArchive(p string, recovered bool) (*OpenResult, error) {
 	arc, err := lumfile.Read(p)
 	if err != nil {
 		return nil, fmt.Errorf("could not open %s: %w", filepath.Base(p), err)
 	}
-	a.pendingAudio = arc.Audio
-	return &OpenResult{Path: p, Kind: string(arc.Kind), JSON: arc.JSON, AudioNames: arc.AudioNames}, nil
+	if recovered {
+		p = ""
+	}
+	a.filesMu.Lock()
+	defer a.filesMu.Unlock()
+	a.sequence++
+	a.pending = &pendingProject{fileRevision{p, arc.Digest}, arc.Audio, a.sequence}
+	return &OpenResult{Token: a.sequence, Path: p, Kind: string(arc.Kind), JSON: arc.JSON, AudioNames: arc.AudioNames}, nil
 }
 
 // SaveProject writes the show to path, or asks for a path when path is empty
@@ -153,16 +194,24 @@ func (a *App) SaveProject(path string, showJSON string, isLegacySource bool) (st
 	if !strings.EqualFold(filepath.Ext(path), ".lum") {
 		path += ".lum"
 	}
+	if !filepath.IsAbs(path) {
+		return "", errors.New("choose an absolute .lum file path")
+	}
+	a.filesMu.Lock()
+	defer a.filesMu.Unlock()
 	audio, err := a.audioFor(showJSON)
 	if err != nil {
 		return "", err
 	}
-	if err := a.backupExisting(path); err != nil {
-		return "", fmt.Errorf("could not preserve the previous file. Use Save as with a new name. %w", err)
+	data, err := lumfile.Encode(showJSON, audio)
+	if err != nil {
+		return "", err
 	}
-	if err := lumfile.Write(path, showJSON, audio); err != nil {
-		return "", fmt.Errorf("could not save %s: %w", filepath.Base(path), err)
+	if err := lumfile.Commit(path, data, func() error { return a.backupExisting(path) }); err != nil {
+		return "", fmt.Errorf("could not save %s. %w Use Save as with a different name.", filepath.Base(path), err)
 	}
+	a.current = fileRevision{path, sha256.Sum256(data)}
+	a.remember(path)
 	return path, nil
 }
 

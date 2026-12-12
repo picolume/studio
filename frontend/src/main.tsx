@@ -1,5 +1,6 @@
 import { getBackend, notifyDirty } from './platform/backend';
-import { startRecovery } from './state/recovery';
+import { packageProbe, checkPackage } from './platform/packageCheck';
+import { startRecovery, useRecovery } from './state/recovery';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useState } from 'react';
 import {
@@ -202,6 +203,7 @@ function Header() {
   );
 }
 function Footer() {
+  const recovery = useRecovery();
   const show = useEditor((s) => s.show);
   const scan = useDevices((s) => s.scan);
   const r = compiled(show),
@@ -231,6 +233,26 @@ function Footer() {
         {r.eventCount} / 512 events
       </button>
       <div className="grow" />
+      {recovery.phase !== 'idle' && (
+        <button
+          className={recovery.phase === 'failed' ? 'warning' : ''}
+          title={
+            recovery.updated
+              ? 'Last local copy at ' + new Date(recovery.updated).toLocaleTimeString()
+              : 'Recent & recovery'
+          }
+          onClick={() => dialog('recovery')}
+        >
+          <History />
+          {recovery.phase === 'ready'
+            ? 'Recovery copy saved'
+            : recovery.phase === 'failed'
+              ? 'Recovery failed'
+              : recovery.phase === 'saving'
+                ? 'Saving recovery copy…'
+                : 'Unsaved edits'}
+        </button>
+      )}
       <button onClick={() => openPropsPanel(true)}>
         <Usb />
         {scan ? scan.receivers.length + ' receivers' : 'Receivers'}
@@ -322,7 +344,8 @@ function App() {
   useEffect(() => {
     const stop = startAudioWatch(),
       stopRecovery = startRecovery(getBackend()),
-      end = startDeviceWatch();
+      end = packageProbe ? () => {} : startDeviceWatch();
+    if (packageProbe) void checkPackage(packageProbe);
     const sync = useEditor.subscribe((s, p) => {
       if (s.dirty !== p.dirty) notifyDirty(s.dirty);
     });

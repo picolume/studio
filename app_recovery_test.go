@@ -26,7 +26,9 @@ func TestRestoreAfterRestart(t *testing.T) {
 	if err != nil || d.Path != "" || d.JSON != manifest || len(d.AudioNames) != 2 {
 		t.Fatal(d, err)
 	}
-	other.AcceptAudio()
+	if err := other.AcceptProject(d.Token); err != nil {
+		t.Fatal(err)
+	}
 	if data, ok := other.audio.Get("audio/b.bin"); !ok || len(data) != 1 || data[0] != 2 {
 		t.Fatal("wrong audio")
 	}

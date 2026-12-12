@@ -3,6 +3,7 @@ package main
 import (
 	"embed"
 	"log"
+	"os"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -15,8 +16,20 @@ import (
 var assets embed.FS
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--self-test" {
+		if err := checkPackage(); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	app := NewApp()
-	err := wails.Run(&options.App{
+	if err := wails.Run(studioOptions(app)); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func studioOptions(app *App) *options.App {
+	return &options.App{
 		Title:            "PicoLume Studio",
 		Width:            1440,
 		Height:           900,
@@ -27,8 +40,5 @@ func main() {
 		OnBeforeClose:    app.beforeClose,
 		OnStartup:        app.startup,
 		Bind:             []any{app},
-	})
-	if err != nil {
-		log.Fatal(err)
 	}
 }

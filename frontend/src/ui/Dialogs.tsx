@@ -1,6 +1,6 @@
 import { estimateBpm } from '../core/pulse';
 import { useState, useRef, useMemo, useEffect } from 'react';
-import type { Draft } from '../platform/backend';
+import type { Draft, RecentFile } from '../platform/backend';
 import { parseShow } from '../core/schema';
 import { guard } from './session';
 import { Download, Usb, X, Plus, Trash2, Music, CheckCircle2, Flag, Timer, Users } from 'lucide-react';
@@ -453,16 +453,35 @@ const keys = [
   ['Export', 'Ctrl E'],
 ];
 function Recovery() {
+  const [recent, setRecent] = useState<RecentFile[]>([]);
+  const [busy, setBusy] = useState(false);
   const [items, setItems] = useState<Draft[] | null>(null);
   const [error, setError] = useState(false);
   const backend = getBackend();
   useEffect(() => {
     void backend
+      .listRecent()
+      .then(setRecent)
+      .catch(() => toast('Could not read recent files.', 'error'));
+    void backend
       .listDrafts()
       .then(setItems)
       .catch(() => setError(true));
   }, [backend]);
+  async function openFile(path: string) {
+    setBusy(true);
+    try {
+      const imported = await cmd.openProject(path);
+      if (imported !== undefined) {
+        mode('Sequence');
+        dialog(imported ? 'importReport' : null);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
   async function restore(id: string) {
+    setBusy(true);
     try {
       cmd.setPlaying(false);
       const json = await backend.openDraft(id);
@@ -472,10 +491,53 @@ function Recovery() {
       toast('Opened a recovery copy. Save it as a new .lum project.');
     } catch (e) {
       toast('Could not restore this copy. ' + String(e), 'error');
+    } finally {
+      setBusy(false);
     }
   }
   return (
     <>
+      {recent.length > 0 && (
+        <>
+          <div className="between">
+            <h4>Recent projects</h4>
+            <button
+              title="Remove names from history and keep the projects on disk"
+              onClick={() =>
+                void backend
+                  .clearRecent()
+                  .then(() => setRecent([]))
+                  .catch(() => toast('Could not clear history.', 'error'))
+              }
+            >
+              Clear list
+            </button>
+          </div>
+          {recent.map((file) => (
+            <div className="between key" key={file.path}>
+              <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                <b>{file.path.split(/[\\/]/).pop()}</b>
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: 'var(--fg-2)',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                  title={file.path}
+                >
+                  {file.path}
+                </div>
+              </div>
+              <button disabled={busy} onClick={() => guard(() => void openFile(file.path))}>
+                Open
+              </button>
+            </div>
+          ))}
+        </>
+      )}
+      <h4>Recovery copies</h4>
       <p>
         Studio keeps the last five edited sessions on this device.{' '}
         {backend.kind === 'desktop'
@@ -499,7 +561,9 @@ function Recovery() {
                 {new Date(d.updated).toLocaleString()}
               </div>
             </div>
-            <button onClick={() => guard(() => void restore(d.id))}>Restore</button>
+            <button disabled={busy} onClick={() => guard(() => void restore(d.id))}>
+              Restore
+            </button>
           </div>
         ))
       )}

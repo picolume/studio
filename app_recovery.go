@@ -119,19 +119,18 @@ func (a *App) OpenDraft(id string) (*OpenResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	result, err := a.openArchive(p)
-	if err != nil {
-		return nil, err
-	}
-	result.Path = ""
-	return result, nil
+	return a.openArchive(p, true)
 }
 
 func (a *App) backupExisting(file string) error {
 	recoveryMu.Lock()
 	defer recoveryMu.Unlock()
+	same := a.current.path != "" && sameProject(a.current.path, file)
 	fi, err := os.Lstat(file)
 	if os.IsNotExist(err) {
+		if same {
+			return errors.New("The project was moved or removed.")
+		}
 		return nil
 	}
 	if err != nil {
@@ -152,6 +151,9 @@ func (a *App) backupExisting(file string) error {
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return err
+	}
+	if same && sha256.Sum256(data) != a.current.digest {
+		return errors.New("The project changed on disk after you opened it.")
 	}
 	if err = lumfile.WriteBytes(p, data); err != nil {
 		return err

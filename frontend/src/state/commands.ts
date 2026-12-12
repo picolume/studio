@@ -245,10 +245,10 @@ export async function newSampleShow(sample: 'field' | 'band' | 'test') {
   }
 }
 
-export async function openProject() {
+export async function openProject(recentPath?: string) {
   try {
     setPlaying(false);
-    const r = await backend.openProject();
+    const r = await backend.openProject(recentPath);
     if (!r) return;
     if (r.kind === 'legacy') {
       const { show, notes } = importLegacyProject(r.json, r.audioNames);
@@ -258,6 +258,7 @@ export async function openProject() {
     } else {
       loadDocument(parseShow(r.json), r.path, 'next');
       toast(`Opened ${get().show.name}`);
+      return false;
     }
   } catch (e) {
     reportError('Open', e);

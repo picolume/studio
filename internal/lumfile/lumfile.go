@@ -11,6 +11,7 @@ package lumfile
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -39,9 +40,10 @@ const (
 
 // Archive is the decoded content of a .lum file.
 type Archive struct {
-	Kind  Kind              `json:"kind"`
-	JSON  string            `json:"json"`
-	Audio map[string][]byte `json:"-"`
+	Digest [32]byte          `json:"-"`
+	Kind   Kind              `json:"kind"`
+	JSON   string            `json:"json"`
+	Audio  map[string][]byte `json:"-"`
 	// AudioNames lists the audio entries found, for the editor to request on demand.
 	AudioNames []string `json:"audioNames"`
 }
@@ -72,7 +74,7 @@ func Decode(data []byte) (*Archive, error) {
 		return nil, fmt.Errorf("archive has %d entries; the limit is %d", len(zr.File), MaxEntries)
 	}
 
-	a := &Archive{Audio: map[string][]byte{}}
+	a := &Archive{Digest: sha256.Sum256(data), Audio: map[string][]byte{}}
 	var total int64
 	var nextJSON, legacyJSON []byte
 	for _, f := range zr.File {
@@ -144,49 +146,63 @@ func readLimited(f *zip.File, limit int64) ([]byte, error) {
 
 // Write saves a PicoLume Studio archive atomically (temp file, then rename).
 func Write(p string, showJSON string, audio map[string][]byte) error {
+	data, err := Encode(showJSON, audio)
+	if err != nil {
+		return err
+	}
+	return WriteBytes(p, data)
+}
+
+// Encode creates a new project archive in memory.
+func Encode(showJSON string, audio map[string][]byte) ([]byte, error) {
 	if len(audio)+1 > MaxEntries {
-		return errors.New("too many audio files for one project")
+		return nil, errors.New("too many audio files for one project")
 	}
 	if len(showJSON) > MaxJSONBytes {
-		return errors.New("show is larger than 10 MB")
+		return nil, errors.New("show is larger than 10 MB")
 	}
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	w, err := zw.Create("show.json")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if _, err := io.WriteString(w, showJSON); err != nil {
-		return err
+		return nil, err
 	}
 	for name, b := range audio {
 		if len(b) > MaxAudioFileBytes || buf.Len()+len(b) > MaxArchiveBytes {
-			return errors.New("project or music exceeds the archive size limit")
+			return nil, errors.New("project or music exceeds the archive size limit")
 		}
 		clean := path.Clean(strings.ReplaceAll(name, "\\", "/"))
 		if !strings.HasPrefix(clean, "audio/") || clean != name || strings.Contains(clean, "..") {
-			return fmt.Errorf("audio entry %q must be under audio/", name)
+			return nil, fmt.Errorf("audio entry %q must be under audio/", name)
 		}
 		// Audio is already compressed; store it.
 		w, err := zw.CreateHeader(&zip.FileHeader{Name: clean, Method: zip.Store})
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if _, err := w.Write(b); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if err := zw.Close(); err != nil {
-		return err
+		return nil, err
 	}
 	if buf.Len() > MaxArchiveBytes {
-		return errors.New("project exceeds 500 MB")
+		return nil, errors.New("project exceeds 500 MB")
 	}
-	return WriteBytes(p, buf.Bytes())
+	return buf.Bytes(), nil
 }
 
 // WriteBytes commits an archive or backup only once its contents have been flushed.
 func WriteBytes(p string, data []byte) error {
+	return Commit(p, data, nil)
+}
+
+// Commit rechecks the destination after the new archive is ready to rename.
+func Commit(p string, data []byte, beforeReplace func() error) error {
 	dir := filepath.Dir(p)
 	tmp, err := os.CreateTemp(dir, ".lum-*.tmp")
 	if err != nil {
@@ -206,6 +222,12 @@ func WriteBytes(p string, data []byte) error {
 	if err := tmp.Close(); err != nil {
 		os.Remove(tmpName)
 		return err
+	}
+	if beforeReplace != nil {
+		if err := beforeReplace(); err != nil {
+			os.Remove(tmpName)
+			return err
+		}
 	}
 	if err := os.Rename(tmpName, p); err != nil {
 		os.Remove(tmpName)

@@ -1,4 +1,4 @@
-# PicoLume Studio 0.3 beta 1
+# PicoLume Studio 0.3 beta 2
 
 Extract the ZIP to a new folder. Run PicoLumeStudio.exe on Windows x64 with WebView2 installed. Open manual.html for the field guide. Keep the previous executable and your original show files. This local build is unsigned.
 
