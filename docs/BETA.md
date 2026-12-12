@@ -6,6 +6,7 @@ Extract the ZIP to a new folder. Run PicoLumeStudio.exe on Windows x64 with WebV
 
 - Open Field Lights. Play the 32-second score, check the last chord against the return to trios and try cues A through D.
 - Edit a clip and wait three seconds. Open Recent & recovery and restore the edit. Save to a new file. Close Studio, reopen the saved project and confirm music, colors, formations and cues.
+- Open Export and preview the rehearsal ZIP. Extract it, open Run sheet.html and compare cue times with rehearsal playback. Verify that Project.lum reopens with music and that show.bin matches a direct export.
 - Open a copy of an older project. Check every import notice. Compare props, effect order, timing, cues and music with the original. Check the field spacing since the original stores pixel coordinates. Save under a different name.
 - Choose 18-prop light check and verify the profile on a single receiver. Check RGB and one second of white for the assigned ID. Check the manual eject path on generic USB ports. Power cycle the receiver and verify playback again.
 - Repeat with a small group, then all 18. Confirm all IDs, all four cues, event timing and absence of drift through a full run. Load the actual performance sequence afterward and verify it again.

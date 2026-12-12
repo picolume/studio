@@ -76,6 +76,7 @@ func Decode(data []byte) (*Archive, error) {
 
 	a := &Archive{Digest: sha256.Sum256(data), Audio: map[string][]byte{}}
 	var total int64
+	seen := make(map[string]bool)
 	var nextJSON, legacyJSON []byte
 	for _, f := range zr.File {
 		name := path.Clean(strings.ReplaceAll(f.Name, "\\", "/"))
@@ -85,6 +86,10 @@ func Decode(data []byte) (*Archive, error) {
 		if f.FileInfo().IsDir() {
 			continue
 		}
+		if seen[name] {
+			return nil, fmt.Errorf("duplicate project entry %q", name)
+		}
+		seen[name] = true
 		limit := int64(0)
 		switch {
 		case name == "show.json" || name == "project.json":
@@ -203,13 +208,18 @@ func WriteBytes(p string, data []byte) error {
 
 // Commit rechecks the destination after the new archive is ready to rename.
 func Commit(p string, data []byte, beforeReplace func() error) error {
+	return WriteAtomic(p, func(w io.Writer) error { _, err := w.Write(data); return err }, beforeReplace)
+}
+
+// WriteAtomic streams large exports to disk and removes incomplete temporary files.
+func WriteAtomic(p string, write func(io.Writer) error, beforeReplace func() error) error {
 	dir := filepath.Dir(p)
 	tmp, err := os.CreateTemp(dir, ".lum-*.tmp")
 	if err != nil {
 		return err
 	}
 	tmpName := tmp.Name()
-	if _, err := tmp.Write(data); err != nil {
+	if err := write(tmp); err != nil {
 		tmp.Close()
 		os.Remove(tmpName)
 		return err

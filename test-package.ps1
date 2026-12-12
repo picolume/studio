@@ -20,7 +20,7 @@ if (!$probe.WaitForExit(75000)) {
 }
 $report = Get-Content -LiteralPath (Join-Path $work "studio-check-$($probe.Id).txt") -Raw
 if ($probe.ExitCode -ne 0 -or $report.Trim() -ne "PASS $version") {throw "Package check failed. $report"}
-Write-Output "Verified $version in WebView2. Editor, audio, export, project history and recovery passed."
+Write-Output "Verified $version in WebView2. Editor, audio, lighting export, rehearsal ZIP, project history and recovery passed."
 $resolved = (Resolve-Path -LiteralPath $work).Path
 if ($resolved -eq $work -and (Split-Path -Parent $resolved) -eq $bin -and (Split-Path -Leaf $resolved) -match '^verify-[a-f0-9]{32}$' -and !(Get-Item -LiteralPath $resolved).LinkType) {
     Remove-Item -LiteralPath $resolved -Recurse -Force

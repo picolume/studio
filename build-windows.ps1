@@ -17,6 +17,7 @@ try {
     }
     Invoke-StudioBuildStep npm @('run','test:run')
     Invoke-StudioBuildStep npm @('run','build')
+    if ($Package) { Invoke-StudioBuildStep npm @('run','samples') }
     Set-Location -LiteralPath $PSScriptRoot
     Invoke-StudioBuildStep go @('test','./...')
     Invoke-StudioBuildStep go @('vet','./...')

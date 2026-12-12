@@ -1,4 +1,5 @@
-import { unzipSync, zipSync, strFromU8, strToU8 } from 'fflate';
+import { unzipSync, strFromU8 } from 'fflate';
+import { projectArchive, rehearsalArchive } from '../core/rehearsal';
 import { demoFile, fieldFile } from '../core/studio';
 import { parseShow } from '../core/schema';
 import { importLegacyProject } from '../core/legacy';
@@ -48,6 +49,13 @@ async function recordings(json: string) {
   return files;
 }
 
+async function projectBytes(json: string) {
+  const entries: Record<string, Uint8Array> = {};
+  const files = await recordings(json);
+  for (const [name, file] of files) entries[name] = new Uint8Array(await file.arrayBuffer());
+  return projectArchive(json, entries);
+}
+
 // Keep metadata separate so browsing recent sessions never loads their recordings.
 function drafts<T>(
   mode: IDBTransactionMode,
@@ -86,6 +94,7 @@ export const webFiles: Pick<
   | 'importAudio'
   | 'audioUrl'
   | 'exportShowBin'
+  | 'exportRehearsal'
   | 'resetAudio'
   | 'listDrafts'
   | 'openDraft'
@@ -134,8 +143,11 @@ export const webFiles: Pick<
     const files = new Map<string, Blob>();
     if (/\.lum$/i.test(f.name)) {
       let size = 0;
+      const seen = new Set<string>();
       const zip = unzipSync(new Uint8Array(await f.arrayBuffer()), {
         filter(e) {
+          if (seen.size >= 100 || seen.has(e.name)) throw Error('Invalid or duplicate project entries');
+          seen.add(e.name);
           const audio = /^audio\/[^/\\]+$/.test(e.name);
           if (!audio && !['show.json', 'project.json'].includes(e.name)) return false;
           size += e.originalSize;
@@ -149,7 +161,10 @@ export const webFiles: Pick<
       json = strFromU8(manifest);
       for (const [key, data] of Object.entries(zip))
         if (key.startsWith('audio/')) files.set(key, new Blob([new Uint8Array(data)]));
-    } else json = await f.text();
+    } else {
+      if (f.size > 10 * 1024 ** 2) throw Error('Project data exceeds 10 MB');
+      json = await f.text();
+    }
     const kind = JSON.parse(json)?.schemaVersion != null ? 'next' : 'legacy';
     const audioNames = [...files.keys()];
     if (kind === 'next') parseShow(json);
@@ -160,13 +175,7 @@ export const webFiles: Pick<
   },
   async saveProject(_, json, legacy) {
     const show = parseShow(json);
-    const entries: Record<string, Uint8Array> = { 'show.json': strToU8(json) };
-    const files = await recordings(json);
-    if (files.size > 99 || entries['show.json']!.length > 10 * 1024 ** 2)
-      throw Error('Project exceeds the Studio file limits');
-    for (const [name, file] of files) entries[name] = new Uint8Array(await file.arrayBuffer());
-    const bytes = zipSync(entries, { level: 0 });
-    if (bytes.length > 500 * 1024 ** 2) throw Error('Project exceeds 500 MB');
+    const bytes = await projectBytes(json);
     return download(
       (show.name.replace(/[^a-z0-9 _.-]/gi, '-') || 'Show') + (legacy ? ' (converted)' : '') + '.lum',
       bytes,
@@ -174,6 +183,9 @@ export const webFiles: Pick<
   },
   async exportShowBin(wire) {
     return download('show.bin', showBinary(wire));
+  },
+  async exportRehearsal(bundle) {
+    return download(bundle.name, await rehearsalArchive(bundle, await projectBytes(bundle.manifest)));
   },
   async importAudio() {
     const f = await choose('audio/*');

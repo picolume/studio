@@ -284,7 +284,7 @@ func (a *App) ExportShowBin(show showbin.Show) (string, error) {
 	if err != nil || p == "" {
 		return "", err
 	}
-	if err := os.WriteFile(p, res.Bytes, 0o644); err != nil {
+	if err := lumfile.WriteBytes(p, res.Bytes); err != nil {
 		return "", errors.New("could not write " + filepath.Base(p) + ": " + err.Error())
 	}
 	return p, nil

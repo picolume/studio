@@ -12,6 +12,10 @@ The six triangles run from prop 1 on the left to prop 18 on the right. Click **+
 
 Choose **New show** from the project menu for the same layout with an empty timeline. Change the performer or section counts to start with a different roster. **18-prop starter** reopens the example.
 
+## Pack for rehearsal
+
+Use **Export → Preview rehearsal ZIP** for a printable run sheet, the editable project with music and the matching receiver file. Extract each pack into a separate folder. The run sheet includes the lighting file identifier, remote cues, prop checklist and front-sideline formation diagrams. Packing a show leaves the current save location and undo history alone.
+
 ## Try the full band demo
 
 Choose **Full band demo** from the project menu to open **Afterglow** during **Bloom**, with 120 performers in the Wings set. Press **Home** then **Space** for the full 48-second show. Press **F** for a field-only view and **Esc** to return.
@@ -42,9 +46,11 @@ PicoLume Studio has a new editor, field renderer, formation tools, phrase genera
 * The v3 format supports 224 prop IDs and 512 events. The standard receiver firmware selects IDs 1–20. Use **18-prop light check** to test RGB and each numbered prop. See the included manual for the test sequence. Beat Pulse uses a colored solid and a blackout per full count. Prism and Field Wipe split targets into up to eight position bands. Fix blocking diagnostics before uploading.
 * Save explicitly. PicoLume Studio warns when switching documents or closing with unsaved changes. **Recent & recovery** stores five local editing sessions after a short pause, with music. Desktop keeps a previous save for up to five projects in the user configuration directory under PicoLumeStudio/Recovery. Restored copies have no original save path. Browser recovery lives in IndexedDB on this site and device.
 
+On Windows, **Recent & recovery** lists the last eight projects you opened or saved. A normal save checks for external changes before replacing your project. If another editor has saved the same file, use **Save as** and compare the two copies.
+
 ## Development
 
-From this directory, use PowerShell with Node 24, npm, Go with toolchain selection enabled, and the Wails v2 CLI.
+From this directory, use PowerShell with Node 24, npm, Go with toolchain selection enabled, and the Wails v2 CLI. After packaging, run `./test-package.ps1` to verify the archive and run the embedded app with an isolated hidden WebView2 profile. Sample rehearsal ZIPs are in `build/bin/rehearsal`.
 
 ```powershell
 ./build-windows.ps1 -Install

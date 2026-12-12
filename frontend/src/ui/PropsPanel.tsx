@@ -133,6 +133,9 @@ function ReceiverDrawer() {
                     with “{show.name}”?
                   </b>
                   <p>
+                    Lighting file <code>{review.hash}</code> · Compare this code with the printed run sheet.
+                  </p>
+                  <p>
                     {review.targets
                       .map((t) => t.drive + ' ' + (t.propId === null ? 'Untagged' : '#' + t.propId))
                       .join(' · ')}
@@ -206,7 +209,7 @@ function ReceiverDrawer() {
               {last && !upload.running && (
                 <div className="note-box" style={{ marginBottom: 10 }}>
                   <b>Last upload:</b> {last.drives.filter((d) => d.ok).length} of {last.drives.length} receivers
-                  took the show.
+                  took the show. Lighting file <code>{last.hash}</code>
                   {last.drives
                     .filter((d) => !d.ok)
                     .map((d) => (

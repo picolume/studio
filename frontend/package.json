@@ -7,6 +7,7 @@
   "scripts": {
     "icon": "node scripts/icon.mjs",
     "score": "node scripts/score.mjs",
+    "samples": "vite-node scripts/rehearsal-samples.ts",
     "dev": "vite",
     "build": "tsc --noEmit -p . && vite build",
     "preview": "vite preview",

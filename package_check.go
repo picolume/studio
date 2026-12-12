@@ -1,24 +1,49 @@
 package main
 
 import (
+	"archive/zip"
 	"context"
 	"errors"
 	"fmt"
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options/windows"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/options/windows"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // PackageProbe is only bound in the isolated --self-test process.
 type PackageProbe struct {
+	app      *App
 	project  string
 	finished chan string
 }
 
 func (p *PackageProbe) ProjectPath() string { return p.project }
+func (p *PackageProbe) CheckRehearsal(bundle Rehearsal) error {
+	path := p.project + ".zip"
+	if err := p.app.writeRehearsal(path, bundle); err != nil {
+		return err
+	}
+	archive, err := zip.OpenReader(path)
+	if err != nil {
+		return err
+	}
+	defer archive.Close()
+	if len(archive.File) != 3 {
+		return errors.New("incomplete rehearsal ZIP")
+	}
+	for _, name := range []string{"Project.lum", "show.bin", "Run sheet.html"} {
+		f, err := archive.Open(name)
+		if err != nil {
+			return err
+		}
+		f.Close()
+	}
+	return nil
+}
 func (p *PackageProbe) Finish(message string) {
 	select {
 	case p.finished <- message:
@@ -33,7 +58,7 @@ func checkPackage() error {
 	}
 	defer os.RemoveAll(dir)
 	app := newAppAt(dir)
-	probe := &PackageProbe{filepath.Join(dir, "Test show.lum"), make(chan string, 1)}
+	probe := &PackageProbe{app, filepath.Join(dir, "Test show.lum"), make(chan string, 1)}
 	opts := studioOptions(app)
 	opts.StartHidden = true
 	opts.OnBeforeClose = nil

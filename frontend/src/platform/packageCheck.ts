@@ -2,9 +2,13 @@ import { getBackend } from './backend';
 import { serializeShow, parseShow } from '../core/schema';
 import { useAudio } from '../state/audio';
 import { useEditor, compiled } from '../state/store';
-import { showBinary } from '../core/binary';
+import { rehearsal, type Rehearsal } from '../core/rehearsal';
 
-type Probe = { ProjectPath(): Promise<string>; Finish(error: string): Promise<void> };
+type Probe = {
+  ProjectPath(): Promise<string>;
+  Finish(error: string): Promise<void>;
+  CheckRehearsal(bundle: Rehearsal): Promise<void>;
+};
 export const packageProbe = (window as unknown as { go?: { main?: { PackageProbe?: Probe } } }).go?.main
   ?.PackageProbe;
 
@@ -20,11 +24,10 @@ export async function checkPackage(probe: Probe) {
       !document.querySelector('canvas[aria-label="Field simulation"]')
     )
       throw Error('Editor did not mount');
-    const wire = compiled(show).wire;
-    const bytes = showBinary(wire);
-    const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes));
-    const hash = Array.from(new Uint8Array(digest).slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
-    if ((await backend.showHash(wire)) !== hash) throw Error('Native and browser binary writers disagree');
+    const bundle = await rehearsal(show, compiled(show));
+    if ((await backend.showHash(bundle.wire)) !== bundle.hash)
+      throw Error('Native and browser binary writers disagree');
+    await probe.CheckRehearsal(bundle);
     if (!(await (await fetch('./manual.html')).text()).includes('From first beat to field'))
       throw Error('Guide missing');
     const path = await probe.ProjectPath();

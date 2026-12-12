@@ -4,6 +4,7 @@ import { importLegacyProject } from '../core/legacy';
 import type { WireShow } from '../core/compile';
 import type { ReceiverInfo, ReceiverScan } from '../core/fleet';
 import { withSimulatedReceivers } from './simulatedReceivers';
+import type { Rehearsal } from '../core/rehearsal';
 
 /**
  * Everything the editor needs from the host. The desktop app (Wails) and a
@@ -38,6 +39,7 @@ export interface Backend {
   saveProject(path: string | null, showJSON: string, isLegacySource: boolean): Promise<string | null>;
   /** Returns the saved path, or null when cancelled. */
   exportShowBin(show: WireShow): Promise<string | null>;
+  exportRehearsal(bundle: Rehearsal): Promise<string | null>;
 
   /** False in the browser, where USB receivers cannot be reached. */
   readonly supportsDevices: boolean;
@@ -89,6 +91,7 @@ interface WailsApp {
   } | null>;
   SaveProject(path: string, showJSON: string, isLegacySource: boolean): Promise<string>;
   ExportShowBin(show: WireShow): Promise<string>;
+  ExportRehearsal(bundle: Rehearsal): Promise<string>;
   CompileShow(show: WireShow): Promise<{ hash: string; eventCount: number; size: number }>;
   ScanReceivers(): Promise<{
     receivers: ReceiverScan['receivers'] | null;
@@ -153,6 +156,9 @@ const desktop = (app: WailsApp): Backend => ({
   },
   async exportShowBin(show) {
     return (await call(app.ExportShowBin(show))) || null;
+  },
+  async exportRehearsal(bundle) {
+    return (await call(app.ExportRehearsal(bundle))) || null;
   },
   supportsDevices: true,
   async showHash(show) {

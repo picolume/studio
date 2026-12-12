@@ -2,6 +2,7 @@ import { estimateBpm } from '../core/pulse';
 import { useState, useRef, useMemo, useEffect } from 'react';
 import type { Draft, RecentFile } from '../platform/backend';
 import { parseShow } from '../core/schema';
+import { rehearsal, type Rehearsal } from '../core/rehearsal';
 import { guard } from './session';
 import { Download, Usb, X, Plus, Trash2, Music, CheckCircle2, Flag, Timer, Users } from 'lucide-react';
 import { compiled, edit, loadDocument, useEditor, toast } from '../state/store';
@@ -360,6 +361,72 @@ function Project() {
     </>
   );
 }
+function RehearsalPack() {
+  const show = useEditor((s) => s.show);
+  const [bundle, setBundle] = useState<Rehearsal | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setBundle(null);
+    setError('');
+    rehearsal(show, compiled(show))
+      .then((pack) => {
+        if (active) setBundle(pack);
+      })
+      .catch((e) => {
+        if (active) setError(String(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [show]);
+  async function save() {
+    if (!bundle || busy) return;
+    setBusy(true);
+    try {
+      const saved = await getBackend().exportRehearsal(bundle);
+      if (saved) {
+        dialog(null);
+        toast('Saved ' + saved.split(/[\\/]/).pop());
+      }
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <div className="between" style={{ marginBottom: 12 }}>
+        <button onClick={() => dialog('export')} disabled={busy}>
+          Back to export
+        </button>
+        <button className="primary" disabled={!bundle || busy} onClick={save}>
+          <Download />
+          {busy ? 'Packing…' : 'Save rehearsal ZIP'}
+        </button>
+      </div>
+      <p>
+        Includes Project.lum with any embedded music, show.bin and this printable run sheet. Saving the ZIP leaves
+        your project save point unchanged.
+      </p>
+      {error && (
+        <p className="warning" role="alert">
+          {error}
+        </p>
+      )}
+      {bundle && (
+        <iframe
+          sandbox=""
+          title="Run sheet preview"
+          srcDoc={bundle.sheet}
+          style={{ width: '100%', height: '56vh', border: 0, borderRadius: 8 }}
+        />
+      )}
+    </>
+  );
+}
 function Export() {
   const s = useEditor((s) => s.show),
     r = compiled(s),
@@ -430,6 +497,13 @@ function Export() {
           Receivers
         </button>
         <button onClick={() => cmd.saveProject(true)}>Save .lum</button>
+      </div>
+      <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--line)' }}>
+        <button className="soft" disabled={blocked} onClick={() => dialog('rehearsal')}>
+          <Flag />
+          Preview rehearsal ZIP
+        </button>
+        <p>Pack the editable project, lighting file, cue times, prop checklist and formation diagrams together.</p>
       </div>
     </>
   );
@@ -571,6 +645,7 @@ function Recovery() {
   );
 }
 const titles = {
+  rehearsal: 'Rehearsal ZIP',
   importReport: 'Original Studio import',
   recovery: 'Recent & recovery',
   manual: 'PicoLume Studio guide',
@@ -595,7 +670,7 @@ export function Dialogs() {
       }}
     >
       <dialog
-        style={d === 'manual' ? { width: 'min(940px,95vw)' } : undefined}
+        style={d === 'manual' || d === 'rehearsal' ? { width: 'min(940px,95vw)' } : undefined}
         role="dialog"
         open
         aria-label={titles[d]}
@@ -610,7 +685,9 @@ export function Dialogs() {
           </Btn>
         </div>
         <div className="dialogBody">
-          {d === 'importReport' ? (
+          {d === 'rehearsal' ? (
+            <RehearsalPack />
+          ) : d === 'importReport' ? (
             <>
               <p>Review the conversion before rehearsal. The original file stays intact.</p>
               {notes.map((note, i) => (
