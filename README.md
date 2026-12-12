@@ -1,6 +1,6 @@
-# PicoLume Studio
+# PicoLume Studio 0.3.0-beta.1
 
-Open **build/bin/PicoLumeStudio.exe** on Windows x64 with WebView2. The editor, fonts, and original demo score run locally. No account, receiver, or development server is needed.
+Open **PicoLumeStudio.exe** from the extracted package or the local build/bin folder on Windows x64 with WebView2. The editor, fonts, and original demo score run locally. No account, receiver, or development server is needed.
 
 ## Start with 18 props
 
@@ -34,11 +34,11 @@ Use the menu beside **PicoLume Studio → New show**. Pick the size of the ensem
 
 PicoLume Studio has a new editor, field renderer, formation tools, phrase generator, soundtrack, and browser archive and binary writers. It builds on the local Studio Next project model, legacy importer, tempo, drill, roster, receiver management, and Wails backend. It has no runtime dependency on either sibling project.
 
-* Legacy Studio archives with `project.json` import at 120 BPM to preserve timestamps. Only the first music clip transfers. Unsupported clips may be omitted. Check the import notices and save a new file. PicoLume Studio writes schema 2 `show.json` archives. Keep originals separate, especially when using new effects.
+* Legacy Studio archives with `project.json` import at 120 BPM to preserve timestamps. Available music clips play as one mix, preserving their timing and volume. Mixes over 20 minutes require a replacement recording for preview. Original field positions are fitted to the field and may need adjustment. Unsupported clips may be omitted. Check the import notices and save a new file. PicoLume Studio writes schema 2 `show.json` archives. Keep originals separate, especially when using new effects.
 * The field samples strips and approximates brightness, color, and random effects. The inspector ribbon illustrates an effect independently of playback. Confirm physical appearance on a small set of props before deployment.
-* The desktop **Receivers** panel scans attached hardware. Tagging records a prop number on the drive. Upload writes to **all connected receivers in upload mode**, reads back each file and requests a reload. The receiver ledger lives in the user config directory under `PicoLumeStudio`. No hardware is required for export.
-* The v3 format supports 224 prop IDs and 512 events. Beat Pulse uses a colored solid and a blackout per full count. Prism and Field Wipe split targets into up to eight position bands. Fix blocking diagnostics before uploading.
-* Save explicitly. PicoLume Studio warns when switching documents or closing with unsaved changes. There is no crash recovery.
+* The desktop **Receivers** panel scans attached hardware. Tagging records a prop number on the drive. Review every target before uploading. Studio checks receiver markers, rejects changes and duplicate IDs, and reads back each file. Only identified PicoLume serial ports are eligible for automatic reload. Eject any remaining drives in Windows and reconnect without CONFIG. The receiver ledger lives in the user config directory under `PicoLumeStudio`. No hardware is required for export.
+* The v3 format supports 224 prop IDs and 512 events. The standard receiver firmware selects IDs 1–20. Use **18-prop light check** to test RGB and each numbered prop. See the included manual for the test sequence. Beat Pulse uses a colored solid and a blackout per full count. Prism and Field Wipe split targets into up to eight position bands. Fix blocking diagnostics before uploading.
+* Save explicitly. PicoLume Studio warns when switching documents or closing with unsaved changes. **Recent & recovery** stores five local editing sessions after a short pause, with music. Desktop keeps a previous save for up to five projects in the user configuration directory under PicoLumeStudio/Recovery. Restored copies have no original save path. Browser recovery lives in IndexedDB on this site and device.
 
 ## Development
 
@@ -48,8 +48,8 @@ From this directory, use PowerShell with Node 24, npm, Go with toolchain selecti
 ./build-windows.ps1 -Install
 ```
 
-Subsequent builds use `./build-windows.ps1`. The script checks the frontend, builds the web assets, runs the Go tests, and packages the Windows executable. It selects Go 1.25.13 for the invocation. The installed Wails 2.13 CLI had a static analysis failure with Go 1.27.4. PicoLume Studio uses the Wails 2.11 library pinned in go.mod and a typed runtime adapter. The build skips redundant binding and embed generation.
+Use `./build-windows.ps1 -Package` to create a portable ZIP and SHA-256 checksum. See docs/BETA.md for the release checklist. Subsequent builds use `./build-windows.ps1`. The script checks the frontend, builds the web assets, runs the Go tests, and packages the Windows executable. It selects Go 1.25.13 for the invocation. The installed Wails 2.13 CLI had a static analysis failure with Go 1.27.4. PicoLume Studio uses the Wails 2.11 library pinned in go.mod and a typed runtime adapter. The build skips redundant binding and embed generation.
 
 For browser development, run `npm ci` and `npm run dev` in `frontend`. The web build supports project files, soundtrack playback and binary downloads. USB access requires desktop. Append `?simulate-receivers` to the development URL for a simulated receiver fleet.
 
-Run `npm run test:run` and `npm run build` in `frontend`, then `go test ./...` here. After intentional changes to Afterglow or compilation, regenerate the cross-language fixture with `npm run fixture` in `frontend`. Tests compare the exact SHA-256 of the browser and Go outputs. `npm run score` and `npm run icon` reproduce the bundled score and app artwork.
+Run `npm run test:run` and `npm run build` in `frontend`, then `go test ./...` here. After intentional changes to any demo or compilation, regenerate the cross-language fixture with `npm run fixture` in `frontend`. Tests compare the exact SHA-256 of the browser and Go outputs. `npm run score` and `npm run icon` reproduce the bundled score and app artwork.

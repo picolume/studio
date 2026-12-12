@@ -1,0 +1,367 @@
+{
+ "browserSHA256": "63ef4c0ca2128f4b361d7dd822c99ce1b25a8453e80f408996b4ebc641579796",
+ "expectedEventCount": 21,
+ "expectedByteSize": 2848,
+ "show": {
+  "profiles": [
+   {
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "ledCount": 164,
+    "ledType": 0,
+    "colorOrder": 0,
+    "brightnessCap": 64
+   }
+  ],
+  "events": [
+   {
+    "startMs": 2000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#0000ff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ]
+   },
+   {
+    "startMs": 1000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#00ff00",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ]
+   },
+   {
+    "startMs": 0,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ff0000",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ]
+   },
+   {
+    "startMs": 4000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffffff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1
+    ]
+   },
+   {
+    "startMs": 5000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffffff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     2
+    ]
+   },
+   {
+    "startMs": 6000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffffff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     3
+    ]
+   },
+   {
+    "startMs": 7000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffffff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     4
+    ]
+   },
+   {
+    "startMs": 8000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffffff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     5
+    ]
+   },
+   {
+    "startMs": 9000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffffff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     6
+    ]
+   },
+   {
+    "startMs": 10000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffffff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     7
+    ]
+   },
+   {
+    "startMs": 11000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffffff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     8
+    ]
+   },
+   {
+    "startMs": 12000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffffff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     9
+    ]
+   },
+   {
+    "startMs": 13000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffffff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     10
+    ]
+   },
+   {
+    "startMs": 14000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffffff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     11
+    ]
+   },
+   {
+    "startMs": 15000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffffff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     12
+    ]
+   },
+   {
+    "startMs": 16000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffffff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     13
+    ]
+   },
+   {
+    "startMs": 17000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffffff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     14
+    ]
+   },
+   {
+    "startMs": 18000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffffff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     15
+    ]
+   },
+   {
+    "startMs": 19000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffffff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     16
+    ]
+   },
+   {
+    "startMs": 20000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffffff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     17
+    ]
+   },
+   {
+    "startMs": 21000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffffff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     18
+    ]
+   }
+  ],
+  "cues": [
+   0,
+   4000,
+   10000,
+   16000
+  ]
+ }
+}

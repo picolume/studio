@@ -238,6 +238,17 @@ describe('legacy import', () => {
     ],
   };
 
+  it('does not turn the default profile into 224 performers', () => {
+    const { show } = importLegacyProject(
+      JSON.stringify({
+        ...legacy,
+        settings: { profiles: [{ id: 'p_default', ledCount: 164, assignedIds: '1-224' }] },
+        propGroups: [{ id: 'g_all', ids: '1-18' }],
+      }),
+    );
+    expect(show.performers).toHaveLength(18);
+    expect(show.performers.every((p) => p.profileId === 'p_default')).toBe(true);
+  });
   it('keeps clip times exact on a 120 BPM map', () => {
     const { show, notes } = importLegacyProject(JSON.stringify(legacy), ['audio/audio_x.mp3']);
     expect(show.lengthBeats).toBe(60);

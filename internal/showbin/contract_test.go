@@ -12,7 +12,13 @@ import (
 // the sample show (see frontend/scripts/write-contract-fixture.ts) and checks
 // that both sides agree on the result. Regenerate with `npm run fixture`.
 func TestTypeScriptContract(t *testing.T) {
-	data, err := os.ReadFile("testdata/sample_wire.json")
+	for _, name := range []string{"sample", "field", "check"} {
+		t.Run(name, func(t *testing.T) { compareWire(t, name) })
+	}
+}
+
+func compareWire(t *testing.T, name string) {
+	data, err := os.ReadFile("testdata/" + name + "_wire.json")
 	if err != nil {
 		t.Fatalf("missing fixture; run `npm run fixture` in frontend/: %v", err)
 	}

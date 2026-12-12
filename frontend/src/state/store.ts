@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { applyPatches, enablePatches, produce, produceWithPatches, type Draft, type Patch } from 'immer';
 import type { Id, Show } from '../core/model';
 import { openingShow } from '../core/studio';
+import { newId } from '../core/ids';
 import { compileShow, type CompileResult } from '../core/compile';
 
 enablePatches();
@@ -22,6 +23,7 @@ export interface Toast {
 }
 
 export interface EditorState {
+  sessionId: string;
   show: Show;
   filePath: string | null;
   sourceKind: SourceKind;
@@ -42,6 +44,7 @@ const MAX_HISTORY = 300;
 
 const initialShow = openingShow();
 export const useEditor = create<EditorState>()(() => ({
+  sessionId: newId('draft'),
   show: initialShow,
   filePath: null,
   sourceKind: 'sample',
@@ -127,15 +130,16 @@ export function redo(): string | null {
 }
 
 /** Replaces the whole document (open, new). Clears history. */
-export function loadDocument(show: Show, filePath: string | null, sourceKind: SourceKind) {
-  saved = JSON.stringify(show);
+export function loadDocument(show: Show, filePath: string | null, sourceKind: SourceKind, recovered = false) {
+  saved = recovered ? '' : JSON.stringify(show);
   set({
+    sessionId: newId('draft'),
     show,
     ui: { ...get().ui, pps: 1 },
     loop: { on: false, startBeat: 0, endBeat: show.lengthBeats },
     filePath,
     sourceKind,
-    dirty: false,
+    dirty: recovered,
     past: [],
     future: [],
     selection: { clipIds: [], trackId: null },

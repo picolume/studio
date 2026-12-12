@@ -133,6 +133,38 @@ export function starter(name: string, count: number, sections: number, bpm: numb
 
 export const fieldFile = 'audio/FieldLights.wav';
 
+export function lightCheck() {
+  const show = starter('18-prop light check', 18, 1, 60, 24);
+  show.subtitle = 'Red, green, blue. Then one second per prop, in ID order.';
+  show.profiles[0]!.brightnessCap = 64;
+  const all = show.tracks[0]!;
+  all.name = 'Color check';
+  const solid = (trackId: string, start: number, color: string) =>
+    show.clips.push({
+      trackId,
+      id: 'check' + start,
+      start,
+      length: 1,
+      effect: 'solid',
+      params: paramsFor('solid', { color }),
+    });
+  ['#ff0000', '#00ff00', '#0000ff'].forEach((color, i) => solid(all.id, i, color));
+  show.performers.forEach((p, i) => {
+    const id = 'prop' + p.propId,
+      name = 'Prop #' + p.propId;
+    show.groups.push({ id, name, performerIds: [p.id], color: '#62cdff' });
+    show.tracks.push({ ...all, id, name, groupId: id });
+    solid(id, 4 + i, '#ffffff');
+  });
+  show.marks = ['RGB', 'Props 1–6', 'Props 7–12', 'Props 13–18'].map((label, i) => ({
+    label,
+    id: 'm' + i,
+    beat: [0, 4, 10, 16][i]!,
+  }));
+  show.cues = { A: 'm0', B: 'm1', C: 'm2', D: 'm3' };
+  return show;
+}
+
 // Mirror the left three trios across midfield. Move each triangle as a unit.
 function fieldLightsDrill(show: Show) {
   const opening = show.drill[0]!.positions;

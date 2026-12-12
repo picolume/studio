@@ -3,7 +3,7 @@ import { effectDef, paramsFor } from '../core/effects';
 import { newId } from '../core/ids';
 import { importLegacyProject } from '../core/legacy';
 import { parseShow, serializeShow } from '../core/schema';
-import { afterglow, openingShow } from '../core/studio';
+import { afterglow, openingShow, lightCheck } from '../core/studio';
 import { tempoMapOf } from '../core/tempo';
 import { getBackend } from '../platform/backend';
 import { startClock, useAudio, type Clock } from './audio';
@@ -229,11 +229,11 @@ function reportError(action: string, e: unknown) {
   toast(`${action} failed. ${e instanceof Error ? e.message : String(e)}`, 'error');
 }
 
-export async function newSampleShow(sample: 'field' | 'band') {
+export async function newSampleShow(sample: 'field' | 'band' | 'test') {
   setPlaying(false);
   try {
     await backend.resetAudio();
-    const show = sample === 'band' ? afterglow() : openingShow();
+    const show = sample === 'band' ? afterglow() : sample === 'test' ? lightCheck() : openingShow();
     loadDocument(show, null, 'sample');
     set({
       playheadMs: sample === 'band' ? 15250 : 0,

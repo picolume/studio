@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { afterglow, openingShow, starter, shapes, placeSet } from './studio';
+import { afterglow, openingShow, starter, shapes, placeSet, lightCheck } from './studio';
 import { compileShow } from './compile';
 import { showBinary } from './binary';
 import { compose, phrases } from './phrases';
@@ -12,6 +12,19 @@ import { beginGesture, edit, loadDocument, redo, undo, useEditor } from '../stat
 import { produce } from 'immer';
 
 describe('PicoLume Studio', () => {
+  it('checks RGB, pauses, then lights only one prop each second in physical ID order', () => {
+    const show = lightCheck();
+    const { wire, diagnostics } = compileShow(show);
+    expect(diagnostics).toEqual([]);
+    expect(wire.events).toHaveLength(21);
+    expect(wire.cues).toEqual([0, 4000, 10000, 16000]);
+    expect(parseShow(serializeShow(show))).toEqual(show);
+    const events = wire.events.sort((a, b) => a.startMs - b.startMs);
+    expect(events.slice(0, 3).map((e) => e.color)).toEqual(['#ff0000', '#00ff00', '#0000ff']);
+    events
+      .slice(3)
+      .forEach((e, i) => expect(e).toMatchObject({ props: [i + 1], startMs: (4 + i) * 1000, durationMs: 1000 }));
+  });
   it('opens on an editable rainbow with one track and six independent trios', () => {
     const { show, playheadMs, selection, dirty } = useEditor.getState();
     expect(playheadMs).toBe(0);

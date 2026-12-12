@@ -113,9 +113,20 @@ export function importLegacyProject(json: string, audioNames: readonly string[] 
     if (Number.isInteger(n) && n >= 1 && n <= 224 && profiles.some((x) => x.id === v)) profileOf.set(n, v);
   }
 
-  // Performers: every prop that appears in a group or a profile.
-  const propIds = new Set<number>(profileOf.keys());
+  // Original Studio assigns the default profile to the entire address space,
+  // even for its 18-prop starter. Keep actual groups and explicit assignments.
+  const propIds = new Set<number>();
   for (const g of p.propGroups) for (const n of parseIdRange(g.ids)) propIds.add(n);
+  const grouped = propIds.size > 0;
+  for (const pr of p.settings.profiles) {
+    const ids = parseIdRange(pr.assignedIds);
+    if (grouped && ids.length === 224) continue;
+    for (const n of ids) propIds.add(n);
+  }
+  for (const key of [...Object.keys(p.settings.patch), ...Object.keys(p.settings.fieldLayout)]) {
+    const n = Number(key);
+    if (Number.isInteger(n) && n >= 1 && n <= 224) propIds.add(n);
+  }
   // Original Studio compiles unassigned props with the firmware defaults.
   if ([...propIds].some((n) => !profileOf.has(n))) {
     let id = 'legacy-default';

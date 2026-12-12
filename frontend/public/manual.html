@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PicoLume Studio · Field guide</title>
+<style>
+:root{color-scheme:dark;font:16px/1.6 "Segoe UI",system-ui,sans-serif;color:#d6d9e7;background:#14151b}
+body{margin:0 auto;max-width:780px;padding:clamp(16px,4vw,40px)}
+header{padding:26px 0 12px;background:radial-gradient(ellipse at right,#4b386742,transparent 70%)}
+h1,h2,h3,strong{color:#f8f8ff;line-height:1.22}h1{font-size:clamp(32px,6vw,52px);letter-spacing:-.04em;margin:14px 0}
+h2{font-size:24px;letter-spacing:-.02em;margin:0 0 12px}
+small,nav a{color:#c4acff;font-weight:600}small{text-transform:uppercase;letter-spacing:.14em}
+nav{display:flex;gap:8px 20px;flex-wrap:wrap;padding-bottom:12px}
+nav a{text-underline-offset:5px}section{border-top:1px solid #363644;padding:24px 0 12px}
+ol,ul{padding-left:22px}li{padding:0 0 9px 5px}li::marker{color:#b398ff;font-weight:700}
+kbd,code{font: .91em ui-monospace,Consolas,monospace;color:#ddd0ff;background:#292738;padding:2px 5px;border-radius:4px}
+aside{border-left:3px solid #5eddb6;padding:10px 14px;background:#1b2629;margin:16px 0}
+.bars{display:flex;gap:5px;height:38px;align-items:center}.bars i{width:5px;border-radius:3px;background:linear-gradient(#f3aa45,#fd61b4,#915dff,#51d7fd);height:65%}
+.bars i:nth-child(3n+2){height:100%}.bars i:nth-child(3n){margin-right:10px}
+@media print{*{color:#181818!important;background:white!important}body{font-size:11pt}nav,.bars{display:none}section{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+<div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<p><small>PicoLume Studio &nbsp; / &nbsp; 0.3 beta</small></p>
+<h1>From first beat to field</h1>
+<p>Start with six trios, shape the light around your music and check every prop before rehearsal.</p>
+</header>
+<nav><a href="#edit">First show</a><a href="#move">Formation</a><a href="#files">Save &amp; restore</a><a href="#check">Light check</a><a href="#usb">Receivers</a></nav>
+<section id="edit">
+<h2>01 &nbsp; Make the starter yours</h2>
+<ol>
+<li>Press <kbd>Space</kbd> to play Field Lights. The 32-second score runs at 120 BPM. Scrub to a color change, then click a prop to see its active clip. Choose <strong>LED strips</strong> for a close view. The sun toggles the field glow.</li>
+<li>Open the menu beside the show name. <strong>New show</strong> gives you the same 18 positions with an empty timeline. <strong>18-prop starter</strong> brings back the example.</li>
+<li>Choose <strong>Soundtrack</strong> to import music. Set the tempo, scrub to the first downbeat and choose <strong>Beat one is at the playhead</strong>. Check the suggested tempo by tapping along. Fit the length after adjusting tempo.</li>
+<li>Drag an effect from <strong>Effects</strong> to the timeline. Drag its edges to trim. Hold <kbd>Alt</kbd> to bypass snapping or <kbd>Shift</kbd> to select several clips. Undo with <kbd>Ctrl Z</kbd>.</li>
+<li>Add a track with <strong>+</strong> and target a trio. Put that track above All props. The top active track wins. On one track the latest start wins. Solo and hide affect the preview only.</li>
+</ol>
+</section>
+<section id="move">
+<h2>02 &nbsp; Shape the formation</h2>
+<p>In <strong>Formation</strong>, choose a beat and drag a prop or choose a shape. Shift-click to move a group. Set the move counts to control how long it takes to arrive. Use <strong>Import drill</strong> to match coordinates to performer labels.</p>
+<p>Prism and Field Wipe use positions at the start of each clip. In <strong>Show settings</strong>, map marks to remote cues A–D. Try each cue in <strong>Rehearse</strong>. Press <kbd>F</kbd> for the field alone and <kbd>Esc</kbd> to return.</p>
+</section>
+<section id="files">
+<h2>03 &nbsp; Save your work</h2>
+<p><kbd>Ctrl S</kbd> saves an editable <code>.lum</code> with music. The browser downloads a copy. <strong>Export</strong> writes <code>show.bin</code> for the lights. Keep the project for future edits. Music and drill stay in Studio.</p>
+<p><strong>Recent &amp; recovery</strong> holds five local edit sessions, including music. Studio captures committed edits after a short pause. Desktop also keeps a previous save for up to five projects. Restore opens a copy. Save it under a new name. Clearing site data removes browser copies.</p>
+<aside>Keep original Studio projects. Imported music clips play together as one mix. Mixes over 20 minutes need a replacement recording for preview. Check any import notices, field spacing, cues and unsupported effects before saving a converted copy.</aside>
+</section>
+<section id="check">
+<h2>04 &nbsp; Run the 18-prop light check</h2>
+<p>Choose <strong>18-prop light check</strong> in the project menu. This opens a separate example at reduced brightness. Check the strip type, LED count, color order and brightness limit in <strong>Roster &amp; hardware</strong> against your actual props before use. Start with one receiver.</p>
+<ul>
+<li><strong>Cue A · 0 seconds</strong> &nbsp; All props turn red, green and blue for one second each, followed by one second of darkness.</li>
+<li><strong>Cue B · 4 seconds</strong> &nbsp; Props 1 through 6 light white in order, one per second.</li>
+<li><strong>Cue C · 10 seconds</strong> &nbsp; Props 7 through 12 follow.</li>
+<li><strong>Cue D · 16 seconds</strong> &nbsp; Props 13 through 18 finish, then the lights go dark.</li>
+</ul>
+<p>If two light together, check the physical IDs. If the colors appear out of order, check the strip profile. Reopen and upload your actual show after testing.</p>
+</section>
+<section id="usb">
+<h2>05 &nbsp; Load the receivers</h2>
+<ol>
+<li>Use <strong>Export</strong> to review warnings and the 512-event limit. The reference firmware selects IDs 1–20. Larger groups need compatible firmware even though the file format supports 224 IDs.</li>
+<li>In the Windows app, hold CONFIG while connecting a receiver. Open <strong>Receivers</strong>. Confirm its physical ID before tagging. Tags are inventory labels and do not change the ID on the hardware.</li>
+<li>Review every listed drive, including untagged ones. Upload replaces the lighting file on each listed receiver. A changed set of drives requires a fresh review. Studio verifies each file after writing.</li>
+<li>For drives still mounted, eject in Windows and reconnect without holding CONFIG. Generic Pico ports need this manual step. A verified file still needs a playback test. Check colors, cue starts and end timing on the field.</li>
+</ol>
+<aside>The online editor exports the same receiver file. Use the Windows app for USB scanning and upload. Keep a known working project and binary available for rehearsal.</aside>
+</section>
+</body>
+</html>

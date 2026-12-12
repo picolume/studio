@@ -20,7 +20,7 @@ import (
 )
 
 // Version is the PicoLume Studio version reported to the UI.
-const Version = "0.1.0-dev"
+const Version = "0.3.0-beta.1"
 
 // App is the backend bound to the frontend. Its exported methods become
 // JavaScript functions under window.go.main.App.
@@ -29,9 +29,10 @@ const Version = "0.1.0-dev"
 // Show semantics (tempo, drill, effects, compiling to events) live in the
 // TypeScript core so the desktop app and the web build behave identically.
 type App struct {
-	ctx     context.Context
-	devices *device.Manager
-	ledger  *device.Ledger
+	ctx         context.Context
+	recoveryDir string
+	devices     *device.Manager
+	ledger      *device.Ledger
 	// audio holds the open show's audio files and serves them at audiostore.URLPrefix.
 	audio        *audiostore.Store
 	pendingAudio map[string][]byte
@@ -47,6 +48,9 @@ func NewApp() *App {
 		ledgerPath = filepath.Join(dir, "PicoLumeStudio", "receivers.json")
 	}
 	app := &App{devices: device.NewManager(), ledger: device.OpenLedger(ledgerPath), audio: audiostore.New()}
+	if ledgerPath != "" {
+		app.recoveryDir = filepath.Join(filepath.Dir(ledgerPath), "Recovery")
+	}
 	app.ResetAudio()
 	return app
 }
@@ -115,6 +119,10 @@ func (a *App) OpenProject() (*OpenResult, error) {
 	if err != nil || p == "" {
 		return nil, err
 	}
+	return a.openArchive(p)
+}
+
+func (a *App) openArchive(p string) (*OpenResult, error) {
 	arc, err := lumfile.Read(p)
 	if err != nil {
 		return nil, fmt.Errorf("could not open %s: %w", filepath.Base(p), err)
@@ -148,6 +156,9 @@ func (a *App) SaveProject(path string, showJSON string, isLegacySource bool) (st
 	audio, err := a.audioFor(showJSON)
 	if err != nil {
 		return "", err
+	}
+	if err := a.backupExisting(path); err != nil {
+		return "", fmt.Errorf("could not preserve the previous file. Use Save as with a new name. %w", err)
 	}
 	if err := lumfile.Write(path, showJSON, audio); err != nil {
 		return "", fmt.Errorf("could not save %s: %w", filepath.Base(path), err)

@@ -1,0 +1,26 @@
+name: Studio Windows beta
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.13'
+      - run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.11.0
+      - run: ./build-windows.ps1 -Install -Package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-windows
+          path: build/bin/*.zip*
+          if-no-files-found: error

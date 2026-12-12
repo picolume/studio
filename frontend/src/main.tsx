@@ -1,4 +1,5 @@
-import { notifyDirty } from './platform/backend';
+import { getBackend, notifyDirty } from './platform/backend';
+import { startRecovery } from './state/recovery';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useState } from 'react';
 import {
@@ -22,6 +23,9 @@ import {
   FileAudio,
   FileInput,
   HardDrive,
+  History,
+  BookOpen,
+  Lightbulb,
 } from 'lucide-react';
 import '@fontsource/jetbrains-mono/latin-400.css';
 import './ui/utility.css';
@@ -99,6 +103,10 @@ function Header() {
             <FolderOpen />
             Open show<kbd>Ctrl O</kbd>
           </button>
+          <button onClick={() => dialog('recovery')}>
+            <History />
+            Recent &amp; recovery
+          </button>
           <button onClick={() => cmd.saveProject()}>
             <Save />
             Save<kbd>Ctrl S</kbd>
@@ -125,7 +133,7 @@ function Header() {
             Import drill
           </button>
           <hr />
-          {(['field', 'band'] as const).map((sample) => (
+          {(['field', 'test', 'band'] as const).map((sample) => (
             <button
               key={sample}
               onClick={() =>
@@ -135,10 +143,18 @@ function Header() {
                 })
               }
             >
-              {sample === 'field' ? <Shapes /> : <FileAudio />}
-              {sample === 'field' ? '18-prop starter' : 'Full band demo'}
+              {sample === 'field' ? <Shapes /> : sample === 'test' ? <Lightbulb /> : <FileAudio />}
+              {sample === 'field'
+                ? '18-prop starter'
+                : sample === 'test'
+                  ? '18-prop light check'
+                  : 'Full band demo'}
             </button>
           ))}
+          <button onClick={() => dialog('manual')}>
+            <BookOpen />
+            Studio guide
+          </button>
           <button onClick={() => dialog('shortcuts')}>
             <Keyboard />
             Shortcuts<kbd>?</kbd>
@@ -296,6 +312,7 @@ function App() {
   const [height, resize] = useState(0);
   useEffect(() => {
     const stop = startAudioWatch(),
+      stopRecovery = startRecovery(getBackend()),
       end = startDeviceWatch();
     const sync = useEditor.subscribe((s, p) => {
       if (s.dirty !== p.dirty) notifyDirty(s.dirty);
@@ -310,6 +327,7 @@ function App() {
     window.addEventListener('beforeunload', leave);
     return () => {
       stop();
+      stopRecovery();
       end();
       sync();
       window.removeEventListener('keydown', key);

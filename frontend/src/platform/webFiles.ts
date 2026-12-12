@@ -3,7 +3,7 @@ import { demoFile, fieldFile } from '../core/studio';
 import { parseShow } from '../core/schema';
 import { importLegacyProject } from '../core/legacy';
 import { showBinary } from '../core/binary';
-import type { Backend } from './backend';
+import type { Backend, Draft } from './backend';
 
 const music = new Map<string, string>();
 function reset() {
@@ -33,10 +33,98 @@ const bundled = new Map([
   [fieldFile, './FieldLights.wav'],
 ]);
 const audioUrl = (file: string) => music.get(file) ?? bundled.get(file) ?? null;
+async function recordings(json: string) {
+  const { audio } = parseShow(json);
+  const files = new Map<string, Blob>();
+  if (audio) {
+    for (const file of new Set([audio.file, ...(audio.segments ?? []).map((p) => p.file)])) {
+      const url = audioUrl(file);
+      if (!url) throw Error('Relink the missing soundtrack first');
+      const response = await fetch(url);
+      if (!response.ok) throw Error('Cannot load soundtrack');
+      files.set(file, await response.blob());
+    }
+  }
+  return files;
+}
+
+// Keep metadata separate so browsing recent sessions never loads their recordings.
+function drafts<T>(
+  mode: IDBTransactionMode,
+  operation: (meta: IDBObjectStore, files: IDBObjectStore, done: (value: T) => void) => void,
+) {
+  return new Promise<T>((resolve, reject) => {
+    const open = indexedDB.open('PicoLumeStudio', 1);
+    open.onupgradeneeded = () => {
+      open.result.createObjectStore('recent', { keyPath: 'id' });
+      open.result.createObjectStore('projects');
+    };
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction(['recent', 'projects'], mode);
+      db.close();
+      let value: T;
+      tx.oncomplete = () => resolve(value);
+      tx.onabort = () => reject(tx.error ?? Error('Recovery storage unavailable'));
+      try {
+        operation(tx.objectStore('recent'), tx.objectStore('projects'), (v) => {
+          value = v;
+        });
+      } catch (e) {
+        tx.abort();
+        reject(e);
+      }
+    };
+  });
+}
+const latest = (a: Draft, b: Draft) => b.updated - a.updated;
 export const webFiles: Pick<
   Backend,
-  'openProject' | 'saveProject' | 'importAudio' | 'audioUrl' | 'exportShowBin' | 'resetAudio'
+  | 'openProject'
+  | 'saveProject'
+  | 'importAudio'
+  | 'audioUrl'
+  | 'exportShowBin'
+  | 'resetAudio'
+  | 'listDrafts'
+  | 'openDraft'
+  | 'saveDraft'
 > = {
+  listDrafts: () =>
+    drafts<Draft[]>('readonly', (meta, _, done) => {
+      const all = meta.getAll();
+      all.onsuccess = () => done(all.result.sort(latest));
+    }),
+  async saveDraft(id, json) {
+    const files = await recordings(json);
+    const name = parseShow(json).name;
+    return drafts<void>('readwrite', (meta, projects) => {
+      meta.put({ id, name, updated: Date.now() });
+      projects.put({ json, files }, id);
+      const all = meta.getAll();
+      all.onsuccess = () => {
+        for (const old of all.result.sort(latest).slice(5)) {
+          meta.delete(old.id);
+          projects.delete(old.id);
+        }
+      };
+    });
+  },
+  async openDraft(id) {
+    const copy = await drafts<{ json: string; files: Map<string, Blob> } | undefined>(
+      'readonly',
+      (_, projects, done) => {
+        const read = projects.get(id);
+        read.onsuccess = () => done(read.result);
+      },
+    );
+    if (!copy) throw Error('Recovery copy is unavailable');
+    parseShow(copy.json);
+    reset();
+    for (const [name, file] of copy.files) music.set(name, URL.createObjectURL(file));
+    return copy.json;
+  },
   resetAudio: async () => reset(),
   async openProject() {
     const f = await choose('.lum,.json');
@@ -70,21 +158,18 @@ export const webFiles: Pick<
     for (const [key, file] of files) music.set(key, URL.createObjectURL(file));
     return { path: null, json, kind, audioNames };
   },
-  async saveProject(_, json) {
+  async saveProject(_, json, legacy) {
     const show = parseShow(json);
     const entries: Record<string, Uint8Array> = { 'show.json': strToU8(json) };
-    if (show.audio) {
-      for (const file of new Set([show.audio.file, ...(show.audio.segments ?? []).map((p) => p.file)])) {
-        const url = audioUrl(file);
-        if (!url) throw Error('Relink the missing soundtrack first');
-        const response = await fetch(url);
-        if (!response.ok) throw Error('Cannot load soundtrack');
-        entries[file] = new Uint8Array(await response.arrayBuffer());
-      }
-    }
+    const files = await recordings(json);
+    if (files.size > 99 || entries['show.json']!.length > 10 * 1024 ** 2)
+      throw Error('Project exceeds the Studio file limits');
+    for (const [name, file] of files) entries[name] = new Uint8Array(await file.arrayBuffer());
+    const bytes = zipSync(entries, { level: 0 });
+    if (bytes.length > 500 * 1024 ** 2) throw Error('Project exceeds 500 MB');
     return download(
-      (show.name.replace(/[^a-z0-9 _.-]/gi, '-') || 'Show') + '.lum',
-      zipSync(entries, { level: 0 }),
+      (show.name.replace(/[^a-z0-9 _.-]/gi, '-') || 'Show') + (legacy ? ' (converted)' : '') + '.lum',
+      bytes,
     );
   },
   async exportShowBin(wire) {

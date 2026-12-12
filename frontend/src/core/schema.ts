@@ -3,6 +3,10 @@ import { CUE_SLOTS, MAX_PROP_ID, SCHEMA_VERSION, type Show } from './model';
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a #RRGGBB color');
 const id = z.string().min(1);
+const audioFile = z
+  .string()
+  .regex(/^audio\/[^/\\]+$/)
+  .refine((file) => !file.includes('..'), 'invalid soundtrack entry');
 const beat = z.number().finite().min(0);
 const point = z.object({ x: z.number().finite(), y: z.number().finite() });
 
@@ -68,13 +72,13 @@ export const showSchema = z
     ),
     audio: z
       .object({
-        file: z.string(),
+        file: audioFile,
         name: z.string(),
         offsetMs: z.number().finite(),
         segments: z
           .array(
             z.object({
-              file: z.string().min(1),
+              file: audioFile,
               startMs: z.number().finite().nonnegative(),
               durationMs: z.number().finite().positive(),
               volume: z.number().min(0).max(1),

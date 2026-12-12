@@ -1,5 +1,8 @@
 import { estimateBpm } from '../core/pulse';
-import { useState, useRef, useMemo } from 'react';
+import { useState, useRef, useMemo, useEffect } from 'react';
+import type { Draft } from '../platform/backend';
+import { parseShow } from '../core/schema';
+import { guard } from './session';
 import { Download, Usb, X, Plus, Trash2, Music, CheckCircle2, Flag, Timer, Users } from 'lucide-react';
 import { compiled, edit, loadDocument, useEditor, toast } from '../state/store';
 import { getBackend } from '../platform/backend';
@@ -449,7 +452,63 @@ const keys = [
   ['Open / save', 'Ctrl O / S'],
   ['Export', 'Ctrl E'],
 ];
+function Recovery() {
+  const [items, setItems] = useState<Draft[] | null>(null);
+  const [error, setError] = useState(false);
+  const backend = getBackend();
+  useEffect(() => {
+    void backend
+      .listDrafts()
+      .then(setItems)
+      .catch(() => setError(true));
+  }, [backend]);
+  async function restore(id: string) {
+    try {
+      cmd.setPlaying(false);
+      const json = await backend.openDraft(id);
+      loadDocument(parseShow(json), null, 'next', true);
+      mode('Sequence');
+      dialog(null);
+      toast('Opened a recovery copy. Save it as a new .lum project.');
+    } catch (e) {
+      toast('Could not restore this copy. ' + String(e), 'error');
+    }
+  }
+  return (
+    <>
+      <p>
+        Studio keeps the last five edited sessions on this device.{' '}
+        {backend.kind === 'desktop'
+          ? 'Previous saves are also kept for up to five projects.'
+          : 'Clearing site data removes browser copies.'}{' '}
+        Restore opens a separate copy.
+      </p>
+      {error ? (
+        <p className="warning">Recovery storage unavailable. Save your work as a .lum file.</p>
+      ) : !items ? (
+        <p>Loading…</p>
+      ) : !items.length ? (
+        <p>Make an edit and pause for a few seconds to create your first copy.</p>
+      ) : (
+        items.map((d) => (
+          <div className="between key" key={d.id}>
+            <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+              <b>{d.name || 'Untitled'}</b>
+              <div style={{ fontSize: 12, color: 'var(--fg-2)' }}>
+                {d.id.startsWith('backup_') ? 'Previous save' : 'Autosave'} ·{' '}
+                {new Date(d.updated).toLocaleString()}
+              </div>
+            </div>
+            <button onClick={() => guard(() => void restore(d.id))}>Restore</button>
+          </div>
+        ))
+      )}
+    </>
+  );
+}
 const titles = {
+  recovery: 'Recent & recovery',
+  manual: 'PicoLume Studio guide',
   new: 'New show',
   project: 'Show settings',
   music: 'Soundtrack',
@@ -470,6 +529,7 @@ export function Dialogs() {
       }}
     >
       <dialog
+        style={d === 'manual' ? { width: 'min(940px,95vw)' } : undefined}
         role="dialog"
         open
         aria-label={titles[d]}
@@ -484,7 +544,15 @@ export function Dialogs() {
           </Btn>
         </div>
         <div className="dialogBody">
-          {d === 'project' ? (
+          {d === 'manual' ? (
+            <iframe
+              title="Studio guide"
+              style={{ border: 0, width: '100%', height: '70vh' }}
+              src="./manual.html"
+            />
+          ) : d === 'recovery' ? (
+            <Recovery />
+          ) : d === 'project' ? (
             <Project />
           ) : d === 'new' ? (
             <NewShow />

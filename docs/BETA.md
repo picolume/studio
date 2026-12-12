@@ -1,0 +1,18 @@
+# PicoLume Studio 0.3 beta 1
+
+Extract the ZIP to a new folder. Run PicoLumeStudio.exe on Windows x64 with WebView2 installed. Open manual.html for the field guide. Keep the previous executable and your original show files. This local build is unsigned.
+
+## Rehearsal checklist
+
+- Open Field Lights. Play the 32-second score, check the last chord against the return to trios and try cues A through D.
+- Edit a clip and wait three seconds. Open Recent & recovery and restore the edit. Save to a new file. Close Studio, reopen the saved project and confirm music, colors, formations and cues.
+- Open a copy of an older project. Check every import notice. Compare props, effect order, timing, cues and music with the original. Check the field spacing since the original stores pixel coordinates. Save under a different name.
+- Choose 18-prop light check and verify the profile on a single receiver. Check RGB and one second of white for the assigned ID. Check the manual eject path on generic USB ports. Power cycle the receiver and verify playback again.
+- Repeat with a small group, then all 18. Confirm all IDs, all four cues, event timing and absence of drift through a full run. Load the actual performance sequence afterward and verify it again.
+- Keep the previous known working show.bin. To roll back, reopen the previous app with an original project and load that binary onto the receivers. The previous app cannot open the new project layout.
+
+## Release criteria
+
+Before making this the default download, record the Windows version, receiver firmware, strip profiles and results of the physical tests above. Confirm the package on a clean Windows installation. Compare representative original project files. Verify the website preview, download destination, source distribution and signing plan. Keep the prior release available during the transition.
+
+The automated tests compare exported bytes across desktop and web and simulate USB drives and serial ports. Physical playback, a clean Windows installation and deployment require separate verification.

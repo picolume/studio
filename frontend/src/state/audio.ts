@@ -166,11 +166,7 @@ export function startAudioWatch(): () => void {
   void load(useEditor.getState().show.audio);
   const unsub = useEditor.subscribe((s, prev) => {
     const file = s.show.audio?.file ?? null;
-    if (
-      file !== (prev.show.audio?.file ?? null) ||
-      (s.show !== prev.show && !s.dirty && !s.past.length && !s.future.length)
-    )
-      void load(s.show.audio);
+    if (file !== (prev.show.audio?.file ?? null) || s.sessionId !== prev.sessionId) void load(s.show.audio);
   });
   return () => {
     unsub();

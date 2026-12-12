@@ -16,7 +16,15 @@ export interface OpenedProject {
   audioNames: string[];
 }
 
+export interface Draft {
+  id: string;
+  name: string;
+  updated: number;
+}
 export interface Backend {
+  listDrafts(): Promise<Draft[]>;
+  saveDraft(id: string, json: string): Promise<void>;
+  openDraft(id: string): Promise<string>;
   readonly kind: 'desktop' | 'web';
   resetAudio(): Promise<void>;
   openProject(): Promise<OpenedProject | null>;
@@ -57,6 +65,9 @@ export interface UploadResult {
 
 /** Shape of the Wails bindings for main.App (see app.go). */
 interface WailsApp {
+  ListDrafts(): Promise<Draft[]>;
+  SaveDraft(id: string, json: string): Promise<void>;
+  OpenDraft(id: string): Promise<{ json: string }>;
   SetDirty(value: boolean): Promise<void>;
   AcceptAudio(): Promise<void>;
   ResetAudio(): Promise<void>;
@@ -107,6 +118,14 @@ async function call<T>(p: Promise<T>): Promise<T> {
 
 const desktop = (app: WailsApp): Backend => ({
   kind: 'desktop',
+  listDrafts: () => call(app.ListDrafts()),
+  saveDraft: (id, json) => call(app.SaveDraft(id, json)),
+  async openDraft(id) {
+    const { json } = await call(app.OpenDraft(id));
+    parseShow(json);
+    await call(app.AcceptAudio());
+    return json;
+  },
   resetAudio: () => call(app.ResetAudio()),
   async openProject() {
     const r = await call(app.OpenProject());

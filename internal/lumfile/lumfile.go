@@ -144,6 +144,9 @@ func readLimited(f *zip.File, limit int64) ([]byte, error) {
 
 // Write saves a PicoLume Studio archive atomically (temp file, then rename).
 func Write(p string, showJSON string, audio map[string][]byte) error {
+	if len(audio)+1 > MaxEntries {
+		return errors.New("too many audio files for one project")
+	}
 	if len(showJSON) > MaxJSONBytes {
 		return errors.New("show is larger than 10 MB")
 	}
@@ -157,8 +160,11 @@ func Write(p string, showJSON string, audio map[string][]byte) error {
 		return err
 	}
 	for name, b := range audio {
+		if len(b) > MaxAudioFileBytes || buf.Len()+len(b) > MaxArchiveBytes {
+			return errors.New("project or music exceeds the archive size limit")
+		}
 		clean := path.Clean(strings.ReplaceAll(name, "\\", "/"))
-		if !strings.HasPrefix(clean, "audio/") || strings.Contains(clean, "..") {
+		if !strings.HasPrefix(clean, "audio/") || clean != name || strings.Contains(clean, "..") {
 			return fmt.Errorf("audio entry %q must be under audio/", name)
 		}
 		// Audio is already compressed; store it.
@@ -173,14 +179,26 @@ func Write(p string, showJSON string, audio map[string][]byte) error {
 	if err := zw.Close(); err != nil {
 		return err
 	}
+	if buf.Len() > MaxArchiveBytes {
+		return errors.New("project exceeds 500 MB")
+	}
+	return WriteBytes(p, buf.Bytes())
+}
 
+// WriteBytes commits an archive or backup only once its contents have been flushed.
+func WriteBytes(p string, data []byte) error {
 	dir := filepath.Dir(p)
 	tmp, err := os.CreateTemp(dir, ".lum-*.tmp")
 	if err != nil {
 		return err
 	}
 	tmpName := tmp.Name()
-	if _, err := tmp.Write(buf.Bytes()); err != nil {
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		os.Remove(tmpName)
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
 		tmp.Close()
 		os.Remove(tmpName)
 		return err
@@ -194,4 +212,19 @@ func Write(p string, showJSON string, audio map[string][]byte) error {
 		return err
 	}
 	return nil
+}
+
+// Manifest reads only the editable show metadata when listing recovery files.
+func Manifest(p string) ([]byte, error) {
+	zr, err := zip.OpenReader(p)
+	if err != nil {
+		return nil, err
+	}
+	defer zr.Close()
+	for _, f := range zr.File {
+		if f.Name == "show.json" {
+			return readLimited(f, MaxJSONBytes)
+		}
+	}
+	return nil, errors.New("choose a new file name to preserve this older project")
 }

@@ -10,25 +10,27 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileShow } from '../src/core/compile';
-import { afterglow } from '../src/core/studio';
+import { afterglow, openingShow, lightCheck } from '../src/core/studio';
 import { showBinary } from '../src/core/binary';
 import { createHash } from 'node:crypto';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const out = resolve(here, '../../internal/showbin/testdata/sample_wire.json');
-const r = compileShow(afterglow());
-mkdirSync(dirname(out), { recursive: true });
-writeFileSync(
-  out,
-  JSON.stringify(
-    {
-      browserSHA256: createHash('sha256').update(showBinary(r.wire)).digest('hex'),
-      expectedEventCount: r.eventCount,
-      expectedByteSize: r.byteSize,
-      show: r.wire,
-    },
-    null,
-    1,
-  ) + '\n',
-);
-console.log(`Wrote ${r.eventCount} events (${r.byteSize} bytes) to ${out}`);
+for (const [key, make] of Object.entries({ sample: afterglow, field: openingShow, check: lightCheck })) {
+  const out = resolve(here, '../../internal/showbin/testdata/' + key + '_wire.json');
+  const r = compileShow(make());
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(
+    out,
+    JSON.stringify(
+      {
+        browserSHA256: createHash('sha256').update(showBinary(r.wire)).digest('hex'),
+        expectedEventCount: r.eventCount,
+        expectedByteSize: r.byteSize,
+        show: r.wire,
+      },
+      null,
+      1,
+    ) + '\n',
+  );
+  console.log(`Wrote ${r.eventCount} events (${r.byteSize} bytes) to ${out}`);
+}
