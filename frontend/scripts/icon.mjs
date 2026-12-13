@@ -1,9 +1,6 @@
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { Resvg } from '@resvg/resvg-js';
-const src = readFileSync(new URL('../public/studio.svg', import.meta.url), 'utf8');
-const svg = src
-  .replace('0 0 40 40', '-4 -4 48 48')
-  .replace('<defs>', '<rect x="-4" y="-4" width="48" height="48" rx="10" fill="#16141f"/><defs>');
+const svg = readFileSync(new URL('../public/studio.svg', import.meta.url), 'utf8');
 const dir = new URL('../../build/', import.meta.url);
 mkdirSync(new URL('windows/', dir), { recursive: true });
 const png = (size) => new Resvg(svg, { fitTo: { mode: 'width', value: size } }).render().asPng();
