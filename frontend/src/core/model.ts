@@ -124,6 +124,8 @@ export interface Show {
   /** Remote cue buttons, each pointing at a rehearsal mark ID. */
   cues: Record<CueSlot, Id | null>;
   profiles: HardwareProfile[];
+  /** Original Studio applied a profile even to addresses absent from the roster. */
+  legacyDefaultProfileId?: Id;
   sections: Section[];
   performers: Performer[];
   groups: Group[];

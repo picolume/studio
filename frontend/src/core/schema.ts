@@ -43,6 +43,7 @@ export const showSchema = z
         brightnessCap: z.number().int().min(0).max(255),
       }),
     ),
+    legacyDefaultProfileId: id.optional(),
     sections: z.array(z.object({ id, name: z.string(), color: hex })),
     performers: z.array(
       z.object({

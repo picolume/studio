@@ -96,3 +96,22 @@ it('reproduces the original Studio binary across all 16 effects, track priority,
     'de39623519c00fc092ff63703a9526ff7af78836cb71f6bde87cd71fc4e455f5',
   );
 });
+
+it('preserves the original all-address profile through conversion without inventing performers', () => {
+  const original = JSON.parse(readFileSync('../internal/showbin/testdata/original_project.json', 'utf8'));
+  original.settings.profiles[0].assignedIds = '1-224';
+  const { show } = importLegacyProject(JSON.stringify(original));
+  expect(show.performers).toHaveLength(18);
+  const converted = parseShow(serializeShow(show));
+  // Captured from the original Go writer at af74189 with this profile assignment.
+  expect(
+    createHash('sha256')
+      .update(showBinary(compileShow(converted).wire))
+      .digest('hex'),
+  ).toEqual('cc15ef89bed0668e3c627682b12dd42ecb35ba2b00f10336db1b78caab861991');
+  converted.performers[17]!.propId = 224;
+  const profiles = compileShow(converted).wire.profiles;
+  expect(profiles[0]!.props).toContain(18);
+  expect(profiles[0]!.props).not.toContain(224);
+  expect(profiles[1]!.props).toContain(224);
+});

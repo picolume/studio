@@ -1,5 +1,5 @@
 import type { Clip, Hex, Id, Show } from './model';
-import { CUE_SLOTS } from './model';
+import { CUE_SLOTS, MAX_PROP_ID } from './model';
 import { EFFECTS } from './effects';
 import { positionAt } from './drill';
 import { isSweepDirection, bandOf, bandColor, FIELD_WIPE_BANDS } from './spatial';
@@ -310,11 +310,15 @@ export function compileShow(show: Show): CompileResult {
       performerIds: show.performers.filter((p) => p.propId == null).map((p) => p.id),
     });
   // --- profiles
+  const spareIds = show.legacyDefaultProfileId
+    ? Array.from({ length: MAX_PROP_ID }, (_, i) => i + 1).filter((id) => !byProp.has(id))
+    : [];
   const profiles: WireProfile[] = show.profiles
     .map((pr) => ({
       props: show.performers
         .filter((p) => p.profileId === pr.id && p.propId != null)
         .map((p) => p.propId!)
+        .concat(pr.id === show.legacyDefaultProfileId ? spareIds : [])
         .sort((a, b) => a - b),
       ledCount: pr.ledCount,
       ledType: pr.ledType,

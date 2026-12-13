@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>PicoLume Studio · Rehearsal player</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #090c18;
+        color: #f1f3ff;
+        font:
+          15px/1.35 system-ui,
+          sans-serif;
+        color-scheme: dark;
+      }
+      main {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+        height: 100dvh;
+        max-width: 1680px;
+        margin: auto;
+      }
+      header,
+      footer,
+      .view,
+      .transport,
+      .readout {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      header,
+      footer {
+        background: #161923;
+        padding: 14px 20px;
+      }
+      header {
+        border-bottom: 1px solid #313444;
+      }
+      .logo {
+        font-weight: 740;
+        color: #d1c1ff;
+        letter-spacing: -0.025em;
+      }
+      .name {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+      }
+      h1 {
+        margin: 0;
+        font-size: 17px;
+        line-height: 1.45;
+      }
+      h1,
+      #detail,
+      .cue span,
+      #move {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      #detail,
+      .cue small {
+        font-size: 12px;
+        color: #a8aec7;
+      }
+      button,
+      select {
+        border: 1px solid #3d4256;
+        background: #202534;
+        color: inherit;
+        border-radius: 9px;
+        font: inherit;
+        font-weight: 550;
+        padding: 9px 13px;
+        cursor: pointer;
+        min-height: 40px;
+      }
+      button:hover,
+      select:hover {
+        border-color: #c1a9ff;
+      }
+      button[aria-pressed='true'],
+      button[aria-current='true'] {
+        background: #332a51;
+        border-color: #b29af6;
+        color: #ddcfff;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: progress;
+      }
+      :focus-visible {
+        outline: 3px solid #73ecff;
+        outline-offset: 2px;
+      }
+      .field {
+        position: relative;
+        flex: 1;
+        min-height: 210px;
+      }
+      canvas {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+      }
+      .view,
+      .readout {
+        position: absolute;
+        left: 14px;
+        right: 14px;
+        justify-content: space-between;
+      }
+      .view {
+        top: 12px;
+      }
+      .view > * {
+        background: #101420e8;
+        font-size: 13px;
+        min-height: 34px;
+        padding: 6px 10px;
+      }
+      .readout {
+        bottom: 9px;
+        font-size: 13px;
+        font-weight: 580;
+        color: #cccfe4;
+      }
+      #count,
+      time,
+      .cue small {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      footer {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 14px;
+        border-top: 1px solid #303547;
+      }
+      .transport {
+        flex-wrap: wrap;
+      }
+      input[type='range'] {
+        flex: 1;
+        min-width: 60px;
+        accent-color: #bda6ff;
+        cursor: pointer;
+        height: 27px;
+        margin: 0;
+      }
+      #play {
+        color: #19172a;
+        background: #bca5ff;
+        font-weight: 720;
+        width: 91px;
+      }
+      #marks {
+        display: flex;
+        gap: 9px;
+        overflow-x: auto;
+        padding: 4px;
+        margin: -4px;
+        scrollbar-width: thin;
+      }
+      .cue {
+        flex: 1 0 112px;
+        min-width: 0;
+        text-align: left;
+        display: grid;
+        gap: 3px;
+        font-size: 14px;
+      }
+      .cue small {
+        font-weight: 450;
+      }
+      #status {
+        margin: 0;
+        color: #fdcc8f;
+        font-size: 13px;
+      }
+      #status:empty {
+        display: none;
+      }
+      @media (max-width: 700px) {
+        header,
+        footer {
+          padding: 10px 12px;
+        }
+        .logo {
+          display: none;
+        }
+        .transport {
+          gap: 8px;
+        }
+        .transport > * {
+          font-size: 13px;
+        }
+        button,
+        select {
+          padding: 7px 9px;
+        }
+        #play {
+          width: 70px;
+        }
+        #seek {
+          order: -1;
+          flex-basis: 100%;
+        }
+        time {
+          margin-right: auto;
+        }
+        .cue {
+          flex-basis: 92px;
+          font-size: 13px;
+        }
+        #marks {
+          gap: 6px;
+        }
+        footer {
+          gap: 9px;
+        }
+      }
+      @media (max-width: 450px) {
+        .transport {
+          gap: 5px;
+        }
+        button,
+        select {
+          padding: 6px 7px;
+        }
+        #play {
+          width: 58px;
+        }
+        #total {
+          display: none;
+        }
+        .cue {
+          flex-basis: 77px;
+        }
+      }
+      @media (max-height: 470px) {
+        header,
+        footer {
+          padding: 5px 10px;
+          gap: 6px;
+        }
+        #detail,
+        .cue small {
+          display: none;
+        }
+        .field {
+          min-height: 156px;
+        }
+        .cue {
+          min-height: 30px;
+          padding: 6px 9px;
+        }
+        .transport > * {
+          font-size: 12px;
+          min-height: 30px;
+          padding: 5px 8px;
+        }
+        #seek {
+          flex-basis: auto;
+          order: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span class="logo">PicoLume Studio</span>
+        <div class="name">
+          <h1 id="show">Rehearsal player</h1>
+          <div id="detail"></div>
+        </div>
+        <input id="file" type="file" accept=".zip,.lum" hidden />
+        <button id="open" title="Choose a rehearsal ZIP or .lum project">Open show</button>
+      </header>
+      <div class="field">
+        <canvas aria-label="Prop lighting and formations"></canvas>
+        <div class="view">
+          <select id="view" aria-label="Camera">
+            <option>Stadium</option>
+            <option>Overhead</option>
+            <option value="Strips">LED strips</option>
+          </select>
+          <button id="labels" aria-pressed="false">Labels</button>
+        </div>
+        <div class="readout"><span id="move"></span><span id="count"></span></div>
+      </div>
+      <footer>
+        <p role="status" id="status"></p>
+        <div class="transport">
+          <button id="play">Play</button>
+          <time><span id="now"></span><span id="total"></span></time>
+          <input type="range" id="seek" min="0" step="1" value="0" aria-label="Show time" />
+          <select id="rate" aria-label="Speed">
+            <option value="0.5">½×</option>
+            <option value="0.75">¾×</option>
+            <option value="1" selected>1×</option>
+          </select>
+          <button id="loop" aria-pressed="false">Loop</button>
+          <button id="mute" aria-pressed="false">Mute</button>
+        </div>
+        <div id="marks" aria-label="Rehearsal marks"></div>
+      </footer>
+    </main>
+    <noscript>Enable JavaScript to use the rehearsal player.</noscript>
+    <script id="score" type="application/octet-stream">
+      DEMO_WAV
+    </script>
+    <script>
+      /*PLAYER*/
+    </script>
+  </body>
+</html>

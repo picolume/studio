@@ -118,11 +118,19 @@ export function importLegacyProject(json: string, audioNames: readonly string[] 
   const propIds = new Set<number>();
   for (const g of p.propGroups) for (const n of parseIdRange(g.ids)) propIds.add(n);
   const grouped = propIds.size > 0;
+  let legacyDefaultProfileId: string | undefined;
   for (const pr of p.settings.profiles) {
     const ids = parseIdRange(pr.assignedIds);
-    if (grouped && ids.length === 224) continue;
+    if (grouped && ids.length === 224) {
+      legacyDefaultProfileId = pr.id;
+      continue;
+    }
     for (const n of ids) propIds.add(n);
   }
+  if (legacyDefaultProfileId)
+    notes.push(
+      'The original all-address profile still applies to unused prop IDs. Roster assignments take priority.',
+    );
   for (const key of [...Object.keys(p.settings.patch), ...Object.keys(p.settings.fieldLayout)]) {
     const n = Number(key);
     if (Number.isInteger(n) && n >= 1 && n <= 224) propIds.add(n);
@@ -255,6 +263,7 @@ export function importLegacyProject(json: string, audioNames: readonly string[] 
     marks,
     cues,
     profiles,
+    ...(legacyDefaultProfileId ? { legacyDefaultProfileId } : {}),
     sections: [],
     performers,
     groups,

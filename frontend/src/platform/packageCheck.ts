@@ -2,7 +2,54 @@ import { getBackend } from './backend';
 import { serializeShow, parseShow } from '../core/schema';
 import { useAudio } from '../state/audio';
 import { useEditor, compiled } from '../state/store';
-import { rehearsal, type Rehearsal } from '../core/rehearsal';
+import { rehearsal, projectArchive, rehearsalArchive, type Rehearsal } from '../core/rehearsal';
+import { lightCheck } from '../core/studio';
+
+// Load the self-contained player without a web server or access to receivers.
+async function checkPlayer() {
+  const frame = document.createElement('iframe');
+  frame.width = '375';
+  frame.height = '664';
+  frame.srcdoc = await (await fetch('./player.html')).text();
+  document.body.append(frame);
+  try {
+    for (let i = 0; i < 50; i++) {
+      const doc = frame.contentDocument;
+      if (doc?.getElementById('detail')?.textContent?.includes('Music ready')) {
+        const marks = doc.querySelectorAll<HTMLButtonElement>('#marks button');
+        if (marks.length !== 4 || doc.documentElement.scrollWidth > frame.clientWidth)
+          throw Error('Player layout or markers failed');
+        marks[2]!.click();
+        if (
+          doc.getElementById('now')?.textContent !== '0:16' ||
+          doc.getElementById('count')?.textContent !== 'Bar 9 · 1'
+        )
+          throw Error('Player cue timing failed');
+        const sample = lightCheck();
+        const pack = await rehearsal(sample, compiled(sample));
+        const zip = await rehearsalArchive(pack, projectArchive(pack.manifest, {}));
+        const selection = new DataTransfer();
+        selection.items.add(new File([new Uint8Array(zip)], pack.name));
+        const input = doc.getElementById('file') as HTMLInputElement;
+        input.files = selection.files;
+        input.dispatchEvent(new Event('change'));
+        for (let attempt = 0; attempt < 20; attempt++) {
+          if (
+            doc.getElementById('show')?.textContent === sample.name &&
+            doc.getElementById('detail')?.textContent?.includes('Lighting verified')
+          )
+            return;
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        throw Error('Offline player could not verify rehearsal ZIP');
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    throw Error('Player could not load music');
+  } finally {
+    frame.remove();
+  }
+}
 
 type Probe = {
   ProjectPath(): Promise<string>;
@@ -62,6 +109,7 @@ export async function checkPackage(probe: Probe) {
     const audio = useAudio.getState();
     if (audio.status !== 'ready' || Math.round(audio.peaks?.durationMs ?? 0) !== 32000)
       throw Error(audio.error ?? 'Soundtrack failed to decode');
+    await checkPlayer();
     await probe.Finish('');
   } catch (e) {
     await probe.Finish(String(e));

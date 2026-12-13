@@ -824,6 +824,9 @@ function HardwareTab({ show }: { show: Show }) {
                           change('Rename hardware', (d) => updateProfile(d, p.id, { name: v }));
                       }}
                     />
+                    {p.id === show.legacyDefaultProfileId && (
+                      <div style={{ fontSize: 11, marginTop: 4 }}>Also used for unassigned IDs</div>
+                    )}
                   </td>
                   <td>{numField(p.id, 'ledCount', p.ledCount, 1, MAX_LEDS, 'LED count')}</td>
                   <td>

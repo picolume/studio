@@ -1,4 +1,4 @@
-# PicoLume Studio 0.3.0-beta.3
+# PicoLume Studio 0.3.0-beta.4
 
 Open **PicoLumeStudio.exe** from the extracted package or the local build/bin folder on Windows x64 with WebView2. The editor, fonts, and original demo scores run locally. No account, receiver, or development server is needed.
 
@@ -13,6 +13,8 @@ The six triangles run from prop 1 on the left to prop 18 on the right. Click **+
 Choose **New show** from the project menu for the same layout with an empty timeline. Change the performer or section counts to start with a different roster. **18-prop starter** reopens the example.
 
 ## Pack for rehearsal
+
+Open **player.html** in a modern browser for a standalone, offline rehearsal view. Use Open show for a rehearsal ZIP or a current .lum, then select a mark and press Play. The player follows the audio clock and includes half and three-quarter speed, section looping, labels, three camera views and the Field Lights example. Switching away pauses playback. Music changes pitch at reduced speed. The player previews all tracks as exported and does not edit projects or connect to receivers.
 
 Use **Open show** to open a rehearsal ZIP as an editable copy. On Windows, drop a .lum file or rehearsal ZIP onto PicoLumeStudio.exe in Explorer. Opening a pack compares the enclosed show.bin with a fresh compilation before switching shows. If it fails, extract Project.lum separately to investigate. Studio regenerates the run sheet from the project and ignores the supplied HTML.
 
@@ -53,6 +55,8 @@ PicoLume Studio has a new editor, field renderer, formation tools, phrase genera
 On Windows, **Recent & recovery** lists the last eight projects you opened or saved. A normal save checks for external changes before replacing your project. If another editor has saved the same file, use **Save as** and compare the two copies.
 
 ## Development
+
+For an independent conversion comparison, run `npm run check:migration -- "path/to/old.lum" "path/to/show.bin"` in frontend. Use a binary exported by the original Studio from that project. This checks an in-memory save and reopen, audio entry preservation and the complete receiver output.
 
 From a clean Studio Git checkout, run `./release-local.ps1 -Install` to build and test the Windows package, then collect it alongside the matching source ZIP, revision, guide, field checklist, samples and SHA-256 checksums under `build/bin/release`. This command does not publish anything. To rebuild from the source ZIP, extract it and run `./build-windows.ps1 -Install -Package` followed by `./test-package.ps1` with the tools below.
 

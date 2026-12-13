@@ -34,13 +34,15 @@ try {
         }
     } finally { $archive.Dispose() }
 
-    $files = @("build/bin/$name-windows-x64.zip", 'docs/BETA.md', 'frontend/public/manual.html')
+    $files = @("build/bin/$name-windows-x64.zip", 'docs/BETA.md', 'frontend/public/manual.html', 'frontend/dist/player.html','LICENSE.txt','THIRD-PARTY.txt')
     foreach ($demo in @('Field Lights','18-prop light check')) {
         $files += @("build/bin/rehearsal/$demo - Rehearsal.zip","build/bin/rehearsal/$demo - Run sheet.html")
     }
     Copy-Item -LiteralPath $files -Destination $out
     $revision = Join-Path $out 'REVISION.txt'
-    Set-Content -LiteralPath $revision -Encoding ascii -Value @("PicoLume Studio $version", "Git commit $commit", 'Windows x64, unsigned', 'See BETA.md for remaining field tests.')
+    $webAssets = Get-ChildItem -Path frontend/dist/assets/index-* -File | Where-Object { $_.Extension -in '.js','.css' }
+    $web = foreach ($asset in $webAssets) { "Studio asset $($asset.Name) $((Get-FileHash -LiteralPath $asset.FullName).Hash.ToLowerInvariant())" }
+    Set-Content -LiteralPath $revision -Encoding ascii -Value (@("PicoLume Studio $version", "Git commit $commit", 'Windows x64, unsigned', 'See BETA.md for remaining field tests.') + $web)
     $artifacts = @($src, $revision) + @($files | ForEach-Object { Join-Path $out (Split-Path -Leaf $_) })
     $checksums = foreach ($path in $artifacts) {
         $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()

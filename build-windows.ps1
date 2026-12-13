@@ -27,7 +27,7 @@ try {
         $version = (Get-Content -LiteralPath frontend/package.json -Raw | ConvertFrom-Json).version
         $name = "PicoLumeStudio-$version-windows-x64"
         $out = Join-Path $PSScriptRoot "build/bin/$name.zip"
-        $contents = @('build/bin/PicoLumeStudio.exe','frontend/public/manual.html','LICENSE.txt','README.md','docs/BETA.md','THIRD-PARTY.txt')
+        $contents = @('build/bin/PicoLumeStudio.exe','frontend/public/manual.html','frontend/dist/player.html','Verify-Studio.ps1','LICENSE.txt','README.md','docs/BETA.md','THIRD-PARTY.txt')
         Compress-Archive -LiteralPath $contents -DestinationPath $out -Force
         $hash = (Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash.ToLowerInvariant()
         Set-Content -LiteralPath "$out.sha256" -Encoding ascii -Value "$hash  $name.zip"

@@ -248,6 +248,7 @@ export function updateProfile(show: Show, id: Id, patch: Partial<Omit<HardwarePr
 }
 
 export function deleteProfile(show: Show, id: Id): void {
+  if (show.legacyDefaultProfileId === id) delete show.legacyDefaultProfileId;
   show.profiles = show.profiles.filter((p) => p.id !== id);
   for (const p of show.performers) if (p.profileId === id) p.profileId = null;
 }

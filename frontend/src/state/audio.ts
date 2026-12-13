@@ -1,3 +1,4 @@
+import { soundtrack } from '../core/soundtrack';
 import { create } from 'zustand';
 import { audioStartFor, computePeaks, type Peaks } from '../core/audio';
 import { getBackend } from '../platform/backend';
@@ -66,27 +67,6 @@ async function decode(file: string) {
   return context().decodeAudioData(await res.arrayBuffer());
 }
 
-async function soundtrack(ref: AudioRef, seq: number) {
-  if (!ref.segments?.length) return decode(ref.file);
-  const duration = Math.max(...ref.segments.map((p) => p.startMs + p.durationMs)) / 1000;
-  if (duration > 1200) throw new Error('Imported mixes over 20 minutes need a single replacement recording.');
-  const rate = 44100;
-  const mix = new OfflineAudioContext(2, Math.ceil(duration * rate), rate);
-  const files = new Map<string, AudioBuffer>();
-  for (const part of ref.segments) {
-    if (seq !== loadSeq) return null;
-    const decoded = files.get(part.file) ?? (await decode(part.file));
-    files.set(part.file, decoded);
-    const source = mix.createBufferSource(),
-      gain = mix.createGain();
-    source.buffer = decoded;
-    gain.gain.value = part.volume;
-    source.connect(gain).connect(mix.destination);
-    source.start(part.startMs / 1000, 0, part.durationMs / 1000);
-  }
-  return mix.startRendering();
-}
-
 async function load(ref: AudioRef | null) {
   const seq = ++loadSeq;
   stopSource();
@@ -98,7 +78,7 @@ async function load(ref: AudioRef | null) {
   const file = ref.file;
   useAudio.setState({ status: 'loading', file, peaks: null, error: null });
   try {
-    const decoded = await soundtrack(ref, seq);
+    const decoded = await soundtrack(ref, decode, () => seq !== loadSeq);
     if (seq !== loadSeq || !decoded) return;
     buffer = decoded;
     const channels = Array.from({ length: Math.min(2, decoded.numberOfChannels) }, (_, i) =>

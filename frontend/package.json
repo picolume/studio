@@ -1,15 +1,16 @@
 {
   "name": "picolume-studio",
   "private": true,
-  "version": "0.3.0-beta.3",
+  "version": "0.3.0-beta.4",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
     "icon": "node scripts/icon.mjs",
     "score": "node scripts/score.mjs",
     "samples": "vite-node scripts/rehearsal-samples.ts",
+    "check:migration": "vite-node scripts/check-migration.ts",
     "dev": "vite",
-    "build": "tsc --noEmit -p . && vite build",
+    "build": "tsc --noEmit -p . && vite build && node scripts/player.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest",
