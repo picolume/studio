@@ -226,10 +226,12 @@ export function addTrack() {
 
 export function undo() {
   const l = undoEdit();
+  if (get().playheadMs > lengthMs()) seekMs(lengthMs());
   toast(l ? `Undid ${l}` : 'Nothing to undo');
 }
 export function redo() {
   const l = redoEdit();
+  if (get().playheadMs > lengthMs()) seekMs(lengthMs());
   toast(l ? `Redid ${l}` : 'Nothing to redo');
 }
 

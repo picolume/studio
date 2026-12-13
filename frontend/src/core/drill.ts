@@ -41,7 +41,12 @@ export function transitionTiming(from: DrillSet, to: DrillSet, tempo: TempoMap) 
   };
 }
 
-export function countsForSeconds(from: DrillSet, to: DrillSet, tempo: TempoMap, seconds: number) {
+export function countsForSeconds(
+  from: Pick<DrillSet, 'beat'>,
+  to: Pick<DrillSet, 'beat'>,
+  tempo: TempoMap,
+  seconds: number,
+) {
   if (seconds <= 0) return 0;
   if (seconds >= (tempo.beatToMs(to.beat) - tempo.beatToMs(from.beat)) / 1000) return to.beat - from.beat;
   const start = tempo.msToBeat(tempo.beatToMs(to.beat) - seconds * 1000);

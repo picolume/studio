@@ -41,7 +41,21 @@ import { EFFECTS } from '../core/effects';
 import { peakRange } from '../core/audio';
 import { useAudio, toggleMute, setVolume } from '../state/audio';
 import { Btn, Menu, drag, tint } from './kit';
-import { get, set, useSpace, space, split, seek, select, dialog, clamp, newMark, time } from './session';
+import { DrillTimeline } from './DrillTimeline';
+import {
+  get,
+  set,
+  useSpace,
+  space,
+  split,
+  seek,
+  select,
+  dialog,
+  clamp,
+  newMark,
+  time,
+  openNewDrillSet,
+} from './session';
 
 export function Glyph({ id }: { id: string }) {
   const Icon =
@@ -96,6 +110,7 @@ export function Transport() {
   const { muted, volume } = useAudio();
   const selected = useEditor((s) => s.selection.clipIds.length);
   const full = useSpace((s) => s.expanded || s.mode === 'Rehearse');
+  const drill = useSpace((s) => s.mode === 'Formation');
   const scale = (pps: number) => set((s) => ({ ui: { ...s.ui, pps: clamp(pps, 1, 40) } }));
   return (
     <div className="transport">
@@ -130,9 +145,11 @@ export function Transport() {
         </>
       ) : (
         <>
-          <Btn title="Split at playhead (S)" disabled={!selected} onClick={split}>
-            <Scissors />
-          </Btn>
+          {!drill && (
+            <Btn title="Split at playhead (S)" disabled={!selected} onClick={split}>
+              <Scissors />
+            </Btn>
+          )}
           <Btn title="Add rehearsal marker (M)" onClick={newMark}>
             <Flag />
           </Btn>
@@ -326,19 +343,28 @@ function Playhead({
   head: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const drill = useSpace((s) => s.mode === 'Formation');
   useLayoutEffect(() => {
+    let lastMs = -1;
     const update = () => {
+      if (lastMs === get().playheadMs) return;
+      lastMs = get().playheadMs;
       const x = (width * get().playheadMs) / ms;
       ref.current!.style.transform = 'translateX(' + x + 'px)';
-      if (scroll && get().playing && (x < scroll.scrollLeft || x > scroll.scrollLeft + scroll.clientWidth - head))
+      if (
+        scroll &&
+        (get().playing || drill) &&
+        (x < scroll.scrollLeft || x > scroll.scrollLeft + scroll.clientWidth - head)
+      )
         scroll.scrollLeft = x - 50;
     };
     update();
     return useEditor.subscribe(update);
-  }, [ms, width, scroll, head]);
+  }, [ms, width, scroll, head, drill]);
   return <div className="playhead" style={{ left: head }} ref={ref} />;
 }
 export const Timeline = memo(function Timeline() {
+  const drill = useSpace((s) => s.mode === 'Formation');
   const scroller = useRef<HTMLDivElement>(null);
   const [size, change] = useState<[number, number]>([800, 180]);
   const zoom = useEditor((s) => s.ui.pps),
@@ -372,15 +398,16 @@ export const Timeline = memo(function Timeline() {
   };
   const grid = tm.measureStarts(show.lengthBeats);
   return (
-    <div className="timeline" ref={scroller}>
+    <div className={'timeline' + (drill ? ' formationTimeline' : '')} ref={scroller}>
       <div className="sheet" style={{ width: w + head, '--w': w + 'px' } as CSSProperties}>
         <div className="ruler">
           <div className="head">
-            <b>Tracks</b>
+            <b>{drill ? 'Formations' : 'Tracks'}</b>
             <button
               className="add"
-              title="Add track"
+              title={drill ? 'Add drill set' : 'Add track'}
               onClick={() => {
+                if (drill) return openNewDrillSet();
                 cmd.addTrack();
                 space({ tab: 'Inspector' });
               }}
@@ -448,121 +475,129 @@ export const Timeline = memo(function Timeline() {
             )}
           </div>
         </div>
-        {show.tracks.map((t) => {
-          const group = show.groups.find((g) => g.id === t.groupId);
-          const on =
-            selection.trackId === t.id ||
-            show.clips.some((c) => selection.clipIds.includes(c.id) && c.trackId === t.id);
-          return (
-            <div
-              key={t.id}
-              className={'track' + (on ? ' chosen' : '')}
-              data-track={t.id}
-              style={tint(group?.color ?? 'var(--accent)')}
-            >
-              <div className="head">
-                <button
-                  className="trackTitle"
-                  onClick={() => select([], t.id)}
-                  title={t.name + ' · Track settings'}
-                >
-                  <em />
-                  <span>{t.name}</span>
-                </button>
-                <Btn title="Solo track" onClick={() => trackToggle(t, 'solo')} active={t.solo}>
-                  S
-                </Btn>
-                <Btn
-                  title={t.mute ? 'Show track' : 'Hide track'}
-                  onClick={() => trackToggle(t, 'mute')}
-                  active={t.mute}
-                >
-                  {t.mute ? <EyeOff /> : <Eye />}
-                </Btn>
-                <Btn
-                  title={t.lock ? 'Unlock track' : 'Lock track'}
-                  onClick={() => trackToggle(t, 'lock')}
-                  active={t.lock}
-                >
-                  {t.lock ? <Lock /> : <LockOpen />}
-                </Btn>
-              </div>
+        {drill ? (
+          <DrillTimeline show={show} width={w} scrub={(e) => scrub(e, ms)} />
+        ) : (
+          show.tracks.map((t) => {
+            const group = show.groups.find((g) => g.id === t.groupId);
+            const on =
+              selection.trackId === t.id ||
+              show.clips.some((c) => selection.clipIds.includes(c.id) && c.trackId === t.id);
+            return (
               <div
-                className={'lane clips' + (t.mute || (!t.solo && show.tracks.some((a) => a.solo)) ? ' muted' : '')}
-                onPointerDown={(e) => clickLane(t, e)}
-                onDoubleClick={(e) => {
-                  if (e.target === e.currentTarget) space({ tab: 'Effects' });
-                }}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  const id = e.dataTransfer.getData('application/x-picolume-effect');
-                  if (!EFFECTS[id]) return;
-                  const start = cmd.snapBeat(tm.msToBeat(cursorAt(e.clientX, e.currentTarget, ms)));
-                  if (t.lock) return toast('Track is locked');
-                  cmd.addClip(id, t.id, start);
-                  seek(start);
-                  space({ tab: 'Inspector' });
-                }}
+                key={t.id}
+                className={'track' + (on ? ' chosen' : '')}
+                data-track={t.id}
+                style={tint(group?.color ?? 'var(--accent)')}
               >
-                {grid.length < 1500 && grid.map((b, i) => <i className="bar" style={{ left: x(b) }} key={i} />)}
-                {show.clips
-                  .filter((c) => c.trackId === t.id)
-                  .sort((a, b) => a.start - b.start)
-                  .map((c) => {
-                    const width = x(Math.min(show.lengthBeats, c.start + c.length)) - x(c.start);
-                    if (width <= 0) return null;
-                    const selected = selection.clipIds.includes(c.id);
-                    const name = c.segments ? c.segments.length + ' parts' : (EFFECTS[c.effect]?.name ?? c.effect);
-                    const textWidth = name.length * 6.6 + 17;
-                    const short = width < textWidth;
-                    const iconOnly = short && width < 54;
-                    const label = short
-                      ? ((
-                          {
-                            beatPulse: 'Pulse',
-                            fieldWipe: 'Field',
-                            rainbowHold: 'Hold',
-                            heartbeat: 'Heart',
-                            alternate: 'Alt.',
-                            breathe: 'Breath',
-                            sparkle: 'Spark',
-                          } as Record<string, string>
-                        )[c.effect] ?? name)
-                      : name;
-                    return (
-                      <button
-                        key={c.id}
-                        aria-label={name}
-                        title={name + ' · ' + c.length + ' beats'}
-                        onPointerDown={(e) => moveClip(e, c, w, ms)}
-                        className={
-                          'clip ' +
-                          (width < textWidth + 22 ? 'compact ' : '') +
-                          (selected ? 'selected ' : '') +
-                          c.effect
-                        }
-                        style={{
-                          ...tint(
-                            String(
-                              c.segments?.[0]?.params.color ?? c.params.color ?? group?.color ?? 'var(--accent)',
+                <div className="head">
+                  <button
+                    className="trackTitle"
+                    onClick={() => select([], t.id)}
+                    title={t.name + ' · Track settings'}
+                  >
+                    <em />
+                    <span>{t.name}</span>
+                  </button>
+                  <Btn title="Solo track" onClick={() => trackToggle(t, 'solo')} active={t.solo}>
+                    S
+                  </Btn>
+                  <Btn
+                    title={t.mute ? 'Show track' : 'Hide track'}
+                    onClick={() => trackToggle(t, 'mute')}
+                    active={t.mute}
+                  >
+                    {t.mute ? <EyeOff /> : <Eye />}
+                  </Btn>
+                  <Btn
+                    title={t.lock ? 'Unlock track' : 'Lock track'}
+                    onClick={() => trackToggle(t, 'lock')}
+                    active={t.lock}
+                  >
+                    {t.lock ? <Lock /> : <LockOpen />}
+                  </Btn>
+                </div>
+                <div
+                  className={
+                    'lane clips' + (t.mute || (!t.solo && show.tracks.some((a) => a.solo)) ? ' muted' : '')
+                  }
+                  onPointerDown={(e) => clickLane(t, e)}
+                  onDoubleClick={(e) => {
+                    if (e.target === e.currentTarget) space({ tab: 'Effects' });
+                  }}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const id = e.dataTransfer.getData('application/x-picolume-effect');
+                    if (!EFFECTS[id]) return;
+                    const start = cmd.snapBeat(tm.msToBeat(cursorAt(e.clientX, e.currentTarget, ms)));
+                    if (t.lock) return toast('Track is locked');
+                    cmd.addClip(id, t.id, start);
+                    seek(start);
+                    space({ tab: 'Inspector' });
+                  }}
+                >
+                  {grid.length < 1500 && grid.map((b, i) => <i className="bar" style={{ left: x(b) }} key={i} />)}
+                  {show.clips
+                    .filter((c) => c.trackId === t.id)
+                    .sort((a, b) => a.start - b.start)
+                    .map((c) => {
+                      const width = x(Math.min(show.lengthBeats, c.start + c.length)) - x(c.start);
+                      if (width <= 0) return null;
+                      const selected = selection.clipIds.includes(c.id);
+                      const name = c.segments
+                        ? c.segments.length + ' parts'
+                        : (EFFECTS[c.effect]?.name ?? c.effect);
+                      const textWidth = name.length * 6.6 + 17;
+                      const short = width < textWidth;
+                      const iconOnly = short && width < 54;
+                      const label = short
+                        ? ((
+                            {
+                              beatPulse: 'Pulse',
+                              fieldWipe: 'Field',
+                              rainbowHold: 'Hold',
+                              heartbeat: 'Heart',
+                              alternate: 'Alt.',
+                              breathe: 'Breath',
+                              sparkle: 'Spark',
+                            } as Record<string, string>
+                          )[c.effect] ?? name)
+                        : name;
+                      return (
+                        <button
+                          key={c.id}
+                          aria-label={name}
+                          title={name + ' · ' + c.length + ' beats'}
+                          onPointerDown={(e) => moveClip(e, c, w, ms)}
+                          className={
+                            'clip ' +
+                            (width < textWidth + 22 ? 'compact ' : '') +
+                            (selected ? 'selected ' : '') +
+                            c.effect
+                          }
+                          style={{
+                            ...tint(
+                              String(
+                                c.segments?.[0]?.params.color ?? c.params.color ?? group?.color ?? 'var(--accent)',
+                              ),
                             ),
-                          ),
-                          left: x(c.start) + 1,
-                          width: Math.max(3, width - 2),
-                        }}
-                      >
-                        {(width >= textWidth + 22 || (iconOnly && width >= 18)) && <Glyph id={c.effect} />}
-                        {!iconOnly && <span>{label}</span>}
-                        <b data-edge="l" />
-                        <b data-edge="r" />
-                      </button>
-                    );
-                  })}
+                            left: x(c.start) + 1,
+                            width: Math.max(3, width - 2),
+                          }}
+                        >
+                          {(width >= textWidth + 22 || (iconOnly && width >= 18)) && <Glyph id={c.effect} />}
+                          {!iconOnly && <span>{label}</span>}
+                          <b data-edge="l" />
+                          <b data-edge="r" />
+                        </button>
+                      );
+                    })}
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
         <Playhead width={w} ms={ms} scroll={scroller.current} head={head} />
       </div>
     </div>

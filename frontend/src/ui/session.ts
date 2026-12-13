@@ -31,6 +31,7 @@ interface Workspace {
   labels: boolean;
   expanded: boolean;
   selected: string[];
+  newDrillSet?: boolean;
   exactFormationBeat?: number;
   onDiscard?: () => void;
 }
@@ -97,6 +98,10 @@ export function formationBeat() {
   const exact = useSpace.getState().exactFormationBeat;
   if (exact !== undefined && Math.abs(exact - b) < 1e-7) return exact;
   return clamp(snapBeat(b), 0, lengthBeats);
+}
+export function openNewDrillSet() {
+  setPlaying(false);
+  space({ newDrillSet: true });
 }
 export function makeSet(shape: Shape | 'Snapshot') {
   setPlaying(false);

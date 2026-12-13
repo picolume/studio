@@ -12,6 +12,8 @@ import { openRoster } from './RosterEditor';
 import { Btn, Num } from './kit';
 import { formationBeat, makeSet, useSpace, space, seek, set } from './session';
 import { Transition } from './Transition';
+import { NewDrillSet } from './NewDrillSet';
+import './drill.css';
 
 function Diagram({ shape }: { shape: Shape }) {
   return (
@@ -44,6 +46,7 @@ export function FormationPanel() {
   }
   return (
     <aside className="panel formationPanel">
+      <NewDrillSet />
       <div className="scroll">
         <Transition beat={b} />
         <section>

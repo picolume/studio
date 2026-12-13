@@ -1,8 +1,14 @@
-# PicoLume Studio 0.3.0-beta.12
+# PicoLume Studio 0.3.0-beta.13
 
 Open **PicoLumeStudio.exe** from the extracted package or the local build/bin folder on Windows x64 with WebView2. The editor, fonts, and original demo scores run locally. No account, receiver, or development server is needed.
 
 See **Studio guide** in the project menu for the complete first-show walkthrough. When you open an original Studio file, the import report lists conversion details. Reopen it from the project menu while that document is open.
+
+## Build a drill
+
+Choose **Formation → + New Drill Set**. Start from the previous set, copy any set, choose a preset or use the current positions. Drag dots in the preview and enter an arrival beat and duration in counts or seconds. Studio flags occupied beats and warns if it will shorten the following move or extend the show. On Windows, **Generate with AI** opens a proposal for this set with your chosen timing.
+
+The formation timeline follows the soundtrack. Click a blue set to jump to it, drag its name to retime the arrival, or drag the left edge of a green move to adjust its duration. Use **Preview** to watch the move. Switch to **Sequence** to return to lighting tracks.
 
 ## Optional AI assistant on Windows
 

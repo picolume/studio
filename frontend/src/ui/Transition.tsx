@@ -1,5 +1,6 @@
 import { Play, Square } from 'lucide-react';
 import { countsForSeconds, moveDuration, sortedSets, transitionTiming } from '../core/drill';
+import { retimeSet, separation } from '../core/drillEdit';
 import { tempoMapOf } from '../core/tempo';
 import { seekBeat, setPlaying } from '../state/commands';
 import { edit, toast, useEditor } from '../state/store';
@@ -14,7 +15,7 @@ export function Transition({ beat }: { beat: number }) {
     return (
       <section>
         <h4>Transition</h4>
-        <p>Choose a shape at a later beat to set how long the move takes.</p>
+        <p>Add two drill sets to adjust the move between them.</p>
       </section>
     );
 
@@ -28,7 +29,7 @@ export function Transition({ beat }: { beat: number }) {
   const { counts, hold, start, seconds, maxSeconds } = transitionTiming(from, to, tempo);
   const gap = to.beat - from.beat;
   const previewing = previewEnd !== null;
-  const lastBeat = Math.min(show.lengthBeats, next ? next.beat - 0.01 : Infinity);
+  const lastBeat = Math.min(show.lengthBeats, next ? next.beat - separation : Infinity);
 
   function duration(value: number) {
     setPlaying(false);
@@ -39,18 +40,15 @@ export function Transition({ beat }: { beat: number }) {
 
   function retime(arrival: number) {
     if (arrival === to.beat) return;
-    if (arrival < from.beat + 0.01 || arrival > lastBeat) {
-      toast(`Choose an arrival between beats ${+(from.beat + 0.01).toFixed(3)} and ${+lastBeat.toFixed(3)}`);
+    if (arrival < from.beat + separation || arrival > lastBeat) {
+      toast(`Choose an arrival between beats ${+(from.beat + separation).toFixed(3)} and ${+lastBeat.toFixed(3)}`);
       return;
     }
     setPlaying(false);
     const move = Math.min(counts, arrival - from.beat);
     const following = next ? moveDuration(to, next) : 0;
     edit('Change formation arrival', (d) => {
-      const target = d.drill.find((s) => s.id === to.id)!;
-      target.beat = arrival;
-      target.moveCounts = move;
-      if (next) d.drill.find((s) => s.id === next.id)!.moveCounts = Math.min(following, next.beat - arrival);
+      retimeSet(d.drill, to.id, arrival);
     });
     if (move < counts || (next && following > next.beat - arrival))
       toast('Shortened the move to fit between formations');
@@ -123,7 +121,7 @@ export function Transition({ beat }: { beat: number }) {
         </div>
         <div>
           Arrival beat
-          <fieldset disabled={lastBeat < from.beat + 0.01}>
+          <fieldset disabled={lastBeat < from.beat + separation}>
             <Num label="Arrival beat" value={to.beat} max={show.lengthBeats} step={0.5} onValue={retime} />
           </fieldset>
         </div>

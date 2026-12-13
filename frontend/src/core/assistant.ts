@@ -11,6 +11,7 @@ import { planSequence, saveSequence, totalBeats } from './sequences';
 import { placeSet, shapes } from './studio';
 import { sortedSets, moveDuration, countsForSeconds } from './drill';
 import { tempoMapOf } from './tempo';
+import { insertionInfo, type NewSetTiming } from './drillEdit';
 
 const label = z.string().trim().min(1).max(80);
 const ref = z.string().min(1).max(160);
@@ -137,7 +138,11 @@ export interface Proposal {
   start: number;
   warnings: string[];
 }
-export function interpretReply(base: Show, text: string): { message: string; proposal?: Proposal } {
+export function interpretReply(
+  base: Show,
+  text: string,
+  newSet?: NewSetTiming,
+): { message: string; proposal?: Proposal } {
   const clean = text
     .trim()
     .replace(/^```(?:json)?\s*/i, '')
@@ -156,6 +161,23 @@ export function interpretReply(base: Show, text: string): { message: string; pro
   }
   const { message, actions } = parsed.data;
   if (!actions.length) return { message };
+  // A request from New Drill Set may only propose positions for its one open beat.
+  if (newSet) {
+    const { beat, label, moveCounts } = newSet;
+    const { error, gap } = insertionInfo(base, beat);
+    if (error || moveCounts < 0 || moveCounts > gap) throw Error(error || 'Invalid move duration.');
+    if (actions.some((a, i) => (a.op !== 'position' && !(i === 0 && a.op === 'formation')) || a.beat !== beat))
+      throw Error('Ask for just one formation at beat ' + beat + '.');
+    const shape = actions[0]?.op === 'formation' ? actions.shift() : null;
+    actions.unshift({
+      op: 'formation',
+      shape: shape?.op === 'formation' ? shape.shape : 'Snapshot',
+      beat,
+      name: label,
+      counts: moveCounts,
+    });
+    if (beat > base.lengthBeats) actions.unshift({ op: 'extend', length: beat });
+  }
   const show = structuredClone(base);
   const changes: string[] = [];
   let start = Infinity;
@@ -258,8 +280,15 @@ export function interpretReply(base: Show, text: string): { message: string; pro
       case 'formation':
       case 'move': {
         const existing = show.drill.find((s) => s.beat === a.beat);
+        const info = a.op === 'formation' && !existing ? insertionInfo(show, a.beat) : null;
         const set = a.op === 'move' ? existing : placeSet(show, a.beat, a.shape);
         if (!set) throw Error('No formation at beat ' + a.beat);
+        if (info?.shortened && info.next) {
+          info.next.moveCounts = info.next.beat - a.beat;
+          changes.push(
+            'Shorten the move into ' + info.next.label + ' to ' + +info.next.moveCounts.toFixed(3) + ' counts',
+          );
+        }
         if (a.op === 'formation' && a.name) set.label = a.name;
         const sets = sortedSets(show.drill);
         const prior = sets[sets.indexOf(set) - 1];

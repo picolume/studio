@@ -1,0 +1,255 @@
+.newSetBar {
+  padding: 12px 17px;
+  border-bottom: 1px solid var(--line);
+}
+dialog.newSetDialog[open] {
+  width: min(650px, 95vw);
+}
+.newSetDialog::backdrop {
+  background: #06070bbd;
+  backdrop-filter: blur(4px);
+}
+.newSetDialog .dialogBody {
+  padding-bottom: 8px;
+}
+.newSetDialog .setForm {
+  display: grid;
+  grid-template-columns: 4fr 5fr;
+  gap: 20px;
+}
+.setForm > div {
+  min-width: 0;
+}
+.newSetDialog .dialogBody label:not(.numBox) {
+  margin: 0 0 12px;
+}
+.setForm .between {
+  color: var(--fg-3);
+  font-size: 13px;
+}
+.setForm .between button {
+  font-size: 12px;
+  height: 26px;
+}
+.setDiagram,
+.setPlaceholder {
+  display: block;
+  width: 100%;
+  aspect-ratio: 110/63.33;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--lane);
+}
+.setDiagram circle {
+  cursor: grab;
+  touch-action: none;
+}
+.setDiagram circle:hover {
+  fill: white;
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+.setPlaceholder {
+  display: flex;
+  align-items: center;
+  padding: 25px;
+  gap: 14px;
+  color: var(--fg-3);
+  line-height: 1.6;
+}
+.setPlaceholder svg {
+  flex: none;
+  color: var(--accent);
+}
+.newSetDialog hr {
+  margin: 12px 0 16px;
+}
+.newSetDialog p {
+  margin: 1px 0 8px;
+}
+.setTiming,
+.shapeChoices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.shapeChoices {
+  gap: 5px;
+}
+.shapeChoices button {
+  font-size: 11.5px;
+  height: 29px;
+}
+.setFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 13px 22px;
+  border-top: 1px solid var(--line);
+}
+.sequencer:has(.formationTimeline) {
+  height: clamp(185px, 26vh, 245px);
+}
+.formationTimeline .audioRow {
+  flex: 1;
+  max-height: none;
+}
+.formationTimeline .drillRow {
+  flex: none;
+  height: 81px;
+  max-height: none;
+}
+.drillRow .head {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-evenly;
+}
+.drillRow .head strong,
+.drillRow .head span,
+.drillRow .head div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.drillRow .head strong {
+  font-size: 12px;
+  font-weight: 550;
+}
+.drillRow .head div {
+  gap: 14px;
+  font-size: 11px;
+  color: var(--fg-3);
+}
+.drillRow .head span:last-child {
+  color: #7ce0ce;
+}
+.drillLane {
+  background: #14151b;
+  cursor: crosshair;
+  touch-action: none;
+}
+.drillInterval {
+  display: contents;
+}
+.arrivalLine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(#70b7ff69 6px, transparent 6px 37px, #70b7ff69 37px);
+}
+.arrivalLine:after {
+  content: '';
+  position: absolute;
+  top: 37px;
+  left: -4px;
+  border: 4px solid transparent;
+  border-top: 5px solid var(--accent);
+}
+.drillLane .arrivalTag.insetArrival {
+  box-shadow: none;
+}
+.drillLane .arrivalTag.compactTag {
+  gap: 4px;
+  padding: 0 4px;
+  font-size: 11px;
+}
+.drillLane .arrivalTag {
+  position: absolute;
+  top: 6px;
+  height: 31px;
+  gap: 7px;
+  justify-content: flex-start;
+  overflow: hidden;
+  background: #1c2636;
+  color: #c4d9f4;
+  border-radius: 4px 7px 7px 4px;
+  box-shadow: inset 2px 0 #6197d2;
+  cursor: ew-resize;
+  padding: 0 7px;
+  font-size: 12px;
+}
+.arrivalTag b {
+  background: #3c5679;
+  color: #d9ecff;
+  display: grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  border-radius: 5px;
+  font-size: 11px;
+}
+.arrivalTag span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.arrivalTag small {
+  margin-left: auto;
+  font: 11px var(--f-mono);
+  opacity: 0.8;
+}
+.drillLane .arrivalTag.current,
+.drillLane .arrivalTag:hover {
+  background: #284466;
+  color: #ecf5ff;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.arrivalTag.current b {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+.holdSpan,
+.drillLane .moveSpan {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  bottom: 8px;
+  height: 28px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 11px;
+  background: #242632;
+  color: #adb2c5;
+  border-radius: 3px;
+}
+.drillLane .moveSpan {
+  background: #153535;
+  color: #80decd;
+  padding: 0;
+  box-shadow: inset 0 0 0 1px #53d9bf40;
+}
+.drillLane .moveSpan:hover,
+.drillLane .moveSpan.moving {
+  background: #21534f;
+  color: #c9fff1;
+}
+.drillLane .moveStart {
+  position: absolute;
+  bottom: 6px;
+  height: 32px;
+  width: 10px;
+  padding: 0;
+  cursor: ew-resize;
+  border-radius: 3px;
+  z-index: 1;
+  background: transparent;
+}
+.moveStart:before {
+  content: '';
+  display: block;
+  width: 3px;
+  height: 26px;
+  border-radius: 2px;
+  background: #69dbc5;
+}
+.drillLane .moveStart:hover:before {
+  width: 6px;
+  background: #a1ffef;
+}
+.drillLane .emptyDrill {
+  margin: 20px;
+  color: var(--accent);
+}

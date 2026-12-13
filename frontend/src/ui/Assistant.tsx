@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Check, Pause, Play, Settings2, Sparkles, X } from 'lucide-react';
 import { interpretReply, type Proposal } from '../core/assistant';
+import type { NewSetTiming } from '../core/drillEdit';
 import { describeShow, studioInstructions, type ContextScope } from '../core/aiContext';
 import { tempoMapOf } from '../core/tempo';
 import type { Assistant } from '../platform/backend';
@@ -109,14 +110,33 @@ export default function AssistantButton({ api }: { api: Assistant }) {
     </>
   );
 }
-function AssistantDialog({ api, close }: { api: Assistant; close: () => void }) {
+export function AssistantDialog({
+  api,
+  close,
+  newSet,
+  applied,
+}: {
+  api: Assistant;
+  close: () => void;
+  newSet?: NewSetTiming;
+  applied?: () => void;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const [config, configure] = useState<Config | null>(activeConfig);
   const [settings, setup] = useState(!config);
   const [scope, changeScope] = useState<ContextScope>('Overview');
   const [base] = useState(() => get().show);
-  const [prompt, write] = useState('');
+  const seed = newSet
+    ? 'Design a new formation called “' +
+      newSet.label +
+      '” at beat ' +
+      newSet.beat +
+      '. Move over ' +
+      +newSet.moveCounts.toFixed(3) +
+      ' counts. '
+    : '';
+  const [prompt, write] = useState(seed);
   const [turns, history] = useState<Turn[]>([]);
   const [proposal, review] = useState<Proposal | null>(null);
   const [previous, markPrevious] = useState(false);
@@ -139,7 +159,7 @@ function AssistantDialog({ api, close }: { api: Assistant; close: () => void }) 
     history([]);
     review(null);
     fail('');
-    write('');
+    write(seed);
   }
   async function ask() {
     if (!config || busy || !prompt.trim()) return;
@@ -162,12 +182,18 @@ function AssistantDialog({ api, close }: { api: Assistant; close: () => void }) 
       const input = JSON.stringify({
         show: context,
         recent: turns.slice(-3).map(({ question, answer }) => ({ question, answer })),
-        previousProposal: proposal?.actions,
+        previousProposal: newSet ? proposal?.actions.filter((a) => a.op !== 'extend') : proposal?.actions,
         question,
       });
-      const result = await api.AIRequest(config.provider, config.model, studioInstructions, input, false);
+      const instructions = newSet
+        ? studioInstructions +
+          '\nOnly propose one formation action at beat ' +
+          newSet.beat +
+          ', optionally followed by position actions at the same beat. The editor sets the name, duration and show length. Never include other actions.'
+        : studioInstructions;
+      const result = await api.AIRequest(config.provider, config.model, instructions, input, false);
       if (request !== generation.current) return;
-      const { message, proposal: next } = interpretReply(base, result.text);
+      const { message, proposal: next } = interpretReply(base, result.text, newSet);
       const estimate = (result.input * config.inputRate + result.output * config.outputRate) / 1000000;
       const usage =
         result.input + result.output
@@ -205,9 +231,9 @@ function AssistantDialog({ api, close }: { api: Assistant; close: () => void }) 
           Object.assign(d, { [key]: proposal.show[key] });
       }
     });
-    seek(proposal.start);
+    seek(newSet?.beat ?? proposal.start);
     toast('Applied AI edits · Ctrl+Z to undo');
-    close();
+    (applied ?? close)();
   }
   const provider = providers.find((p) => p.id === config?.provider);
   return (
@@ -277,7 +303,16 @@ function AssistantDialog({ api, close }: { api: Assistant; close: () => void }) 
               </select>
             </div>
             <div className="aiHistory">
-              {!turns.length && (
+              {!turns.length && newSet && (
+                <>
+                  <h3>New drill set · Beat {newSet.beat}</h3>
+                  <p>
+                    Describe your idea below. Studio will keep the set name and timing you chose. Close to return
+                    to the setup.
+                  </p>
+                </>
+              )}
+              {!turns.length && !newSet && (
                 <>
                   <h3>What would you like to work on?</h3>
                   <div className="aiPrompts">

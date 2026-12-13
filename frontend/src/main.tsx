@@ -307,6 +307,12 @@ function key(e: KeyboardEvent) {
   )
     return;
   const { selection, show, playheadMs, ui } = get();
+  // Clip commands must not modify hidden lighting tracks in the drill editor.
+  if (
+    useSpace.getState().mode === 'Formation' &&
+    (ctrl ? ['c', 'x', 'v', 'd'].includes(k) : ['s', 'delete', 'backspace'].includes(k))
+  )
+    return;
   const shortcuts: Record<string, () => unknown> = ctrl
     ? {
         s: () => cmd.saveProject(e.shiftKey),
