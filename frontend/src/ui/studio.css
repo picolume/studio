@@ -16,9 +16,12 @@
   --fg: #f2f2fa;
   --fg-2: #c4c5d0;
   --fg-3: #9699ab;
-  --accent: #b8a0ff;
-  --accent-ink: #211338;
-  --sel: #a786ff;
+  --accent: #70b7ff;
+  --accent-hover: #9dceff;
+  --accent-ink: #081d33;
+  --sel: #509eff;
+  --accent-soft: color-mix(in srgb, var(--sel) 12%, transparent);
+  --accent-panel: color-mix(in srgb, var(--sel) 18%, var(--panel));
   --ok: #60dfb0;
   --warn: #ffbf6d;
   --bad: #ff788c;
@@ -77,7 +80,7 @@ button.active,
 button.active:hover,
 .accent {
   color: var(--accent);
-  background: #ac89fc16;
+  background: var(--accent-soft);
 }
 button:disabled {
   opacity: 0.36;
@@ -105,7 +108,7 @@ select:focus-visible {
   outline-offset: -1px;
 }
 button.primary {
-  color: #1c1232;
+  color: var(--accent-ink);
   background: var(--accent);
   height: 34px;
   padding: 0 16px;
@@ -114,8 +117,8 @@ button.primary {
   border-radius: 8px;
 }
 button.primary:hover:not(:disabled) {
-  color: #201638;
-  background: #cbb8ff;
+  color: var(--accent-ink);
+  background: var(--accent-hover);
 }
 button.soft {
   background: var(--panel-2);
@@ -488,12 +491,12 @@ footer i {
   height: 36px;
   border-radius: 50%;
   background: var(--accent);
-  color: #1c1230;
+  color: var(--accent-ink);
   margin: 0 5px;
 }
 .transport .play:hover {
-  background: #cfbdff;
-  color: #1c1230;
+  background: var(--accent-hover);
+  color: var(--accent-ink);
 }
 .play .lucide-play {
   margin-left: 2px;
@@ -646,8 +649,8 @@ input[type='range']::-webkit-slider-thumb {
   position: absolute;
   bottom: 3px;
   height: 20px;
-  color: #c9baff;
-  background: #342d4c;
+  color: var(--accent-hover);
+  background: var(--accent-panel);
   font-size: 11px;
   gap: 5px;
   padding: 0 7px;
@@ -1051,7 +1054,7 @@ textarea {
   justify-content: flex-end;
 }
 .switch[aria-checked='true'] span {
-  background: #2c1c49;
+  background: var(--accent-ink);
 }
 .panel label:not(.numBox, .hex label),
 .dialogBody label:not(.numBox) {
@@ -1450,7 +1453,7 @@ progress::-webkit-progress-value {
   font-size: 12px;
 }
 .libraryMode button.active {
-  background: #34303e;
+  background: var(--accent-panel);
 }
 .scroll > .libraryMode {
   margin: 15px 16px 0;
@@ -1478,7 +1481,7 @@ progress::-webkit-progress-value {
   background: #5a5c6d;
 }
 .panel .params .switch[aria-checked='true']:hover {
-  background: #ccb6ff;
+  background: var(--accent-hover);
 }
 dialog[open] {
   position: relative;

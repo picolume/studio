@@ -13,6 +13,7 @@
         box-sizing: border-box;
       }
       body {
+        --accent: #70b7ff;
         margin: 0;
         background: #090c18;
         color: #f1f3ff;
@@ -48,7 +49,7 @@
       }
       .logo {
         font-weight: 740;
-        color: #d1c1ff;
+        color: #9dceff;
         letter-spacing: -0.025em;
       }
       .name {
@@ -88,13 +89,13 @@
       }
       button:hover,
       select:hover {
-        border-color: #c1a9ff;
+        border-color: var(--accent);
       }
       button[aria-pressed='true'],
       button[aria-current='true'] {
-        background: #332a51;
-        border-color: #b29af6;
-        color: #ddcfff;
+        background: #1b3451;
+        border-color: #509eff;
+        color: #c2e0ff;
       }
       button:disabled {
         opacity: 0.6;
@@ -154,14 +155,14 @@
       input[type='range'] {
         flex: 1;
         min-width: 60px;
-        accent-color: #bda6ff;
+        accent-color: var(--accent);
         cursor: pointer;
         height: 27px;
         margin: 0;
       }
       #play {
-        color: #19172a;
-        background: #bca5ff;
+        color: #081d33;
+        background: var(--accent);
         font-weight: 720;
         width: 91px;
       }

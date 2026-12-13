@@ -458,7 +458,7 @@ export const Timeline = memo(function Timeline() {
               key={t.id}
               className={'track' + (on ? ' chosen' : '')}
               data-track={t.id}
-              style={tint(group?.color ?? '#b697ff')}
+              style={tint(group?.color ?? 'var(--accent)')}
             >
               <div className="head">
                 <button
@@ -543,7 +543,7 @@ export const Timeline = memo(function Timeline() {
                           c.effect
                         }
                         style={{
-                          ...tint(String(c.params.color ?? group?.color ?? '#af80ff')),
+                          ...tint(String(c.params.color ?? group?.color ?? 'var(--accent)')),
                           left: x(c.start) + 1,
                           width: Math.max(3, width - 2),
                         }}
