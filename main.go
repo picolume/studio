@@ -4,10 +4,12 @@ import (
 	"embed"
 	"log"
 	"os"
+	"runtime"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/windows"
 )
 
 // The built frontend. Run `wails build` (or `npm run build` in frontend/) first.
@@ -32,8 +34,12 @@ func main() {
 }
 
 func studioOptions(app *App) *options.App {
+	title := "PicoLume Studio"
+	if runtime.GOOS == "windows" {
+		title = ""
+	}
 	return &options.App{
-		Title:            "PicoLume Studio",
+		Title:            title,
 		Width:            1440,
 		Height:           900,
 		MinWidth:         1024,
@@ -43,5 +49,6 @@ func studioOptions(app *App) *options.App {
 		OnBeforeClose:    app.beforeClose,
 		OnStartup:        app.startup,
 		Bind:             []any{app},
+		Windows:          &windows.Options{DisableWindowIcon: true},
 	}
 }

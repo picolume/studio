@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options/windows"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -65,7 +64,7 @@ func checkPackage() error {
 	opts := studioOptions(app)
 	opts.StartHidden = true
 	opts.OnBeforeClose = nil
-	opts.Windows = &windows.Options{WebviewUserDataPath: filepath.Join(dir, "WebView")}
+	opts.Windows.WebviewUserDataPath = filepath.Join(dir, "WebView")
 	opts.Bind = append(opts.Bind, probe)
 	result := make(chan string, 1)
 	opts.OnStartup = func(ctx context.Context) {
