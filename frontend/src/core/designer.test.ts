@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addKey, keyAt, presetKeys, MAX_KEYS } from './animation';
 import { showBinary, lightingDifferences } from './binary';
-import { compileShow, HEADER_BYTES, SEGMENT_EVENT_BYTES, receiverVersion } from './compile';
+import { compileShow, HEADER_BYTES, EVENT_BYTES } from './compile';
 import { ledPositions, profileSteps, resizeParts, routes, readProfiles } from './props';
 import { evalClip } from './render';
 import { addProfile, updateProfile, setProfile } from './roster';
@@ -87,7 +87,7 @@ describe('keyframed lighting', () => {
     expect(sample(81)).toEqual([255, 255, 255]);
     expect(sample(82)).toEqual([127.5, 127.5, 127.5]);
   });
-  it('only upgrades played animations and keeps the cue trailer after the key table', () => {
+  it('uses v5 for every effect and keeps the cue trailer after the key table', () => {
     const show = designerShow();
     const r = compileShow(show),
       file = showBinary(r.wire);
@@ -95,15 +95,15 @@ describe('keyframed lighting', () => {
     expect(file.length).toBe(r.byteSize);
     expect(file[4]).toBe(5);
     expect(file[8]).toBe(42);
-    const start = HEADER_BYTES + r.eventCount * SEGMENT_EVENT_BYTES;
+    const start = HEADER_BYTES + r.eventCount * EVENT_BYTES;
     expect(String.fromCharCode(...file.slice(start + 420, start + 424))).toBe('CUE1');
     expect(lightingDifferences(r.wire, file)).toEqual([]);
     file[start + 3] = 90;
     expect(lightingDifferences(r.wire, file)).toContain('lighting events');
     show.clips = staffShow().clips;
-    expect(receiverVersion(compileShow(show).wire.events)).toBe(4);
+    expect(showBinary(compileShow(show).wire)[4]).toBe(5);
     show.clips = openingShow().clips;
-    expect(receiverVersion(compileShow(show).wire.events)).toBe(3);
+    expect(showBinary(compileShow(show).wire)[4]).toBe(5);
   });
   it('rejects malformed timing and supports whole-strip v5 until capacity is exceeded', () => {
     const show = openingShow(),

@@ -1,19 +1,10 @@
 import type { WireShow } from './compile';
 import { MAX_KEYS, KEY_BYTES, keySpeed, keyWidth } from './animation';
 import { curves } from './model';
-import {
-  RECEIVER_MAX_EVENTS,
-  HEADER_BYTES,
-  EVENT_BYTES,
-  SEGMENT_EVENT_BYTES,
-  CUE_BYTES,
-  receiverVersion,
-  keyCount,
-} from './compile';
+import { RECEIVER_MAX_EVENTS, HEADER_BYTES, EVENT_BYTES, CUE_BYTES, RECEIVER_FORMAT, keyCount } from './compile';
 
 export const maxLightingBytes =
-  HEADER_BYTES + SEGMENT_EVENT_BYTES * RECEIVER_MAX_EVENTS + MAX_KEYS * KEY_BYTES + CUE_BYTES;
-const stride = (version: number) => (version >= 4 ? SEGMENT_EVENT_BYTES : EVENT_BYTES);
+  HEADER_BYTES + EVENT_BYTES * RECEIVER_MAX_EVENTS + MAX_KEYS * KEY_BYTES + CUE_BYTES;
 
 // Compare raw bytes, including padding and profile defaults. A matching event
 // count or a matching duration alone cannot identify a show.
@@ -22,23 +13,22 @@ export function lightingDifferences(wire: WireShow, file: Uint8Array): string[] 
     throw Error('Unexpected lighting file size. Choose a complete Studio show.bin.');
   const data = new DataView(file.buffer, file.byteOffset, file.byteLength);
   const version = data.getUint16(4, true);
-  if (data.getUint32(0, true) !== 0x5049434f || ![3, 4, 5].includes(version))
-    throw Error('Choose a PicoLume v3, v4 or v5 show.bin.');
+  if (data.getUint32(0, true) !== 0x5049434f || version !== RECEIVER_FORMAT)
+    throw Error('Choose a v5 show.bin. Re-export older shows from their .lum projects.');
   const count = data.getUint16(6, true);
-  const keys = version === 5 ? data.getUint16(8, true) : 0;
+  const keys = data.getUint16(8, true);
   if (keys > MAX_KEYS) throw Error('Invalid keyframe count');
-  const end = HEADER_BYTES + count * stride(version) + keys * KEY_BYTES;
+  const end = HEADER_BYTES + count * EVENT_BYTES + keys * KEY_BYTES;
   if (count > RECEIVER_MAX_EVENTS || (file.length !== end && file.length !== end + CUE_BYTES))
     throw Error('The lighting file is incomplete or has an invalid event count.');
   const expected = showBinary(wire);
   const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
   const differences: string[] = [];
-  if (version !== receiverVersion(wire.events)) differences.push('receiver format');
+
   if (!same(expected.subarray(8, 16), file.subarray(8, 16))) differences.push('header');
   if (!same(expected.subarray(16, HEADER_BYTES), file.subarray(16, HEADER_BYTES)))
     differences.push('prop settings');
-  const expectedEnd =
-    HEADER_BYTES + wire.events.length * stride(receiverVersion(wire.events)) + keyCount(wire.events) * KEY_BYTES;
+  const expectedEnd = HEADER_BYTES + wire.events.length * EVENT_BYTES + keyCount(wire.events) * KEY_BYTES;
   if (!same(expected.subarray(HEADER_BYTES, expectedEnd), file.subarray(HEADER_BYTES, end)))
     differences.push(
       count === wire.events.length
@@ -49,7 +39,7 @@ export function lightingDifferences(wire: WireShow, file: Uint8Array): string[] 
   return differences;
 }
 
-// V4 adds a zero-based offset and LED count after each v3 record. A zero pair means whole strip.
+// The last four bytes specify the LED range. Zero means whole strip.
 const codes: Record<string, number> = {
   off: 0,
   solid: 1,
@@ -72,11 +62,11 @@ const codes: Record<string, number> = {
 export function showBinary({ events, profiles, cues }: WireShow) {
   if (events.length > RECEIVER_MAX_EVENTS) throw Error('Receiver event limit exceeded');
   const hasCues = cues.some((c) => c != null);
-  const version = receiverVersion(events);
+  const version = RECEIVER_FORMAT;
   const keys = keyCount(events);
   if (keys > MAX_KEYS) throw Error('Receiver keyframe limit exceeded');
   const data = new Uint8Array(
-    HEADER_BYTES + events.length * stride(version) + keys * KEY_BYTES + (hasCues ? CUE_BYTES : 0),
+    HEADER_BYTES + events.length * EVENT_BYTES + keys * KEY_BYTES + (hasCues ? CUE_BYTES : 0),
   );
   const dv = new DataView(data.buffer);
   const word = (at: number, value: number) => dv.setUint16(at, value, true);
@@ -140,11 +130,11 @@ export function showBinary({ events, profiles, cues }: WireShow) {
         count > remaining
       )
         throw Error('Invalid segment group');
-      word(i + EVENT_BYTES, offset);
-      word(i + EVENT_BYTES + 2, count);
+      word(i + 48, offset);
+      word(i + 50, count);
       remaining -= count;
     } else if (remaining) throw Error('Incomplete segment group');
-    i += stride(version);
+    i += EVENT_BYTES;
   }
   if (remaining) throw Error('Incomplete segment group');
   // V5 appends the keyframes in event order before the optional cue trailer.

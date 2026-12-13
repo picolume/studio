@@ -25,11 +25,9 @@ export const RECEIVER_MAX_EVENTS = 512;
 /** Number of position bands a Field Wipe is split into. Two events per band. */
 export { FIELD_WIPE_BANDS } from './spatial';
 export const HEADER_BYTES = 16 + 224 * 8;
-export const EVENT_BYTES = 48;
-export const SEGMENT_EVENT_BYTES = EVENT_BYTES + 4;
+export const EVENT_BYTES = 52;
 export const keyCount = (events: WireEvent[]) => events.reduce((n, e) => n + (e.keys?.length ?? 0), 0);
-export const receiverVersion = (events: WireEvent[]) =>
-  keyCount(events) ? 5 : events.some((e) => e.range) ? 4 : 3;
+export const RECEIVER_FORMAT = 5;
 export const CUE_BYTES = 32;
 
 export interface WireEvent {
@@ -358,25 +356,12 @@ export function compileShow(show: Show): CompileResult {
     }))
     .filter((p) => p.props.length > 0);
 
-  const format = receiverVersion(events);
   const keys = keyCount(events);
   if (keys > MAX_KEYS)
     diagnostics.push({
       severity: 'error',
       code: 'key-limit',
       message: `Show uses ${keys} keyframes. Receivers support up to ${MAX_KEYS}.`,
-    });
-  if (format === 5)
-    diagnostics.push({
-      severity: 'warning',
-      code: 'receiver-v5',
-      message: 'Keyframes require v5 firmware on every receiver. Older receivers cannot play this file.',
-    });
-  if (format === 4)
-    diagnostics.push({
-      severity: 'warning',
-      code: 'receiver-v4',
-      message: 'This show requires v4-capable firmware on every receiver. V3 receivers cannot play this file.',
     });
   const order: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
   diagnostics.sort((a, b) => order[a.severity] - order[b.severity]);
@@ -386,7 +371,7 @@ export function compileShow(show: Show): CompileResult {
     eventCount: events.length,
     byteSize:
       HEADER_BYTES +
-      events.length * (format >= 4 ? SEGMENT_EVENT_BYTES : EVENT_BYTES) +
+      events.length * EVENT_BYTES +
       keys * KEY_BYTES +
       (cues.some((c) => c != null) ? CUE_BYTES : 0),
     eventsPerClip,

@@ -2,7 +2,7 @@ import { webFiles } from './webFiles';
 import { parseShow } from '../core/schema';
 import { importLegacyProject } from '../core/legacy';
 import type { WireShow } from '../core/compile';
-import type { ReceiverInfo, ReceiverScan } from '../core/fleet';
+import type { ReceiverInfo, ReceiverScan, LightRequest } from '../core/fleet';
 import { withSimulatedReceivers } from './simulatedReceivers';
 import { verifyRehearsal, type Rehearsal } from '../core/rehearsal';
 
@@ -46,6 +46,8 @@ export interface Backend {
   readonly supportsDevices: boolean;
   /** Hash of the show.bin this show compiles to; receivers holding it are current. */
   showHash(show: WireShow): Promise<string>;
+  installReceiver(r: ReceiverInfo, hash: string): Promise<void>;
+  testReceiver(r: ReceiverInfo, req: LightRequest): Promise<void>;
   scanReceivers(): Promise<ReceiverScan>;
   tagReceiver(drive: string, propId: number): Promise<void>;
   uploadShow(show: WireShow, reviewed: ReceiverInfo[]): Promise<UploadResult>;
@@ -96,7 +98,10 @@ interface WailsApp {
   ExportShowBin(show: WireShow): Promise<string>;
   ExportRehearsal(bundle: Rehearsal): Promise<string>;
   CompileShow(show: WireShow): Promise<{ hash: string; eventCount: number; size: number }>;
+  InstallReceiver(r: ReceiverInfo, hash: string): Promise<void>;
+  TestReceiver(r: ReceiverInfo, req: LightRequest): Promise<void>;
   ScanReceivers(): Promise<{
+    bundle: ReceiverScan['bundle'];
     receivers: ReceiverScan['receivers'] | null;
     serialPorts: ReceiverScan['serialPorts'] | null;
     known: ReceiverScan['known'] | null;
@@ -189,7 +194,18 @@ const desktop = (app: WailsApp): Backend => ({
   },
   async scanReceivers() {
     const r = await call(app.ScanReceivers());
-    return { receivers: r.receivers ?? [], serialPorts: r.serialPorts ?? [], known: r.known ?? [] };
+    return {
+      bundle: r.bundle,
+      receivers: r.receivers ?? [],
+      serialPorts: r.serialPorts ?? [],
+      known: r.known ?? [],
+    };
+  },
+  async installReceiver(r, hash) {
+    await call(app.InstallReceiver(r, hash));
+  },
+  async testReceiver(r, req) {
+    await call(app.TestReceiver(r, req));
   },
   async tagReceiver(drive, propId) {
     await call(app.TagReceiver(drive, propId));
@@ -222,6 +238,12 @@ const web: Backend = {
   },
   async scanReceivers() {
     return { receivers: [], serialPorts: [], known: [] };
+  },
+  async installReceiver() {
+    throw Error('Firmware updates need Studio for Windows.');
+  },
+  async testReceiver() {
+    throw Error('Light tests need Studio for Windows.');
   },
   async tagReceiver() {
     throw new Error('Receivers need the desktop app.');

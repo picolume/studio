@@ -135,7 +135,7 @@ describe('compileShow', () => {
     expect(codes).toContain('overlap');
     expect(codes).toContain('cue-unassigned');
     expect(r.eventCount).toBeLessThanOrEqual(RECEIVER_MAX_EVENTS);
-    expect(r.byteSize).toBe(16 + 1792 + r.eventCount * 48 + 32);
+    expect(r.byteSize).toBe(16 + 1792 + r.eventCount * 52 + 32);
   });
 
   it('flags shows over the receiver event limit', () => {

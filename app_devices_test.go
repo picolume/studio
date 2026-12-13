@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -89,12 +90,20 @@ func newRig(t *testing.T, n int) *fakeRig {
 		}
 		os.WriteFile(filepath.Join(d, "INDEX.HTM"), []byte("<title>PicoLume Receiver</title>"), 0o644)
 		os.WriteFile(filepath.Join(d, "show.bin"), nil, 0o644)
+		setTestIdentity(t, d, i+1, 5)
 		rig.drives = append(rig.drives, d)
 		rig.portOf["COM"+string(rune('5'+i))] = d
 	}
 	return rig
 }
 
+func setTestIdentity(t *testing.T, d string, prop, format int) {
+	t.Helper()
+	info := fmt.Sprintf("source=device\nfirmware=0.3.0\nformat=%d\nprop=%d\nboard=%016X\n", format, prop, prop)
+	if err := os.WriteFile(filepath.Join(d, device.InfoFile), []byte(info), 0644); err != nil {
+		t.Fatal(err)
+	}
+}
 func testApp(t *testing.T, rig *fakeRig) *App {
 	t.Helper()
 	return &App{
@@ -108,8 +117,8 @@ var testShow = showbin.Show{Events: []showbin.Event{{StartMs: 0, DurationMs: 100
 func TestUploadShowWritesTagsAndReloads(t *testing.T) {
 	rig := newRig(t, 2)
 	app := testApp(t, rig)
-	if err := app.TagReceiver(rig.drives[0], 1); err != nil {
-		t.Fatal(err)
+	if err := app.TagReceiver(rig.drives[0], 1); err == nil {
+		t.Fatal("replaced hardware ID")
 	}
 
 	scan := app.ScanReceivers()
@@ -133,7 +142,7 @@ func TestUploadShowWritesTagsAndReloads(t *testing.T) {
 		}
 	}
 	known := app.ledger.Records()
-	if len(known) != 1 || known[0].PropID != 1 || known[0].ShowHash != res.Hash || known[0].UploadedAt.IsZero() {
+	if len(known) != 2 || known[0].PropID != 1 || known[0].ShowHash != res.Hash || known[0].UploadedAt.IsZero() {
 		t.Fatalf("ledger = %+v", known)
 	}
 }
@@ -198,10 +207,7 @@ func TestEighteenPropUpload(t *testing.T) {
 	app := testApp(t, rig)
 	show := showbin.Show{Events: []showbin.Event{testShow.Events[0]}}
 	show.Events[0].Props = nil
-	for i, drive := range rig.drives {
-		if err := app.TagReceiver(drive, i+1); err != nil {
-			t.Fatal(err)
-		}
+	for i := range rig.drives {
 		show.Events[0].Props = append(show.Events[0].Props, i+1)
 	}
 	res, err := app.UploadShow(show, app.ScanReceivers().Receivers)
@@ -226,9 +232,7 @@ func TestRefuseChangesBeforeWriting(t *testing.T) {
 		t.Fatal("unexpected extra drive")
 	}
 	for _, d := range rig.drives {
-		if err := app.TagReceiver(d, 7); err != nil {
-			t.Fatal(err)
-		}
+		setTestIdentity(t, d, 7, 5)
 	}
 	if _, err := app.UploadShow(testShow, before); err == nil {
 		t.Fatal("changed tags")

@@ -1,4 +1,4 @@
-// Package showbin writes PicoLume v3, v4 and v5 show.bin files.
+// Package showbin writes PicoLume v5 show.bin files.
 //
 // Unlike the original Studio's bingen package, showbin does not know about
 // tracks, groups or effects as the editor models them. The editor compiles a
@@ -26,19 +26,16 @@ const (
 	// TotalProps is the number of addressable prop IDs (1-based).
 	TotalProps = 224
 	// MaskWords is the number of uint32 words in an event's prop mask.
-	MaskWords = 7
-	// Whole-strip shows stay byte-compatible with existing receivers.
-	FormatVersion          = 3
-	SegmentFormatVersion   = 4
-	AnimationFormatVersion = 5
-	MaxKeys                = 1024
+	MaskWords     = 7
+	FormatVersion = 5
+	MaxKeys       = 1024
 	// ReceiverMaxEvents mirrors MAX_EVENTS in the receiver firmware. Receivers
 	// silently ignore events past this count, so the writer rejects them.
 	ReceiverMaxEvents = 512
 
 	headerSize     = 16
 	propConfigSize = 8
-	eventSize      = 48
+	eventSize      = 52
 	cueBlockSize   = 32
 
 	defaultLedCount   = 164
@@ -104,7 +101,7 @@ type Result struct {
 	EventCount int    `json:"eventCount"`
 }
 
-// V5 uses v4 records followed by an ordered keyframe table and optional remote cues.
+// V5 uses 52-byte records followed by an ordered keyframe table and optional remote cues.
 func Write(s *Show) (*Result, error) {
 	if s == nil {
 		return nil, errors.New("show is nil")
@@ -122,19 +119,11 @@ func Write(s *Show) (*Result, error) {
 	buf.Grow(headerSize + TotalProps*propConfigSize + len(s.Events)*eventSize + cueBlockSize)
 
 	write(buf, uint32(0x5049434F)) // "PICO"
-	segmented := slices.ContainsFunc(s.Events, func(e Event) bool { return e.Range != nil })
-	version := uint16(FormatVersion)
-	if segmented {
-		version = SegmentFormatVersion
-	}
 	keyTable, err := encodeKeys(s.Events)
 	if err != nil {
 		return nil, err
 	}
-	if len(keyTable) > 0 {
-		version = AnimationFormatVersion
-	}
-	write(buf, version)
+	write(buf, uint16(FormatVersion))
 	write(buf, uint16(len(s.Events)))
 	write(buf, uint16(len(keyTable)/10))
 	buf.Write(make([]byte, 6))
@@ -146,9 +135,7 @@ func Write(s *Show) (*Result, error) {
 		if err := writeEvent(buf, e); err != nil {
 			return nil, fmt.Errorf("event %d: %w", i, err)
 		}
-		if version == FormatVersion {
-			continue
-		}
+
 		if e.Range == nil {
 			if remaining != 0 {
 				return nil, errors.New("incomplete segment group")

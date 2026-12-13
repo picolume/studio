@@ -61,7 +61,7 @@ describe('Lighting comparisons', () => {
   it('requires an exact match, including prop settings, event data and cues', () => {
     expect(lightingDifferences(result.wire, lights)).toEqual([]);
     for (const [offset, reason] of [
-      [8, 'header'],
+      [10, 'header'],
       [24, 'prop settings'],
       [1810, 'lighting events'],
       [lights.length - 1, 'remote cues'],

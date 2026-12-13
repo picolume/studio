@@ -53,7 +53,7 @@ describe('custom strip sequences', () => {
     expect(() => parseShow(JSON.stringify({ ...show(), sequences: [pattern, pattern] }))).toThrow(/duplicate IDs/);
   });
 
-  it('repeats independent clips across tempo changes and exports native v3 events', () => {
+  it('repeats independent clips across tempo changes and exports native v5 events', () => {
     const project = show();
     project.tempo.push({ startBeat: 4, bpm: 60, beatsPerMeasure: 4 });
     expect(totalBeats(pattern.steps)).toBe(2);
@@ -70,7 +70,7 @@ describe('custom strip sequences', () => {
       ['meteor', 1000, 750],
     ]);
     expect(wire.events[1]).toMatchObject({ props: [1, 2, 3], reverse: true });
-    expect(new DataView(showBinary(wire).buffer).getUint16(4, true)).toBe(3);
+    expect(new DataView(showBinary(wire).buffer).getUint16(4, true)).toBe(5);
     project.clips[0]!.params.reverse = false;
     expect(project.clips[2]!.params.reverse).toBe(true);
     expect(pattern.steps[0]!.params.reverse).toBe(true);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildFleet, type ReceiverScan } from './fleet';
+import { compatible, buildFleet, type ReceiverScan } from './fleet';
 import { sampleShow } from './sample';
 
 const show = sampleShow();
@@ -15,6 +15,20 @@ const rec = (over: Partial<ReceiverScan['receivers'][number]>) => ({
 });
 
 describe('buildFleet', () => {
+  it('checks live v5 device identity before offering upload', () => {
+    const live = rec({ propId: 1, board: '0123456789ABCDEF', format: 5, firmware: '0.3.0', idSource: 'device' });
+    expect(compatible(live)).toBe(true);
+    for (const patch of [
+      { format: 4 },
+      { firmware: '' },
+      { board: '' },
+      { propId: null },
+      { idSource: 'studio' },
+      { mode: 'bootloader' as const },
+    ]) {
+      expect(compatible({ ...live, ...patch })).toBe(false);
+    }
+  });
   it('lists every prop in the show as unknown when nothing is known', () => {
     const f = buildFleet(show, null, 'h1');
     expect(f.rows).toHaveLength(40);

@@ -6,10 +6,7 @@
 // which makes it flush the drive and reboot into the new show. Generic USB
 // serial ports cannot be identified reliably and require manual ejection.
 //
-// The drive does not say which prop it belongs to. Studio stores that in
-// PICOLUME.TXT on the drive ("prop=12"), written when the user tags a
-// receiver. Firmware may write the same file itself with "source=device", in
-// which case Studio treats it as authoritative and never overwrites it.
+// CONFIG mode reports firmware, format, physical board and EEPROM prop ID via PICOLUME.TXT.
 package device
 
 import (
@@ -56,6 +53,9 @@ type Receiver struct {
 	// IDSource is "device" when firmware wrote the identity, "studio" when Studio did.
 	IDSource string `json:"idSource"`
 	Firmware string `json:"firmware"`
+	Format   int    `json:"format"`
+	Board    string `json:"board"`
+	TestPort string `json:"testPort"`
 	// ShowHash identifies the show.bin on the drive; "" when it is empty or missing.
 	ShowHash string `json:"showHash"`
 	ShowSize int    `json:"showSize"`
@@ -134,6 +134,9 @@ func (m *Manager) Scan() ([]Receiver, []SerialPort) {
 	}
 	var ports []SerialPort
 	if list, err := m.Ports.GetDetailedPortsList(); err == nil {
+		for i := range recv {
+			recv[i].TestPort = matchPort(recv[i], list)
+		}
 		for _, p := range list {
 			if isReceiverPort(p) {
 				ports = append(ports, SerialPort{Name: p.Name})
@@ -167,7 +170,11 @@ func readRegular(path string, limit int64) ([]byte, error) {
 
 func inspectDrive(root string) (Receiver, bool) {
 	if exists(filepath.Join(root, "INFO_UF2.TXT")) {
-		return Receiver{Drive: root, Mode: ModeBootloader}, true
+		r := Receiver{Drive: root, Mode: ModeBootloader}
+		if data, err := readRegular(filepath.Join(root, "INFO_UF2.TXT"), 4096); err == nil && picoBootloader(data) {
+			r.Board = "RPI-RP2"
+		}
+		return r, true
 	}
 	page, err := readRegular(filepath.Join(root, "INDEX.HTM"), 64<<10)
 	if err != nil || !bytes.Contains(page, []byte("<title>PicoLume Receiver</title>")) {
@@ -180,6 +187,10 @@ func inspectDrive(root string) (Receiver, bool) {
 	r := Receiver{Drive: root, Mode: ModeUpload}
 	if info, err := ReadInfo(root); err == nil {
 		r.PropID, r.IDSource, r.Firmware = info.PropID, info.Source, info.Firmware
+		if info.Source == "device" {
+			r.Format = info.Format
+			r.Board = info.Board
+		}
 	} else if !os.IsNotExist(err) {
 		return Receiver{}, false
 	}
@@ -199,6 +210,8 @@ type Info struct {
 	PropID   *int
 	Source   string // "device" or "studio"
 	Firmware string
+	Format   int
+	Board    string
 }
 
 // ReadInfo parses PICOLUME.TXT on a drive.
@@ -222,6 +235,14 @@ func ReadInfo(root string) (Info, error) {
 			}
 		case "source":
 			info.Source = v
+		case "format":
+			if n, err := strconv.Atoi(v); err == nil {
+				info.Format = n
+			}
+		case "board":
+			if id, err := hex.DecodeString(v); err == nil && len(id) == 8 {
+				info.Board = v
+			}
 		case "firmware":
 			info.Firmware = v
 		}
@@ -253,6 +274,11 @@ func (m *Manager) Tag(root string, propID int) error {
 func (m *Manager) isKnownDrive(root string, expected *Receiver) bool {
 	for _, r := range m.Drives.Roots() {
 		if r == root {
+			if expected != nil {
+				snapshot := *expected
+				snapshot.TestPort = ""
+				expected = &snapshot
+			}
 			rec, ok := inspectDrive(r)
 			return ok && rec.Mode == ModeUpload && (expected == nil || reflect.DeepEqual(rec, *expected))
 		}

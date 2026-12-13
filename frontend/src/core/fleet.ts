@@ -9,7 +9,31 @@ import type { Show } from './model';
  * ledger only fills in props that are not plugged in.
  */
 
+import { RECEIVER_FORMAT } from './compile';
+export function compatible(r: ReceiverInfo) {
+  return (
+    r.mode === 'upload' &&
+    r.idSource === 'device' &&
+    r.propId != null &&
+    !!r.board &&
+    !!r.firmware &&
+    r.format === RECEIVER_FORMAT
+  );
+}
+export interface LightRequest {
+  pattern: number;
+  total: number;
+  type: number;
+  order: number;
+  cap: number;
+  offset: number;
+  count: number;
+  color: string;
+}
 export interface ReceiverInfo {
+  format?: number;
+  board?: string;
+  testPort?: string;
   drive: string;
   mode: 'upload' | 'bootloader';
   propId: number | null;
@@ -29,6 +53,7 @@ export interface ReceiverRecord {
 }
 
 export interface ReceiverScan {
+  bundle?: { version: string; sha256: string } | null;
   receivers: ReceiverInfo[];
   serialPorts: { name: string }[];
   known: ReceiverRecord[];
@@ -93,7 +118,7 @@ export function buildFleet(show: Show, scan: ReceiverScan | null, currentHash: s
         drive: live.drive,
         status: statusOf(live.showHash, currentHash),
         fromLedger: false,
-        firmware: live.firmware || rec?.firmware || '',
+        firmware: live.firmware,
         lastSeen: null,
       });
     } else if (rec) {

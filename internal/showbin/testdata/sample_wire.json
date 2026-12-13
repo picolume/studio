@@ -1,7 +1,7 @@
 {
- "browserSHA256": "8eef77ad6770d376dcbb6ffa7734ec11292971022612be291fa35a001bf06fde",
+ "browserSHA256": "3d310e3367ce8cea51d6887d11ec362f1f9098f26942b479da5c4ff13021a112",
  "expectedEventCount": 121,
- "expectedByteSize": 7648,
+ "expectedByteSize": 8132,
  "show": {
   "profiles": [
    {

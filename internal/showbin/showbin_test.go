@@ -50,7 +50,7 @@ func TestHeaderAndLayout(t *testing.T) {
 	if want := eventsOffset + eventSize + cueBlockSize; len(b) != want {
 		t.Fatalf("size = %d, want %d", len(b), want)
 	}
-	if u32(b, 0) != 0x5049434F || u16(b, 4) != 3 || u16(b, 6) != 1 {
+	if u32(b, 0) != 0x5049434F || u16(b, 4) != 5 || u16(b, 6) != 1 {
 		t.Fatalf("bad header % x", b[:8])
 	}
 	if eventsOffset != 0x710 {

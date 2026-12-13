@@ -1,4 +1,4 @@
-# PicoLume Studio 0.3.0-beta.5
+# PicoLume Studio 0.3.0-beta.6
 
 Open **PicoLumeStudio.exe** from the extracted package or the local build/bin folder on Windows x64 with WebView2. The editor, fonts, and original demo scores run locally. No account, receiver, or development server is needed.
 
@@ -72,7 +72,19 @@ To try the wing design with music and a matching rehearsal ZIP, run `npm run sam
 
 ### Receiver compatibility
 
-Placing any keyframed effect requires **v5 firmware on every receiver**. Each effect supports up to 16 keys, with 1,024 keys per show including repeats. Without keyframes, Studio uses v3 for whole strips and v4 for segmented shows. Each part uses one event per step per play, with 512 events for the entire show. Saving a template alone uses no events. Keep a separate copy of projects for older Studio builds. To generate the sample project with music and matching rehearsal ZIP, run `npm run samples -- --staff` in `frontend`.
+Studio writes **v5** for every show. Receiver 0.3.0 accepts only v5. Open older .lum projects and export them again. Rebuild older rehearsal ZIPs from their Project.lum files. The remote still reads the CUE1 trailer.
+
+Each effect supports up to 16 keys, with 1,024 keys per show including repeats. Each part uses one event per step per play, with 512 events for the entire show. Saved templates consume no events until placed.
+
+### Update and test a receiver
+
+1. Save your project. In Windows Studio, open **Receivers → Firmware**. The bundled image targets a Raspberry Pi Pico RP2040 with 2 MB flash and a 1 MB filesystem.
+2. Eject the receiver if connected. Hold BOOTSEL while connecting just one receiver. Check the drive letter, choose **Review installation**, then confirm the board. BOOTSEL cannot distinguish a receiver from a remote or another Pico. Installation replaces its program.
+3. After restart, hold CONFIG while reconnecting. Verify the physical prop ID, firmware 0.3.0 and format v5. The board reports these in PICOLUME.TXT. Correct duplicate IDs on the receivers. A drive without confirmed v5 support blocks the whole batch.
+4. In **Light test**, choose a receiver with a hardware profile and a matching USB serial connection, then select the whole strip or a named part. Test the endpoints, run a chase, or sample evenly spaced LEDs. The receiver stops after five seconds, lights at most 16 pixels at once and limits brightness to the lower of the profile cap or 24/255. The show stays on the drive.
+5. Switch to **Show** and review all drives before uploading.
+
+For a desktop build with offline installation, run `./build-receiver.ps1` in the Studio directory before building Studio. It uses Arduino CLI, the Pico core and libraries, and the sibling firmware checkout. Builds without the image still support show upload and light tests.
 
 ## Compatibility and limits
 
@@ -80,8 +92,8 @@ PicoLume Studio has a new editor, field renderer, formation tools, phrase genera
 
 * Legacy Studio archives with `project.json` import at 120 BPM to preserve timestamps. Available music clips play as one mix, preserving their timing and volume. Mixes over 20 minutes require a replacement recording for preview. Original field positions are fitted to the field and may need adjustment. Unsupported clips may be omitted. Check the import notices and save a new file. PicoLume Studio writes schema 2 `show.json` archives. Keep originals separate, especially when using new effects.
 * The field samples strips and approximates brightness, color, and random effects. The inspector ribbon illustrates an effect independently of playback. Confirm physical appearance on a small set of props before deployment.
-* The desktop **Receivers** panel scans attached hardware. Tagging records a prop number on the drive. Review every target before uploading. Studio checks receiver markers, rejects changes and duplicate IDs, and reads back each file. Only identified PicoLume serial ports are eligible for automatic reload. Eject any remaining drives in Windows and reconnect without CONFIG. The receiver ledger lives in the user config directory under `PicoLumeStudio`. No hardware is required for export.
-* The v3 format supports 224 prop IDs and 512 events. The standard receiver firmware selects IDs 1–20. Use **18-prop light check** to test RGB and each numbered prop. See the included manual for the test sequence. Beat Pulse uses a colored solid and a blackout per full count. Prism and Field Wipe split targets into up to eight position bands. Fix blocking diagnostics before uploading.
+* The desktop **Receivers** panel scans attached hardware. Receivers report their physical prop numbers. Review every target before uploading. Studio checks receiver markers, rejects changes and duplicate IDs, and reads back each file. Only identified PicoLume serial ports are eligible for automatic reload. Eject any remaining drives in Windows and reconnect without CONFIG. The receiver ledger lives in the user config directory under `PicoLumeStudio`. No hardware is required for export.
+* The v5 format supports 224 prop IDs and 512 events. The standard receiver firmware selects IDs 1–20. Use **18-prop light check** to test RGB and each numbered prop. See the included manual for the test sequence. Beat Pulse uses a colored solid and a blackout per full count. Prism and Field Wipe split targets into up to eight position bands. Fix blocking diagnostics before uploading.
 * Save explicitly. PicoLume Studio warns when switching documents or closing with unsaved changes. **Recent & recovery** stores five local editing sessions after a short pause, with music. Desktop keeps a previous save for up to five projects in the user configuration directory under PicoLumeStudio/Recovery. Restored copies have no original save path. Browser recovery lives in IndexedDB on this site and device.
 
 On Windows, **Recent & recovery** lists the last eight projects you opened or saved. A normal save checks for external changes before replacing your project. If another editor has saved the same file, use **Save as** and compare the two copies.

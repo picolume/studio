@@ -75,10 +75,7 @@ export function SequenceLibrary() {
         <Plus />
         Tip · Shaft · Base
       </button>
-      <p>
-        Build a whole-strip pattern or try three parts on {leds} LEDs. Segments need v4 firmware. Keyframes need
-        v5.
-      </p>
+      <p>Build a whole-strip pattern or try three parts on {leds} LEDs. All shows use v5.</p>
       {sequences?.map((s) => (
         <div key={s.id} className="seqCard">
           <div className="between">
@@ -400,11 +397,7 @@ function SequenceEditor({ source, close }: { source: LightSequence; close: () =>
                   ? 'Choose a unique name.'
                   : !name.trim()
                     ? 'Enter a name to save.'
-                    : steps.some((s) => s.keys || s.segments?.some((p) => p.keys))
-                      ? 'Requires v5 receiver firmware.'
-                      : step.segments
-                        ? 'Requires v4 receiver firmware.'
-                        : 'Placed clips stay independent.'}
+                    : 'Placed clips stay independent.'}
             </span>
             <button className="soft" disabled={invalid} onClick={() => save(false)}>
               Save sequence

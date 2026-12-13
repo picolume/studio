@@ -42,6 +42,20 @@ export function withSimulatedReceivers(base: Backend): Backend {
     { drive: 'H:/', mode: 'upload', propId: null, idSource: '', firmware: '', showHash: '', showSize: 0 },
     { drive: 'I:/', mode: 'bootloader', propId: null, idSource: '', firmware: '', showHash: '', showSize: 0 },
   ];
+  receivers.forEach((r, i) => {
+    if (r.mode === 'bootloader') {
+      r.board = 'RPI-RP2';
+      return;
+    }
+    if (i < 3)
+      Object.assign(r, {
+        idSource: 'device',
+        format: 5,
+        firmware: '0.3.0',
+        board: '000000000000000' + i,
+        testPort: 'COM' + (i + 5),
+      });
+  });
   const known = new Map<number, ReceiverRecord>([
     [
       33,
@@ -77,10 +91,19 @@ export function withSimulatedReceivers(base: Backend): Backend {
     async scanReceivers(): Promise<ReceiverScan> {
       observe();
       return {
+        bundle: { version: '0.3.0', sha256: 'simulated' },
         receivers: receivers.map((r) => ({ ...r })),
         serialPorts: receivers.filter((r) => r.mode === 'upload').map((_, i) => ({ name: `COM${5 + i}` })),
         known: [...known.values()],
       };
+    },
+    async installReceiver(r) {
+      await sleep(350);
+      const i = receivers.findIndex((x) => x.mode === 'bootloader' && x.drive === r.drive);
+      if (i >= 0) receivers.splice(i, 1);
+    },
+    async testReceiver() {
+      await sleep(150);
     },
     async tagReceiver(drive, propId) {
       const r = receivers.find((x) => x.drive === drive);
@@ -101,7 +124,11 @@ export function withSimulatedReceivers(base: Backend): Backend {
         emit({ drive: r.drive, state: 'writing', message: 'Writing show.bin' });
         await sleep(450);
         r.showHash = hash;
-        r.showSize = 1808 + w.events.length * 48 + (w.cues.some((c) => c !== null) ? 32 : 0);
+        r.showSize =
+          1808 +
+          w.events.length * 52 +
+          w.events.reduce((n, e) => n + (e.keys?.length ?? 0) * 10, 0) +
+          (w.cues.some((c) => c !== null) ? 32 : 0);
         if (r.propId != null)
           known.set(r.propId, {
             propId: r.propId,

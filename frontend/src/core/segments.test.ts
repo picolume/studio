@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { showBinary, lightingDifferences } from './binary';
-import { HEADER_BYTES, SEGMENT_EVENT_BYTES, compileShow } from './compile';
+import { HEADER_BYTES, EVENT_BYTES, compileShow } from './compile';
 import { paramsFor } from './effects';
 import { buildFrameContext, performerLeds } from './render';
 import { parseShow, serializeShow } from './schema';
@@ -60,11 +60,11 @@ describe('segmented sequences', () => {
     const show = staffShow();
     const result = compileShow(show);
     expect(result.eventCount).toBe(38);
-    expect(result.diagnostics.map((d) => d.code)).toEqual(['receiver-v4']);
+    expect(result.diagnostics.map((d) => d.code)).toEqual([]);
     const wire = result.wire;
     const bytes = showBinary(wire);
     const view = new DataView(bytes.buffer);
-    expect(view.getUint16(4, true)).toBe(4);
+    expect(view.getUint16(4, true)).toBe(5);
     expect(bytes.length).toBe(result.byteSize);
     expect(view.getUint32(HEADER_BYTES + 48, true)).toBe(0);
     const i = wire.events.length - 3;
@@ -73,13 +73,16 @@ describe('segmented sequences', () => {
       [0, 'wipe', { offset: 33, count: 98 }],
       [0, 'breathe', { offset: 131, count: 33 }],
     ]);
-    expect(view.getUint16(HEADER_BYTES + (i + 1) * SEGMENT_EVENT_BYTES + 48, true)).toBe(33);
-    expect(view.getUint16(HEADER_BYTES + (i + 1) * SEGMENT_EVENT_BYTES + 50, true)).toBe(98);
+    expect(view.getUint16(HEADER_BYTES + (i + 1) * EVENT_BYTES + 48, true)).toBe(33);
+    expect(view.getUint16(HEADER_BYTES + (i + 1) * EVENT_BYTES + 50, true)).toBe(98);
     expect(new TextDecoder().decode(bytes.slice(-32, -28))).toBe('CUE1');
     expect(lightingDifferences(wire, bytes)).toEqual([]);
     const whole = compileShow({ ...show, clips: show.clips.filter((c) => !c.segments) });
-    expect(lightingDifferences(whole.wire, bytes)).toContain('receiver format');
-    expect(showBinary(whole.wire)[4]).toBe(3);
+    expect(lightingDifferences(whole.wire, bytes)).not.toEqual([]);
+    const legacy = bytes.slice();
+    legacy[4] = 4;
+    expect(() => lightingDifferences(wire, legacy)).toThrow(/v5/);
+    expect(showBinary(whole.wire)[4]).toBe(5);
     expect(() => showBinary({ ...wire, events: wire.events.slice(0, -1) })).toThrow(/Incomplete/);
     wire.events[i + 1]!.range!.offset++;
     expect(() => showBinary(wire)).toThrow(/Invalid segment/);

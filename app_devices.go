@@ -18,7 +18,8 @@ type ReceiverScan struct {
 	Receivers   []device.Receiver   `json:"receivers"`
 	SerialPorts []device.SerialPort `json:"serialPorts"`
 	// Known lists every prop seen before, connected or not.
-	Known []device.Record `json:"known"`
+	Known  []device.Record `json:"known"`
+	Bundle *FirmwareBundle `json:"bundle"`
 }
 
 // DriveUpload is the outcome for one receiver.
@@ -67,7 +68,7 @@ func (a *App) emitProgress(p UploadProgress) {
 func (a *App) ScanReceivers() ReceiverScan {
 	recv, ports := a.devices.Scan()
 	_ = a.ledger.Observe(recv, time.Now()) // the ledger is a cache; a failed save must not block scanning
-	return ReceiverScan{Receivers: recv, SerialPorts: ports, Known: a.ledger.Records()}
+	return ReceiverScan{Bundle: bundle, Receivers: recv, SerialPorts: ports, Known: a.ledger.Records()}
 }
 
 // TagReceiver records which prop a connected receiver belongs to.
@@ -117,6 +118,9 @@ func (a *App) UploadShow(show showbin.Show, reviewed []device.Receiver) (*Upload
 			return nil, changed
 		}
 		delete(expected, r.Drive)
+		if r.Format != showbin.FormatVersion || r.Firmware == "" || r.PropID == nil || r.Board == "" {
+			return nil, fmt.Errorf("%s needs a receiver reporting v%d before upload", r.Drive, showbin.FormatVersion)
+		}
 		if r.PropID != nil {
 			if seen[*r.PropID] {
 				return nil, fmt.Errorf("duplicate prop #%d. Check receiver tags", *r.PropID)
