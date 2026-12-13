@@ -25,6 +25,7 @@ import { Btn, Num, Menu, tint } from './kit';
 import { Color } from './Color';
 import { SequenceLibrary, StepControls } from './SequenceEditor';
 import { forPart, withPart, stripLength } from '../core/segments';
+import { Keyframes } from './Keyframes';
 import type { Clip, Track, Show, ParamValue } from '../core/model';
 import { addClip, targetTrackId, snapBeat, duplicateSelection, deleteSelection } from '../state/commands';
 import { EFFECTS, paramsFor, CATEGORIES, HEX_RE } from '../core/effects';
@@ -211,6 +212,7 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
               onChange={(e) =>
                 update((c) => {
                   c.effect = e.target.value;
+                  delete c.keys;
                   c.params = paramsFor(c.effect, { color });
                 })
               }
@@ -237,6 +239,7 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
         {c.segments && (
           <section className="partInspector">
             <StepControls
+              key={c.id + ':' + part}
               step={forPart(c, part)}
               hideDuration
               update={(next) =>
@@ -284,6 +287,19 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
             </div>
           </div>
         </section>
+        {def?.kind === 'native' && (
+          <section>
+            <Keyframes
+              key={c.id}
+              step={c}
+              change={(keys) =>
+                update((clip) => {
+                  clip.keys = keys;
+                })
+              }
+            />
+          </section>
+        )}
         {params.length > 0 && (
           <section className="params">
             <div className="between">
@@ -293,13 +309,14 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
                 onClick={() =>
                   update((c) => {
                     c.params = paramsFor(c.effect);
+                    delete c.keys;
                   })
                 }
               >
                 <RotateCcw size={14} />
               </Btn>
             </div>
-            {params.includes('color') && (
+            {!c.keys && params.includes('color') && (
               <Color
                 label={params.includes('color2') ? 'Primary' : 'Color'}
                 value={color}
@@ -313,10 +330,10 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
                 change={(v) => param('color2', v)}
               />
             )}
-            {params.includes('speed') && (
+            {!c.keys && params.includes('speed') && (
               <ParamSlider label="Speed" p="speed" max={5} value={Number(c.params.speed ?? 1)} />
             )}
-            {params.includes('width') && (
+            {!c.keys && params.includes('width') && (
               <ParamSlider label="Width" p="width" max={1} value={Number(c.params.width ?? 0.25)} />
             )}
             {params.includes('reverse') && (
@@ -623,8 +640,15 @@ export const Inspector = memo(function Inspector() {
                   for (const a of d.clips)
                     if (clipIds.includes(a.id) && !d.tracks.find((t) => t.id === a.trackId)?.lock) {
                       if (a.segments)
-                        a.segments = a.segments.map((p) => ({ ...p, params: { ...p.params, color: v } }));
-                      else a.params.color = v;
+                        a.segments = a.segments.map((p) => ({
+                          ...p,
+                          keys: p.keys?.map((k) => ({ ...k, color: v })),
+                          params: { ...p.params, color: v },
+                        }));
+                      else {
+                        a.params.color = v;
+                        a.keys = a.keys?.map((k) => ({ ...k, color: v }));
+                      }
                     }
                 })
               }

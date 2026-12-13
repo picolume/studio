@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { unzipSync, strFromU8, zipSync, strToU8 } from 'fflate';
-import { afterglow, openingShow, lightCheck, staffShow } from '../core/studio';
+import { afterglow, openingShow, lightCheck, staffShow, designerShow } from '../core/studio';
 import { serializeShow, parseShow } from '../core/schema';
 import { importLegacyProject } from '../core/legacy';
 import { webFiles } from './webFiles';
@@ -15,15 +15,20 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
-it.each(Object.entries({ sample: afterglow, field: openingShow, check: lightCheck, staff: staffShow }))(
-  'keeps %s output identical to the Go contract fixture',
-  (key, make) => {
-    const fx = JSON.parse(readFileSync('../internal/showbin/testdata/' + key + '_wire.json', 'utf8'));
-    const wire = compileShow(make()).wire;
-    expect(wire).toEqual(fx.show);
-    expect(createHash('sha256').update(showBinary(wire)).digest('hex')).toBe(fx.browserSHA256);
-  },
-);
+it.each(
+  Object.entries({
+    sample: afterglow,
+    field: openingShow,
+    check: lightCheck,
+    staff: staffShow,
+    designer: designerShow,
+  }),
+)('keeps %s output identical to the Go contract fixture', (key, make) => {
+  const fx = JSON.parse(readFileSync('../internal/showbin/testdata/' + key + '_wire.json', 'utf8'));
+  const wire = compileShow(make()).wire;
+  expect(wire).toEqual(fx.show);
+  expect(createHash('sha256').update(showBinary(wire)).digest('hex')).toBe(fx.browserSHA256);
+});
 it.each([afterglow(), openingShow()])(
   'saves and reopens $name with audio and retains it on an invalid open',
   async (demo) => {

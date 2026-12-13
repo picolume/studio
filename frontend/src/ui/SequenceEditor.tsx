@@ -12,7 +12,11 @@ import { Btn, Num, tint } from './kit';
 import { Color } from './Color';
 import { SequencePreview } from './SequencePreview';
 import { StripLayout } from './StripLayout';
+import { openDesigner } from './PropDesigner';
+import { profileSteps } from '../core/props';
 import { forPart, stripLength, withPart, staffSteps } from '../core/segments';
+import { Keyframes } from './Keyframes';
+import { MAX_KEYS } from '../core/animation';
 import './sequence.css';
 
 const effects = Object.values(EFFECTS).filter((d) => d.kind === 'native');
@@ -38,7 +42,9 @@ function newSequence(leds?: number): LightSequence {
 export function SequenceLibrary() {
   const show = useEditor((s) => s.show);
   const sequences = show.sequences;
-  const leds = targetLeds(show, targetTrackId() ?? '');
+  useEditor((s) => s.selection);
+  const profile = targetProfile(show, targetTrackId() ?? '');
+  const leds = profile?.ledCount ?? 164;
   const [draft, open] = useState<LightSequence>();
   const [removing, remove] = useState<string>();
   function launch(sequence: LightSequence) {
@@ -49,6 +55,18 @@ export function SequenceLibrary() {
   return (
     <section>
       <h4>Project sequences</h4>
+      <button className="soft wide" onClick={() => openDesigner(profile?.id)}>
+        Prop designer
+      </button>
+      {profile?.design && (
+        <button
+          className="soft wide accent"
+          onClick={() => launch({ id: newId('seq'), name: '', steps: profileSteps(profile.design!.parts) })}
+        >
+          <Plus />
+          Use profile parts
+        </button>
+      )}
       <button className="soft wide accent" onClick={() => launch(newSequence())}>
         <Plus />
         New sequence
@@ -58,8 +76,8 @@ export function SequenceLibrary() {
         Tip · Shaft · Base
       </button>
       <p>
-        Build a whole-strip pattern or try three parts on {leds} LEDs. Segmented shows require v4 receiver
-        firmware.
+        Build a whole-strip pattern or try three parts on {leds} LEDs. Segments need v4 firmware. Keyframes need
+        v5.
       </p>
       {sequences?.map((s) => (
         <div key={s.id} className="seqCard">
@@ -106,11 +124,11 @@ export function SequenceLibrary() {
   );
 }
 
-function targetLeds(show: Show, trackId: string) {
+function targetProfile(show: Show, trackId: string) {
   const groupId = show.tracks.find((t) => t.id === trackId)?.groupId;
   const group = show.groups.find((g) => g.id === groupId);
   const performer = show.performers.find((p) => p.propId && group?.performerIds.includes(p.id));
-  return show.profiles.find((p) => p.id === performer?.profileId)?.ledCount ?? 164;
+  return show.profiles.find((p) => p.id === performer?.profileId);
 }
 
 function SequenceEditor({ source, close }: { source: LightSequence; close: () => void }) {
@@ -124,6 +142,7 @@ function SequenceEditor({ source, close }: { source: LightSequence; close: () =>
   const [name, rename] = useState(source.name);
   const [steps, change] = useState(source.steps);
   const [index, choose] = useState(0);
+  const [cue, cueAt] = useState<{ at: number }>();
   const [part, focus] = useState(0);
   const selectedButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -149,7 +168,8 @@ function SequenceEditor({ source, close }: { source: LightSequence; close: () =>
   const names = step.segments?.map((p) => p.name.trim().toLowerCase()) ?? [];
   const badParts = names.includes('') || new Set(names).size !== names.length;
   const invalid = !name.trim() || duplicate || badParts;
-  const leds = step.segments ? stripLength(step.segments) : targetLeds(show, trackId);
+  const profile = targetProfile(show, trackId);
+  const leds = step.segments ? stripLength(step.segments) : (profile?.ledCount ?? 164);
 
   function save(place: boolean) {
     if (invalid || (place && (!plan.clips || (plan.overlaps && !replace)))) return;
@@ -210,7 +230,16 @@ function SequenceEditor({ source, close }: { source: LightSequence; close: () =>
         </Btn>
       </div>
       <div className="seqBody">
-        <SequencePreview steps={steps} selected={index} tempo={show.tempo} start={start} leds={leds} part={part} />
+        <SequencePreview
+          steps={steps}
+          selected={index}
+          tempo={show.tempo}
+          start={start}
+          leds={leds}
+          part={part}
+          profile={profile}
+          cue={cue}
+        />
         <StripLayout steps={steps} selected={index} part={part} focus={focus} leds={leds} change={change} />
         <div className="seqColumns">
           <div>
@@ -229,6 +258,7 @@ function SequenceEditor({ source, close }: { source: LightSequence; close: () =>
                           length: 2,
                           segments: step.segments.map((p) => ({
                             ...p,
+                            keys: undefined,
                             effect: 'solid',
                             params: paramsFor('solid'),
                           })),
@@ -284,7 +314,13 @@ function SequenceEditor({ source, close }: { source: LightSequence; close: () =>
               </Btn>
             </div>
           </div>
-          <StepControls step={forPart(step, part)} update={update} shared={!!step.segments} />
+          <StepControls
+            key={index + ':' + part}
+            onSeek={(at) => cueAt({ at })}
+            step={forPart(step, part)}
+            update={update}
+            shared={!!step.segments}
+          />
         </div>
         <div className="seqTarget">
           <div>
@@ -322,7 +358,13 @@ function SequenceEditor({ source, close }: { source: LightSequence; close: () =>
             Beats {count(start)} – {count(start + duration * repeats)}
             {plan.clips && (
               <p>
-                {plan.eventCount} / {RECEIVER_MAX_EVENTS} show events
+                {plan.eventCount} / {RECEIVER_MAX_EVENTS} show events{' '}
+                {!!plan.keys && (
+                  <>
+                    {' '}
+                    · {plan.keys} / {MAX_KEYS} keys
+                  </>
+                )}
               </p>
             )}
           </div>
@@ -358,9 +400,11 @@ function SequenceEditor({ source, close }: { source: LightSequence; close: () =>
                   ? 'Choose a unique name.'
                   : !name.trim()
                     ? 'Enter a name to save.'
-                    : step.segments
-                      ? 'Requires v4 receiver firmware.'
-                      : 'Placed clips stay independent.'}
+                    : steps.some((s) => s.keys || s.segments?.some((p) => p.keys))
+                      ? 'Requires v5 receiver firmware.'
+                      : step.segments
+                        ? 'Requires v4 receiver firmware.'
+                        : 'Placed clips stay independent.'}
             </span>
             <button className="soft" disabled={invalid} onClick={() => save(false)}>
               Save sequence
@@ -383,11 +427,13 @@ export function StepControls({
   step,
   update,
   shared = false,
+  onSeek,
   hideDuration = false,
 }: {
   step: SequenceStep;
   update: (s: SequenceStep) => void;
   shared?: boolean;
+  onSeek?: (at: number) => void;
   hideDuration?: boolean;
 }) {
   const params = EFFECTS[step.effect]!.params;
@@ -405,7 +451,7 @@ export function StepControls({
               const effect = e.target.value;
               const next = paramsFor(effect);
               if (next.color && step.params.color) next.color = step.params.color;
-              update({ ...step, effect, params: next });
+              update({ ...step, effect, params: next, keys: undefined });
             }}
           >
             {effects.map((d) => (
@@ -432,7 +478,8 @@ export function StepControls({
       </div>
       {(['color', 'color2'] as const).map(
         (p) =>
-          params.includes(p) && (
+          params.includes(p) &&
+          (!step.keys || p === 'color2') && (
             <Color
               key={p}
               label={p === 'color' ? 'Color' : 'Secondary'}
@@ -442,7 +489,7 @@ export function StepControls({
           ),
       )}
       {(['speed', 'width'] as const).map((p) => {
-        if (!params.includes(p)) return null;
+        if (step.keys || !params.includes(p)) return null;
         const v = Number(step.params[p]),
           max = p === 'speed' ? 5 : 1,
           label = p === 'speed' ? 'Speed' : 'Width';
@@ -477,6 +524,7 @@ export function StepControls({
           </button>
         </div>
       )}
+      <Keyframes step={step} onSeek={onSeek} change={(keys) => update({ ...step, keys })} />
       {!params.length && <p>{EFFECTS[step.effect]!.description}</p>}
     </div>
   );

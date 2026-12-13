@@ -1,3 +1,115 @@
+.keyEditor {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--fg-2);
+}
+.keyFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.keyFields select,
+.keyFields .numBox {
+  margin-top: 5px;
+}
+.keyGraph {
+  position: relative;
+  height: 66px;
+  margin: 8px 9px;
+  cursor: crosshair;
+  color: var(--accent);
+  background:
+    linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px),
+    var(--lane);
+  background-size: 25% 50%;
+}
+.keyGraph > svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+.keyGraph button {
+  position: absolute;
+  border: 2px solid #0d1018;
+  border-radius: 50%;
+  width: 15px;
+  height: 15px;
+  min-width: 0;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  cursor: move;
+  touch-action: none;
+  box-shadow: 0 0 0 1px #8a95ac;
+}
+.keyGraph button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px white;
+}
+.colorTrack {
+  height: 5px;
+  border-radius: 3px;
+  margin: 0 8px;
+}
+@media (min-width: 960px) {
+  dialog.seqEditor[open]:has(.keyGraph, .propPreview) {
+    width: min(1080px, 95vw);
+  }
+  .seqBody:has(.keyGraph, .propPreview) {
+    display: grid;
+    grid-template-columns: 1fr 1.12fr;
+    gap: 12px 20px;
+    align-items: start;
+  }
+  .seqBody:has(.keyGraph, .propPreview) .seqPreview {
+    grid-area: 1/1;
+  }
+  .seqBody:has(.keyGraph, .propPreview) .seqColumns {
+    grid-area: 1/2/5/3;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+    gap: 10px;
+    overflow: auto;
+    max-height: calc(95vh - 133px);
+    padding-right: 10px;
+    overscroll-behavior: contain;
+  }
+  .seqBody:has(.keyGraph, .propPreview) .seqList {
+    height: 115px;
+  }
+  .seqBody:has(.keyGraph, .propPreview) .stripLayout {
+    padding: 0;
+    margin-top: 0;
+  }
+  .seqBody:has(.keyGraph, .propPreview) .partRow select {
+    min-width: 100px;
+  }
+  .seqBody:has(.keyGraph, .propPreview) .partRow input:not([type='number']) {
+    min-width: 85px;
+  }
+  .seqBody:has(.keyGraph, .propPreview) .keyFields {
+    grid-template-columns: repeat(auto-fit, minmax(86px, 1fr));
+  }
+  .seqEditor .seqBody:has(.keyGraph, .propPreview) .seqPreview .propPreview {
+    height: clamp(110px, 21vh, 240px);
+  }
+  .seqEditor .seqBody:has(.keyGraph, .propPreview) .seqTarget {
+    padding-top: 6px;
+  }
+  .seqBody:has(.keyGraph, .propPreview) .warning {
+    margin: 0;
+  }
+  .seqBody:has(.keyGraph, .propPreview) .seqControls {
+    border: 0;
+    padding: 0;
+  }
+  .seqBody:has(.keyGraph, .propPreview) .seqTarget {
+    grid-template-columns: 1fr 70px 1fr;
+  }
+  .seqBody:has(.keyGraph, .propPreview) .partRow {
+    flex-wrap: wrap;
+  }
+}
 .libraryMode button {
   padding: 0 5px;
   gap: 4px;

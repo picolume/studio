@@ -2,6 +2,7 @@ import type { Clip, FieldPoint, Id, Show } from './model';
 import { positionAt } from './drill';
 import { isSweepDirection, bandOf, bandColor, FIELD_WIPE_BANDS } from './spatial';
 import type { TempoMap } from './tempo';
+import { keyAt } from './animation';
 
 /**
  * Preview renderer: the color of every LED at a moment in time.
@@ -72,13 +73,14 @@ export function evalClip(
   seed: number,
   pos: FieldPoint,
 ): RGB {
-  let { effect, params: P } = clip;
+  let { effect, params: P, keys } = clip;
   if (clip.segments) {
     // The field samples physical addresses. Run each effect in its own local coordinates.
     for (const part of clip.segments) {
       if (led < part.leds) {
         effect = part.effect;
         P = part.params;
+        keys = part.keys;
         count = part.leds;
         break;
       }
@@ -88,79 +90,84 @@ export function evalClip(
   }
   const lt = tMs - timing.startMs;
   const dur = Math.max(1, timing.endMs - timing.startMs);
-  const col = hexToRgb(P.color);
-  const speed = Math.floor(Math.min(5.1, n(P.speed, 1)) * 50) / 50 || 1;
-  const width = Math.floor(n(P.width, 0) * 255) / 255;
+  const key = keys && keyAt(keys, Math.max(0, Math.min(100, (100 * lt) / dur)));
+  const col = key?.rgb ?? hexToRgb(P.color);
+  const speed = key?.averageSpeed ?? (Math.floor(Math.min(5.1, n(P.speed, 1)) * 50) / 50 || 1);
+  const width = key?.width ?? Math.floor(n(P.width, 0) * 255) / 255;
   const phase = ((lt * speed) / 1000) % 1;
-  switch (effect) {
-    case 'solid':
-      return col;
-    case 'flash':
-      return lt % 500 < 50 ? [255, 255, 255] : OFF;
-    case 'strobe':
-      return Math.floor(lt / 33) % 2 === 0 ? col : OFF;
-    case 'breathe':
-      return scale(col, (Math.sin((lt / 1000) * speed * Math.PI) + 1) / 2);
-    case 'heartbeat': {
-      const t = (lt % 1000) / 1000;
-      return scale(
-        col,
-        t < 0.15
-          ? Math.sin((t * Math.PI) / 0.15)
-          : t > 0.25 && t < 0.45
-            ? 0.6 * Math.sin(((t - 0.25) * Math.PI) / 0.2)
-            : 0,
-      );
+  const rgb = sample();
+  return key && key.brightness < 100 ? scale(rgb, key.brightness / 100) : rgb;
+  function sample(): RGB {
+    switch (effect) {
+      case 'solid':
+        return col;
+      case 'flash':
+        return lt % 500 < 50 ? [255, 255, 255] : OFF;
+      case 'strobe':
+        return Math.floor(lt / 33) % 2 === 0 ? col : OFF;
+      case 'breathe':
+        return scale(col, (Math.sin((lt / 1000) * speed * Math.PI) + 1) / 2);
+      case 'heartbeat': {
+        const t = (lt % 1000) / 1000;
+        return scale(
+          col,
+          t < 0.15
+            ? Math.sin((t * Math.PI) / 0.15)
+            : t > 0.25 && t < 0.45
+              ? 0.6 * Math.sin(((t - 0.25) * Math.PI) / 0.2)
+              : 0,
+        );
+      }
+      case 'alternate':
+        return led % 2 === 0 ? col : hexToRgb(P.color2);
+      case 'chase': {
+        const center = Math.floor((P.reverse ? 1 - phase : phase) * count);
+        return Math.abs(led - center) < Math.max(1, Math.floor(count * (width || 0.1))) ? col : OFF;
+      }
+      case 'wipe':
+        return (P.reverse ? count - 1 - led : led) < Math.floor((count * lt) / dur) ? col : OFF;
+      case 'scanner': {
+        const center = Math.floor((Math.sin((lt / 1000) * speed) + 1) * 0.5 * (count - 1));
+        return scale(col, Math.max(0, 1 - Math.abs(led - center) / Math.max(2, (width || 0.1) * 50)));
+      }
+      case 'meteor': {
+        const tail = Math.max(1, Math.floor(count * (width || 0.33)));
+        const dist = Math.floor(phase * count) - (P.reverse ? count - 1 - led : led);
+        return dist >= 0 && dist < tail ? scale(col, 1 - dist / tail) : OFF;
+      }
+      case 'rainbow':
+        return hsv((led / count + (lt * speed) / 2000) % 1, 1, 1);
+      case 'rainbowHold':
+        return hsv(led / count, 1, 1);
+      case 'energy': {
+        const t = lt / 500;
+        return lerp(col, hexToRgb(P.color2), (Math.sin(led * 0.2 + t) + Math.sin(led * 0.3 - 1.5 * t) + 2) / 4);
+      }
+      case 'sparkle':
+        return hash(seed * 131 + led, Math.floor(lt / 50)) < 0.09 ? [255, 255, 255] : scale(col, 0.2);
+      case 'glitch':
+        return hash(0, Math.floor(lt / 50)) < 0.2 ? hexToRgb(P.color2) : col;
+      case 'fire': {
+        const r = hash(seed * 97 + led, Math.floor(lt / 80));
+        return [255, r > 0.8 ? 255 : r > 0.5 ? 80 : 0, 0];
+      }
+      case 'beatPulse': {
+        const b = tm.msToBeat(tMs),
+          hit = clip.start + Math.floor(b - clip.start + 1e-6);
+        if (b - hit >= 0.27) return OFF;
+        return scale(col, Math.abs(tm.position(hit).count - 1) < 1e-6 ? 1 : 0.55);
+      }
+      case 'prism':
+      case 'fieldWipe': {
+        const dir = isSweepDirection(P.direction) ? P.direction : 'lr';
+        const band = bandOf(dir, pos);
+        if (effect === 'prism') return hexToRgb(bandColor(String(P.color), String(P.color2), band));
+        const cross = clip.start + ((band + 0.5) / FIELD_WIPE_BANDS) * (tm.msToBeat(timing.endMs) - clip.start);
+        return tMs >= tm.beatToMs(cross) ? col : hexToRgb(P.color2);
+      }
     }
-    case 'alternate':
-      return led % 2 === 0 ? col : hexToRgb(P.color2);
-    case 'chase': {
-      const center = Math.floor((P.reverse ? 1 - phase : phase) * count);
-      return Math.abs(led - center) < Math.max(1, Math.floor(count * (width || 0.1))) ? col : OFF;
-    }
-    case 'wipe':
-      return (P.reverse ? count - 1 - led : led) < Math.floor((count * lt) / dur) ? col : OFF;
-    case 'scanner': {
-      const center = Math.floor((Math.sin((lt / 1000) * speed) + 1) * 0.5 * (count - 1));
-      return scale(col, Math.max(0, 1 - Math.abs(led - center) / Math.max(2, (width || 0.1) * 50)));
-    }
-    case 'meteor': {
-      const tail = Math.max(1, Math.floor(count * (width || 0.33)));
-      const dist = Math.floor(phase * count) - (P.reverse ? count - 1 - led : led);
-      return dist >= 0 && dist < tail ? scale(col, 1 - dist / tail) : OFF;
-    }
-    case 'rainbow':
-      return hsv((led / count + (lt * speed) / 2000) % 1, 1, 1);
-    case 'rainbowHold':
-      return hsv(led / count, 1, 1);
-    case 'energy': {
-      const t = lt / 500;
-      return lerp(col, hexToRgb(P.color2), (Math.sin(led * 0.2 + t) + Math.sin(led * 0.3 - 1.5 * t) + 2) / 4);
-    }
-    case 'sparkle':
-      return hash(seed * 131 + led, Math.floor(lt / 50)) < 0.09 ? [255, 255, 255] : scale(col, 0.2);
-    case 'glitch':
-      return hash(0, Math.floor(lt / 50)) < 0.2 ? hexToRgb(P.color2) : col;
-    case 'fire': {
-      const r = hash(seed * 97 + led, Math.floor(lt / 80));
-      return [255, r > 0.8 ? 255 : r > 0.5 ? 80 : 0, 0];
-    }
-    case 'beatPulse': {
-      const b = tm.msToBeat(tMs),
-        hit = clip.start + Math.floor(b - clip.start + 1e-6);
-      if (b - hit >= 0.27) return OFF;
-      return scale(col, Math.abs(tm.position(hit).count - 1) < 1e-6 ? 1 : 0.55);
-    }
-    case 'prism':
-    case 'fieldWipe': {
-      const dir = isSweepDirection(P.direction) ? P.direction : 'lr';
-      const band = bandOf(dir, pos);
-      if (clip.effect === 'prism') return hexToRgb(bandColor(String(P.color), String(P.color2), band));
-      const cross = clip.start + ((band + 0.5) / FIELD_WIPE_BANDS) * (tm.msToBeat(timing.endMs) - clip.start);
-      return tMs >= tm.beatToMs(cross) ? col : hexToRgb(P.color2);
-    }
+    return OFF;
   }
-  return OFF;
 }
 
 export interface FrameContext {

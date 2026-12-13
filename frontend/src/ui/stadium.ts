@@ -2,6 +2,7 @@ import type { FieldPoint, Show } from '../core/model';
 import { positionAt } from '../core/drill';
 import { buildFrameContext, performerLeds, type RGB } from '../core/render';
 import { tempoMapOf } from '../core/tempo';
+import { ledPositions } from '../core/props';
 
 export type Camera = 'Stadium' | 'Overhead' | 'Strips';
 export interface Lens {
@@ -195,10 +196,15 @@ export function render(
     { camera, w, h } = lens;
   const strips = camera === 'Strips',
     flat = camera === 'Overhead';
-  const cols = Math.ceil(Math.sqrt(((s.performers.length * w) / h) * 0.28)),
+  const shaped = s.profiles.some((p) => p.design);
+  const cols = Math.ceil(Math.sqrt(((s.performers.length * w) / h) * (shaped ? 0.75 : 0.28))),
     rows = Math.ceil(s.performers.length / cols);
   const cw = (w - 36) / cols,
     ch = (h - 95) / rows;
+  const samples = strips && shaped ? 128 : strips ? 48 : 20;
+  const paths = new Map(
+    s.profiles.map((profile) => [profile.id, profile.design && ledPositions(profile.design.points, samples)]),
+  );
   const pins = s.performers
     .map((p, i) => {
       const point = project(positionAt(s, p.id, beat));
@@ -211,7 +217,8 @@ export function render(
         y: strips ? 50 + (Math.floor(i / cols) + 0.5) * ch : point.y - ht / 2,
         ht,
         r: Math.max(2, Math.min(w / 280, h / 90)) * point.scale,
-        leds: performerLeds(ctx, i, strips ? 48 : 20) ?? [],
+        leds: performerLeds(ctx, i, samples) ?? [],
+        route: paths.get(p.profileId ?? ''),
         cap: (s.profiles.find((pr) => pr.id === p.profileId)?.brightnessCap ?? 255) / 255,
       };
     })
@@ -223,7 +230,28 @@ export function render(
   for (const p of pins) {
     const { x, y, ht, leds, cap, r } = p;
     const focus = selected.includes(p.id);
-    if (strips) {
+    if (p.route && leds.length) {
+      const scale = strips ? Math.max(0.01, Math.min((cw - 30) / 480, (ch - 4) / 320)) : (flat ? r * 4 : ht) / 320;
+      c.lineWidth = Math.max(1.5, scale * 13);
+      c.lineCap = 'round';
+      for (let i = 0; i < leds.length; i++) {
+        const a = p.route[i]!,
+          b = p.route[i + 1] ?? a;
+        const color = leds[i]!;
+        c.strokeStyle = Math.max(...color) * cap < 1 ? '#343e54' : ledColor(color, cap);
+        c.beginPath();
+        c.moveTo(x + (strips ? 12 : 0) + (a.x - 240) * scale, y + (a.y - 160) * scale);
+        c.lineTo(x + (strips ? 12 : 0) + (b.x - 240) * scale, y + (b.y - 160) * scale);
+        c.stroke();
+      }
+      if (strips) {
+        c.fillStyle = '#c2c6db';
+        c.textAlign = 'left';
+        c.font = '10px Inter Variable';
+        c.fillText(p.label, x - cw * 0.46, y + 3);
+        continue;
+      }
+    } else if (strips) {
       c.fillStyle = '#c2c6db';
       c.textAlign = 'left';
       c.font = '10px Inter Variable';
@@ -237,22 +265,24 @@ export function render(
       });
       continue;
     }
-    const half = flat ? r * 1.6 : ht / 2;
-    const width = Math.max(2.6, r * 1.48);
-    // Opaque samples keep the light behind the prop from bleaching its colors.
-    const lit = cap > 0 && leds.some(([red, green, blue]) => Math.max(red, green, blue) * cap >= 1);
-    if (lit) {
-      const face = c.createLinearGradient(x, y + half, x, y - half);
-      leds.forEach((v, i) => face.addColorStop((i + 0.5) / leds.length, ledColor(v, cap)));
-      c.fillStyle = face;
-    } else c.fillStyle = editing ? '#687a9a' : '#485573';
-    c.strokeStyle = '#050814';
-    c.lineWidth = Math.max(1, r * 0.24);
-    c.beginPath();
-    if (flat) c.arc(x, y, half, 0, Math.PI * 2);
-    else c.roundRect(x - width / 2, y - half, width, ht, width * 0.22);
-    c.fill();
-    c.stroke();
+    if (!p.route || !leds.length) {
+      const half = flat ? r * 1.6 : ht / 2;
+      const width = Math.max(2.6, r * 1.48);
+      // Opaque samples keep the light behind the prop from bleaching its colors.
+      const lit = cap > 0 && leds.some(([red, green, blue]) => Math.max(red, green, blue) * cap >= 1);
+      if (lit) {
+        const face = c.createLinearGradient(x, y + half, x, y - half);
+        leds.forEach((v, i) => face.addColorStop((i + 0.5) / leds.length, ledColor(v, cap)));
+        c.fillStyle = face;
+      } else c.fillStyle = editing ? '#687a9a' : '#485573';
+      c.strokeStyle = '#050814';
+      c.lineWidth = Math.max(1, r * 0.24);
+      c.beginPath();
+      if (flat) c.arc(x, y, half, 0, Math.PI * 2);
+      else c.roundRect(x - width / 2, y - half, width, ht, width * 0.22);
+      c.fill();
+      c.stroke();
+    }
     if (focus) {
       c.strokeStyle = '#fff';
       c.lineWidth = 1.5;

@@ -56,7 +56,23 @@ Choose **Tip · Shaft · Base** for a three-part example, or **Split strip** in 
 
 Each step has a shared duration. Select each part to choose its own effect, colors, speed and direction where supported. The layout belongs to the sequence and all target props must match its total LED count. After placement, select a clip and choose **Strip part** in the inspector to edit that instance. Use **LED strips** in the camera menu for a close look.
 
-Whole-strip shows still export v3. Placing a segmented clip requires **v4-capable firmware on every receiver**. Each part uses one event per step per play, with 512 events for the entire show. Saving a template alone uses no events. Keep a separate copy of projects for older Studio builds. To generate the sample project with music and matching rehearsal ZIP, run `npm run samples -- --staff` in `frontend`.
+### Design and reuse a prop
+
+Open **Effects → Custom → Prop designer**. Start with a preset or draw the route in wiring order. Drag corners, click a line to insert a point and run **Test chase** to check direction. LED 1 marks the input. Studio spaces the LEDs by distance along the path. Divide the strip into named parts and set the hardware options. Changing the LED count resizes the parts proportionally.
+
+**Save profile** updates the show and all performers already using this profile. Choose a group under **Assign on save** to apply it to more performers. **Save a library copy** stores an independent snapshot on this device. Open it in another show, assign it, then save the show. Project profiles travel in the .lum file. Library copies stay local to the current Studio or browser installation.
+
+Choose **Use profile parts** on the target track to start a sequence with those boundaries. Existing sequences and clips keep their own layout. When a track has several profiles, Studio previews the first assigned prop. For different strip lengths, use separate tracks.
+
+### Animate an effect
+
+Choose **Add keyframes** on a strip effect in the sequence editor or inspector. Start with a preset or add a key. Drag points horizontally for time and vertically for brightness. Select a key for precise values and choose how it transitions to the next one. Color, speed and width appear when the effect supports them. Time is a percentage of elapsed step duration. The endpoints stay at 0% and 100%. **Clear** restores the underlying static effect.
+
+To try the wing design with music and a matching rehearsal ZIP, run `npm run samples -- --designer` in `frontend` and open **Prism Wings.lum** from `build/bin/rehearsal`.
+
+### Receiver compatibility
+
+Placing any keyframed effect requires **v5 firmware on every receiver**. Each effect supports up to 16 keys, with 1,024 keys per show including repeats. Without keyframes, Studio uses v3 for whole strips and v4 for segmented shows. Each part uses one event per step per play, with 512 events for the entire show. Saving a template alone uses no events. Keep a separate copy of projects for older Studio builds. To generate the sample project with music and matching rehearsal ZIP, run `npm run samples -- --staff` in `frontend`.
 
 ## Compatibility and limits
 

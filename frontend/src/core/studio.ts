@@ -6,6 +6,33 @@ import { addGroup } from './roster';
 import { staffSteps } from './segments';
 import { sequenceClips } from './sequences';
 
+import { routes, profileSteps } from './props';
+import { presetKeys } from './animation';
+
+export function designerShow() {
+  const show = openingShow();
+  show.name = 'Prism Wings';
+  const parts = [
+    { name: 'Left wing', leds: 72 },
+    { name: 'Center', leds: 20 },
+    { name: 'Right wing', leds: 72 },
+  ];
+  show.profiles[0]!.design = { points: routes.Wings, parts };
+  const steps = profileSteps(parts);
+  steps.forEach((s, i) =>
+    s.segments!.forEach((part, j) => {
+      if (i === 1 && j === 2) part.params.reverse = true;
+      part.keys = presetKeys(
+        { ...part, length: s.length },
+        i === 1 ? 'Accelerate' : i === 2 ? 'Swell' : j === 1 ? 'Fade in' : 'Color drift',
+      );
+    }),
+  );
+  show.sequences = [{ id: 'prism', name: 'Prism flight', steps }];
+  show.clips = [...sequenceClips(steps, show.tracks[0]!.id, 0, 2), ...show.clips.filter((c) => c.start >= 16)];
+  return show;
+}
+
 export function staffShow() {
   const show = openingShow();
   show.name = 'Staff Lights';

@@ -1,5 +1,5 @@
 import type { Clip, LightSequence, SequenceStep, Show, Track } from './model';
-import { compileShow, RECEIVER_MAX_EVENTS } from './compile';
+import { compileShow, RECEIVER_MAX_EVENTS, keyCount } from './compile';
 import { newId } from './ids';
 
 export function totalBeats(steps: SequenceStep[]) {
@@ -24,9 +24,23 @@ export function sequenceClips(steps: SequenceStep[], trackId: string, start: num
   for (let i = 0; i < repeats; i++) {
     for (const step of steps) {
       const copy = step.segments
-        ? { segments: step.segments.map((p) => ({ ...p, params: { ...p.params } })) }
+        ? {
+            segments: step.segments.map((p) => ({
+              ...p,
+              ...(p.keys ? { keys: p.keys.map((k) => ({ ...k })) } : {}),
+              params: { ...p.params },
+            })),
+          }
         : {};
-      clips.push({ ...step, ...copy, params: { ...step.params }, trackId, id: newId('clip'), start: cursor });
+      clips.push({
+        ...step,
+        ...copy,
+        ...(step.keys ? { keys: step.keys.map((k) => ({ ...k })) } : {}),
+        params: { ...step.params },
+        trackId,
+        id: newId('clip'),
+        start: cursor,
+      });
       cursor += step.length;
     }
   }
@@ -48,7 +62,9 @@ export function planSequence(show: Show, steps: SequenceStep[], trackId: string,
   const overlaps = show.clips.filter((c) => c.trackId === trackId && c.start < end && c.start + c.length > start);
   const added = sequenceClips(steps, trackId, start, repeats);
   const clips = [...clearSpan(show.clips, [track], start, end), ...added];
-  const { eventCount, eventsPerClip, diagnostics } = compileShow({ ...show, clips });
+  const { eventCount, eventsPerClip, diagnostics, wire } = compileShow({ ...show, clips });
+  const keyError = diagnostics.find((d) => d.code === 'key-limit');
+  if (keyError) return { error: keyError.message };
   const mismatch = diagnostics.find((d) => d.code === 'segment-size' && d.clipIds?.includes(added[0]!.id));
   if (mismatch) return { error: mismatch.message };
   if (eventCount > RECEIVER_MAX_EVENTS)
@@ -56,7 +72,13 @@ export function planSequence(show: Show, steps: SequenceStep[], trackId: string,
       error: `This would exceed the ${RECEIVER_MAX_EVENTS}-event limit. Shorten the sequence or free up events.`,
     };
   if (!eventsPerClip[added[0]!.id]) return { error: 'Choose a track with assigned props.' };
-  return { clips, ids: added.map((c) => c.id), overlaps: overlaps.length, eventCount };
+  return {
+    clips,
+    ids: added.map((c) => c.id),
+    overlaps: overlaps.length,
+    eventCount,
+    keys: keyCount(wire.events),
+  };
 }
 
 export function saveSequence(show: Show, sequence: LightSequence) {

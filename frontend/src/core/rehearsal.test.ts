@@ -4,12 +4,12 @@ import { strFromU8, unzipSync, zipSync } from 'fflate';
 import { compileShow } from './compile';
 import { showBinary, lightingDifferences } from './binary';
 import { parseShow } from './schema';
-import { openingShow, lightCheck, afterglow, staffShow } from './studio';
+import { openingShow, lightCheck, afterglow, staffShow, designerShow } from './studio';
 import { clockTime } from './runSheet';
 import { rehearsal, projectArchive, rehearsalArchive, unpackRehearsal, verifyRehearsal } from './rehearsal';
 
 describe('Rehearsal export', () => {
-  it.each([openingShow(), lightCheck(), afterglow(), staffShow()])(
+  it.each([openingShow(), lightCheck(), afterglow(), staffShow(), designerShow()])(
     'packages the same lighting file and editable project for $name',
     async (show) => {
       const result = compileShow(show);

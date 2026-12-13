@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { buildFleet, type PropRow, type PropStatus, type ReceiverInfo } from '../core/fleet';
-import { useEditor } from '../state/store';
+import { receiverVersion } from '../core/compile';
+import { compiled, useEditor } from '../state/store';
 import { openPropsPanel, tagReceiver, uploadToReceivers, useDevices } from '../state/devices';
 import { Icon } from './icons';
 import { openRoster } from './RosterEditor';
@@ -143,9 +144,10 @@ function ReceiverDrawer() {
                   {review.targets.some((t) => t.propId === null) && (
                     <p>Untagged receivers will also be overwritten. Confirm their physical IDs.</p>
                   )}
-                  {show.clips.some((c) => c.segments) && (
+                  {receiverVersion(compiled(show).wire.events) > 3 && (
                     <p className="warning">
-                      This show needs v4 firmware on every receiver. Studio cannot detect firmware versions.
+                      This show needs v{receiverVersion(compiled(show).wire.events)} firmware on every receiver.
+                      Studio cannot detect firmware versions.
                     </p>
                   )}
                   {scan?.serialPorts.length !== targets.length && (

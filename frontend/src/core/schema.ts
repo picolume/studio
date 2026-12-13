@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { EFFECTS } from './effects';
 import { RECEIVER_MAX_EVENTS } from './compile';
-import { CUE_SLOTS, MAX_PROP_ID, SCHEMA_VERSION, type Show } from './model';
+import { CUE_SLOTS, MAX_PROP_ID, SCHEMA_VERSION, curves, type Show } from './model';
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a #RRGGBB color');
 const id = z.string().min(1);
@@ -11,7 +11,56 @@ const audioFile = z
   .refine((file) => !file.includes('..'), 'invalid soundtrack entry');
 const beat = z.number().finite().min(0);
 const point = z.object({ x: z.number().finite(), y: z.number().finite() });
+const percent = z.number().int().min(0).max(100);
+const keys = z
+  .array(
+    z.object({
+      at: percent,
+      brightness: percent,
+      color: hex,
+      speed: z.number().min(0.05).max(5),
+      width: z.number().min(0.05).max(1),
+      curve: z.enum(curves),
+    }),
+  )
+  .min(2)
+  .max(16)
+  .refine(
+    (k) => k[0]?.at === 0 && k.at(-1)?.at === 100 && k.every((v, i) => !i || v.at > k[i - 1]!.at),
+    'invalid animation timing',
+  );
+const design = z
+  .object({
+    points: z
+      .array(z.object({ x: z.number().min(0).max(480), y: z.number().min(0).max(320) }))
+      .min(2)
+      .max(128),
+    parts: z
+      .array(z.object({ name: z.string().trim().min(1).max(32), leds: z.number().int().min(1).max(4096) }))
+      .min(1)
+      .max(512),
+  })
+  .refine((d) => d.points.some((p) => p.x !== d.points[0]?.x || p.y !== d.points[0]?.y), 'empty LED route')
+  .refine(
+    (d) => new Set(d.parts.map((p) => p.name.toLowerCase())).size === d.parts.length,
+    'duplicate part names',
+  );
+export const profileSchema = z
+  .object({
+    id,
+    name: z.string(),
+    ledCount: z.number().int().min(1).max(4096),
+    ledType: z.number().int().min(0).max(255),
+    colorOrder: z.number().int().min(0).max(255),
+    brightnessCap: z.number().int().min(0).max(255),
+    design: design.optional(),
+  })
+  .refine(
+    (p) => !p.design || p.design.parts.reduce((n, v) => n + v.leds, 0) === p.ledCount,
+    'part lengths must cover the strip',
+  );
 const stripEffect = {
+  keys: keys.optional(),
   effect: id.refine((k) => Object.hasOwn(EFFECTS, k) && EFFECTS[k]!.kind === 'native', 'invalid strip effect'),
   params: z
     .object({
@@ -70,16 +119,7 @@ export const showSchema = z
         z.ZodNullable<z.ZodString>
       >,
     ),
-    profiles: z.array(
-      z.object({
-        id,
-        name: z.string(),
-        ledCount: z.number().int().min(1).max(4096),
-        ledType: z.number().int().min(0).max(255),
-        colorOrder: z.number().int().min(0).max(255),
-        brightnessCap: z.number().int().min(0).max(255),
-      }),
-    ),
+    profiles: z.array(profileSchema),
     legacyDefaultProfileId: id.optional(),
     sections: z.array(z.object({ id, name: z.string(), color: hex })),
     performers: z.array(
@@ -124,7 +164,9 @@ export const showSchema = z
           length: z.number().finite().positive(),
           params: z.record(z.union([z.string(), z.number(), z.boolean()])),
           segments: segments.optional(),
+          keys: keys.optional(),
         })
+        .refine((c) => !c.keys || EFFECTS[c.effect]?.kind === 'native', 'keyframes require a strip effect')
         .refine((c) => (c.effect === 'segments') === !!c.segments, 'invalid segmented clip'),
     ),
     audio: z

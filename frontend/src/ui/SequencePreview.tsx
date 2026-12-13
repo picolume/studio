@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
-import type { SequenceStep, TempoSegment } from '../core/model';
+import type { HardwareProfile, SequenceStep, TempoSegment } from '../core/model';
+import { ledPositions } from '../core/props';
 import { sequenceClips, totalBeats } from '../core/sequences';
 import { tempoMapOf } from '../core/tempo';
 import { evalClip } from '../core/render';
@@ -15,6 +16,8 @@ export function SequencePreview({
   leds,
   selected,
   part,
+  profile,
+  cue,
 }: {
   steps: SequenceStep[];
   tempo: TempoSegment[];
@@ -22,8 +25,14 @@ export function SequencePreview({
   leds: number;
   selected: number;
   part: number;
+  cue?: { at: number };
+  profile?: HardwareProfile;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const shape = useRef<HTMLCanvasElement>(null);
+  const [showShape, display] = useState(true);
+  const route = profile?.design?.points;
+  const points = useMemo(() => route && ledPositions(route, leds), [route, leds]);
   const [playing, play] = useState(false);
   const tm = tempoMapOf(tempo);
   const clips = useMemo(() => sequenceClips(steps, '', start), [steps, start]);
@@ -37,7 +46,13 @@ export function SequencePreview({
   useEffect(() => {
     seek(null);
   }, [offset, selected]);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!cue) return;
+    play(false);
+    const span = tm.beatToMs(focus.start + focus.length) - origin - offset;
+    seek(offset + Math.min(span - 0.001, (span * cue.at) / 100));
+  }, [cue]);
+  useLayoutEffect(() => {
     if (!playing) return;
     let frame = 0;
     let last = performance.now();
@@ -60,19 +75,36 @@ export function SequencePreview({
   useEffect(() => {
     const cv = canvas.current!;
     const ctx = cv.getContext('2d')!;
+    const prop = shape.current?.getContext('2d');
+    prop?.clearRect(0, 0, 960, 640);
     const timing = { startMs: tm.beatToMs(clip.start), endMs: tm.beatToMs(clip.start + clip.length) };
     const pitch = cv.width / leds;
     ctx.clearRect(0, 0, cv.width, cv.height);
     for (let i = 0; i < leds; i++) {
       const rgb = evalClip(clip, timing, tm, now, i, leds, 1, { x: 0, y: 0 });
-      ctx.fillStyle = 'rgb(' + rgb.join(',') + ')';
+      ctx.fillStyle = 'rgb(' + rgb.map((v) => (v * (profile?.brightnessCap ?? 255)) / 255).join(',') + ')';
+      if (prop && points) {
+        const p = points[i]!;
+        prop.fillStyle = ctx.fillStyle;
+        prop.strokeStyle = '#3d465c';
+        prop.lineWidth = 1;
+        prop.beginPath();
+        prop.arc(p.x * 2, p.y * 2, 6, 0, Math.PI * 2);
+        prop.fill();
+        prop.stroke();
+      }
       ctx.fillRect(i * pitch, 0, Math.max(1, pitch - 2), cv.height);
     }
-  }, [clip, now, leds, tm]);
+  }, [clip, now, leds, tm, points, showShape, profile]);
 
   return (
     <div className="seqPreview">
       <div className="between">
+        {points && (
+          <button className="active" onClick={() => display(!showShape)}>
+            {showShape ? 'Hide prop' : 'Show prop'}
+          </button>
+        )}
         <h4>
           {clip.segments ? clip.segments.length + ' parts' : 'Whole strip'} · {leds} LEDs
         </h4>
@@ -83,6 +115,9 @@ export function SequencePreview({
           </span>
         </span>
       </div>
+      {points && showShape && (
+        <canvas ref={shape} className="propPreview" width="960" height="640" aria-label="Animated prop preview" />
+      )}
       <canvas ref={canvas} width={Math.max(1600, leds)} height="32" aria-label="LED strip preview" />
       <div className="inline">
         <Btn title={playing ? 'Pause preview' : 'Loop preview'} onClick={() => play(!playing)}>

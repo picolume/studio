@@ -37,6 +37,7 @@ import { startDeviceWatch, useDevices, openPropsPanel } from './state/devices';
 import { startAudioWatch } from './state/audio';
 import { Stage } from './ui/Stage';
 import { Inspector } from './ui/Inspector';
+import { PropDesigner, openDesigner } from './ui/PropDesigner';
 import { Timeline, Transport } from './ui/Timeline';
 import { FormationPanel, Rehearsal } from './ui/Modes';
 import { Dialogs } from './ui/Dialogs';
@@ -137,6 +138,10 @@ function Header() {
           <button onClick={() => openRoster()}>
             <Users />
             Roster & hardware
+          </button>
+          <button onClick={() => openDesigner()}>
+            <Shapes />
+            Prop designer
           </button>
           <button onClick={openDrillImport}>
             <FileInput />
@@ -400,6 +405,7 @@ function App() {
       <PropsPanel />
       <DrillImport />
       <RosterEditor />
+      <PropDesigner />
       <Notifications />
     </div>
   );

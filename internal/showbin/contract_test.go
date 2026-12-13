@@ -12,8 +12,28 @@ import (
 // the sample show (see frontend/scripts/write-contract-fixture.ts) and checks
 // that both sides agree on the result. Regenerate with `npm run fixture`.
 func TestTypeScriptContract(t *testing.T) {
-	for _, name := range []string{"sample", "field", "check", "staff"} {
+	for _, name := range []string{"sample", "field", "check", "staff", "designer"} {
 		t.Run(name, func(t *testing.T) { compareWire(t, name) })
+	}
+}
+
+func TestRejectInvalidAnimation(t *testing.T) {
+	first := LightKey{Color: "#123456", Brightness: 100, Speed: 1, Width: 0.5, Curve: "Linear"}
+	last := first
+	last.At = 100
+	badCurve := first
+	badCurve.Curve = "Unknown"
+	for _, keys := range [][]LightKey{{first}, {first, first, last}, {badCurve, last}, {last, first}} {
+		if _, err := encodeKeys([]Event{{Keys: keys}}); err == nil {
+			t.Fatalf("accepted invalid keys %+v", keys)
+		}
+	}
+	events := make([]Event, MaxKeys/2+1)
+	for i := range events {
+		events[i].Keys = []LightKey{first, last}
+	}
+	if _, err := encodeKeys(events); err == nil {
+		t.Fatal("accepted too many keys")
 	}
 }
 

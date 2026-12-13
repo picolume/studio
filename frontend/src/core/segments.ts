@@ -6,7 +6,9 @@ export const stripLength = (parts: StripSegment[]) => parts.reduce((sum, p) => s
 // Layout edits apply to all steps. Individual effects always stay local to one step.
 export function splitSegment(steps: SequenceStep[], index: number, leds: number) {
   return steps.map((s): SequenceStep => {
-    const parts = s.segments?.slice() ?? [{ name: 'Part 1', leds, effect: s.effect, params: s.params }];
+    const parts = s.segments?.slice() ?? [
+      { name: 'Part 1', leds, effect: s.effect, params: s.params, keys: s.keys },
+    ];
     const p = parts[index]!;
     if (p.leds < 2) return s;
     const left = Math.floor(p.leds / 2);
@@ -40,7 +42,8 @@ export function mergeSegment(steps: SequenceStep[], index: number) {
   return steps.map((s): SequenceStep => {
     const parts = s.segments!.slice();
     const keep = parts[index]!;
-    if (parts.length === 2) return { length: s.length, effect: keep.effect, params: { ...keep.params } };
+    if (parts.length === 2)
+      return { length: s.length, effect: keep.effect, keys: keep.keys, params: { ...keep.params } };
     const neighbor = index === parts.length - 1 ? index - 1 : index + 1;
     parts.splice(Math.min(index, neighbor), 2, { ...keep, leds: keep.leds + parts[neighbor]!.leds });
     return { ...s, segments: parts };
@@ -49,7 +52,7 @@ export function mergeSegment(steps: SequenceStep[], index: number) {
 
 export function forPart(step: SequenceStep, index: number): SequenceStep {
   const part = step.segments?.[index];
-  return part ? { effect: part.effect, params: part.params, length: step.length } : step;
+  return part ? { effect: part.effect, params: part.params, length: step.length, keys: part.keys } : step;
 }
 
 export function withPart(step: SequenceStep, index: number, next: SequenceStep): SequenceStep {
@@ -57,7 +60,9 @@ export function withPart(step: SequenceStep, index: number, next: SequenceStep):
   return {
     ...step,
     length: next.length,
-    segments: step.segments.map((p, i) => (i === index ? { ...p, effect: next.effect, params: next.params } : p)),
+    segments: step.segments.map((p, i) =>
+      i === index ? { ...p, effect: next.effect, params: next.params, keys: next.keys } : p,
+    ),
   };
 }
 

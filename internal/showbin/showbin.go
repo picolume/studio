@@ -1,4 +1,4 @@
-// Package showbin writes PicoLume v3 and v4 show.bin files.
+// Package showbin writes PicoLume v3, v4 and v5 show.bin files.
 //
 // Unlike the original Studio's bingen package, showbin does not know about
 // tracks, groups or effects as the editor models them. The editor compiles a
@@ -16,6 +16,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,8 +28,10 @@ const (
 	// MaskWords is the number of uint32 words in an event's prop mask.
 	MaskWords = 7
 	// Whole-strip shows stay byte-compatible with existing receivers.
-	FormatVersion        = 3
-	SegmentFormatVersion = 4
+	FormatVersion          = 3
+	SegmentFormatVersion   = 4
+	AnimationFormatVersion = 5
+	MaxKeys                = 1024
 	// ReceiverMaxEvents mirrors MAX_EVENTS in the receiver firmware. Receivers
 	// silently ignore events past this count, so the writer rejects them.
 	ReceiverMaxEvents = 512
@@ -63,18 +66,28 @@ type LEDRange struct {
 	Count  int `json:"count"`
 }
 
+type LightKey struct {
+	At         int     `json:"at"`
+	Brightness int     `json:"brightness"`
+	Color      string  `json:"color"`
+	Speed      float64 `json:"speed"`
+	Width      float64 `json:"width"`
+	Curve      string  `json:"curve"`
+}
+
 // Event is one compiled lighting instruction.
 type Event struct {
-	Range      *LEDRange `json:"range,omitempty"`
-	StartMs    uint32    `json:"startMs"`
-	DurationMs uint32    `json:"durationMs"`
-	Effect     string    `json:"effect"`
-	Color      string    `json:"color"`
-	Color2     string    `json:"color2"`
-	Speed      float64   `json:"speed"`
-	Width      float64   `json:"width"`
-	Reverse    bool      `json:"reverse"`
-	Props      []int     `json:"props"`
+	Keys       []LightKey `json:"keys,omitempty"`
+	Range      *LEDRange  `json:"range,omitempty"`
+	StartMs    uint32     `json:"startMs"`
+	DurationMs uint32     `json:"durationMs"`
+	Effect     string     `json:"effect"`
+	Color      string     `json:"color"`
+	Color2     string     `json:"color2"`
+	Speed      float64    `json:"speed"`
+	Width      float64    `json:"width"`
+	Reverse    bool       `json:"reverse"`
+	Props      []int      `json:"props"`
 }
 
 // Show is the compiler's output and showbin's input.
@@ -91,7 +104,7 @@ type Result struct {
 	EventCount int    `json:"eventCount"`
 }
 
-// Write emits v4 only for segmented shows. Each v4 record extends v3 by four bytes.
+// V5 uses v4 records followed by an ordered keyframe table and optional remote cues.
 func Write(s *Show) (*Result, error) {
 	if s == nil {
 		return nil, errors.New("show is nil")
@@ -114,9 +127,17 @@ func Write(s *Show) (*Result, error) {
 	if segmented {
 		version = SegmentFormatVersion
 	}
+	keyTable, err := encodeKeys(s.Events)
+	if err != nil {
+		return nil, err
+	}
+	if len(keyTable) > 0 {
+		version = AnimationFormatVersion
+	}
 	write(buf, version)
 	write(buf, uint16(len(s.Events)))
-	buf.Write(make([]byte, 8))
+	write(buf, uint16(len(keyTable)/10))
+	buf.Write(make([]byte, 6))
 	buf.Write(lut)
 
 	var first Event
@@ -125,7 +146,7 @@ func Write(s *Show) (*Result, error) {
 		if err := writeEvent(buf, e); err != nil {
 			return nil, fmt.Errorf("event %d: %w", i, err)
 		}
-		if !segmented {
+		if version == FormatVersion {
 			continue
 		}
 		if e.Range == nil {
@@ -154,9 +175,36 @@ func Write(s *Show) (*Result, error) {
 		return nil, errors.New("incomplete segment group")
 	}
 
+	buf.Write(keyTable)
 	writeCues(buf, s.Cues)
 
 	return &Result{Bytes: buf.Bytes(), EventCount: len(s.Events)}, nil
+}
+
+func encodeKeys(events []Event) ([]byte, error) {
+	curves := []string{"Linear", "Smooth", "Ease in", "Ease out", "Hold"}
+	var table bytes.Buffer
+	for i, event := range events {
+		keys := event.Keys
+		if len(keys) == 0 {
+			continue
+		}
+		if len(keys) > 16 || keys[0].At != 0 || keys[len(keys)-1].At != 100 || table.Len()/10+len(keys) > MaxKeys {
+			return nil, fmt.Errorf("event %d has invalid keyframe timing or exceeds capacity", i)
+		}
+		last := -1
+		for _, k := range keys {
+			curve := slices.Index(curves, k.Curve)
+			rgb, err := parseColor(k.Color)
+			if err != nil || len(k.Color) != 7 || k.Color[0] != '#' || k.At <= last || k.At > 100 || k.Brightness < 0 || k.Brightness > 100 || !(k.Speed >= .05 && k.Speed <= 5 && k.Width >= .05 && k.Width <= 1) || curve < 0 {
+				return nil, fmt.Errorf("event %d has an invalid keyframe", i)
+			}
+			last = k.At
+			write(&table, uint16(i))
+			table.Write([]byte{byte(k.At), byte(k.Brightness), byte(rgb >> 16), byte(rgb >> 8), byte(rgb), byte(math.Round(k.Speed * 50)), byte(math.Round(k.Width * 100)), byte(curve)})
+		}
+	}
+	return table.Bytes(), nil
 }
 
 func buildLUT(profiles []Profile) ([]byte, error) {

@@ -1,4 +1,5 @@
-import type { Clip, Hex, Id, Show } from './model';
+import type { Clip, Hex, Id, Show, LightKey } from './model';
+import { KEY_BYTES, MAX_KEYS } from './animation';
 import { CUE_SLOTS, MAX_PROP_ID } from './model';
 import { EFFECTS } from './effects';
 import { positionAt } from './drill';
@@ -26,10 +27,13 @@ export { FIELD_WIPE_BANDS } from './spatial';
 export const HEADER_BYTES = 16 + 224 * 8;
 export const EVENT_BYTES = 48;
 export const SEGMENT_EVENT_BYTES = EVENT_BYTES + 4;
-export const receiverVersion = (events: WireEvent[]) => (events.some((e) => e.range) ? 4 : 3);
+export const keyCount = (events: WireEvent[]) => events.reduce((n, e) => n + (e.keys?.length ?? 0), 0);
+export const receiverVersion = (events: WireEvent[]) =>
+  keyCount(events) ? 5 : events.some((e) => e.range) ? 4 : 3;
 export const CUE_BYTES = 32;
 
 export interface WireEvent {
+  keys?: LightKey[];
   range?: { offset: number; count: number };
   startMs: number;
   durationMs: number;
@@ -92,6 +96,7 @@ function span(tm: TempoMap, startBeat: number, endBeat: number): { startMs: numb
 
 function baseEvent(clip: Clip, props: number[]): Omit<WireEvent, 'startMs' | 'durationMs'> {
   return {
+    ...(clip.keys ? { keys: clip.keys } : {}),
     effect: clip.effect,
     color: str(clip.params.color, '#ffffff'),
     color2: str(clip.params.color2, '#000000'),
@@ -353,8 +358,21 @@ export function compileShow(show: Show): CompileResult {
     }))
     .filter((p) => p.props.length > 0);
 
-  const segmented = receiverVersion(events) === 4;
-  if (segmented)
+  const format = receiverVersion(events);
+  const keys = keyCount(events);
+  if (keys > MAX_KEYS)
+    diagnostics.push({
+      severity: 'error',
+      code: 'key-limit',
+      message: `Show uses ${keys} keyframes. Receivers support up to ${MAX_KEYS}.`,
+    });
+  if (format === 5)
+    diagnostics.push({
+      severity: 'warning',
+      code: 'receiver-v5',
+      message: 'Keyframes require v5 firmware on every receiver. Older receivers cannot play this file.',
+    });
+  if (format === 4)
     diagnostics.push({
       severity: 'warning',
       code: 'receiver-v4',
@@ -368,7 +386,8 @@ export function compileShow(show: Show): CompileResult {
     eventCount: events.length,
     byteSize:
       HEADER_BYTES +
-      events.length * (segmented ? SEGMENT_EVENT_BYTES : EVENT_BYTES) +
+      events.length * (format >= 4 ? SEGMENT_EVENT_BYTES : EVENT_BYTES) +
+      keys * KEY_BYTES +
       (cues.some((c) => c != null) ? CUE_BYTES : 0),
     eventsPerClip,
     diagnostics,

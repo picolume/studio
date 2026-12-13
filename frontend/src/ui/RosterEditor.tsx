@@ -31,6 +31,7 @@ import {
 } from '../core/roster';
 import { edit, toast, useEditor } from '../state/store';
 import { Icon } from './icons';
+import { openDesigner } from './PropDesigner';
 
 type Tab = 'performers' | 'groups' | 'sections' | 'hardware';
 const useRoster = create<{ open: boolean; tab: Tab }>()(() => ({ open: false, tab: 'performers' }));
@@ -827,6 +828,9 @@ function HardwareTab({ show }: { show: Show }) {
                     {p.id === show.legacyDefaultProfileId && (
                       <div style={{ fontSize: 11, marginTop: 4 }}>Also used for unassigned IDs</div>
                     )}
+                    <button className="sm-btn" onClick={() => openDesigner(p.id)}>
+                      {p.design ? 'Edit design' : 'Design prop'}
+                    </button>
                   </td>
                   <td>{numField(p.id, 'ledCount', p.ledCount, 1, MAX_LEDS, 'LED count')}</td>
                   <td>

@@ -217,6 +217,7 @@ export function deleteGroup(show: Show, id: Id): void {
 export function addProfile(show: Show, id: Id, init: Partial<Omit<HardwareProfile, 'id'>> = {}): HardwareProfile {
   const p: HardwareProfile = {
     id,
+    ...(init.design ? { design: structuredClone(init.design) } : {}),
     name: uniqueName(
       init.name ?? 'New hardware',
       show.profiles.map((x) => x.name),
@@ -240,6 +241,8 @@ export function updateProfile(show: Show, id: Id, patch: Partial<Omit<HardwarePr
     throw new RosterError(`LED count must be 1 to ${MAX_LEDS}.`);
   if (patch.brightnessCap != null && !(patch.brightnessCap >= 0 && patch.brightnessCap <= 255))
     throw new RosterError('Brightness cap must be 0 to 255.');
+  if (p.design && patch.ledCount != null && patch.ledCount !== p.ledCount && !patch.design)
+    throw new RosterError('Change the LED count in Prop designer to resize the named parts.');
   if (patch.ledType != null && !LED_TYPES.some((t) => t.value === patch.ledType))
     throw new RosterError('Unknown LED type.');
   if (patch.colorOrder != null && !(patch.colorOrder >= 0 && patch.colorOrder < COLOR_ORDERS.length))

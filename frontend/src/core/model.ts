@@ -33,7 +33,17 @@ export interface RehearsalMark {
 export const CUE_SLOTS = ['A', 'B', 'C', 'D'] as const;
 export type CueSlot = (typeof CUE_SLOTS)[number];
 
+export interface RoutePoint {
+  x: number;
+  y: number;
+}
+export interface PropDesign {
+  points: RoutePoint[];
+  parts: { name: string; leds: number }[];
+}
+
 export interface HardwareProfile {
+  design?: PropDesign;
   id: Id;
   name: string;
   ledCount: number;
@@ -95,7 +105,18 @@ export interface Track {
 
 export type ParamValue = string | number | boolean;
 
+export const curves = ['Linear', 'Smooth', 'Ease in', 'Ease out', 'Hold'] as const;
+export interface LightKey {
+  at: number;
+  brightness: number;
+  color: Hex;
+  speed: number;
+  width: number;
+  curve: (typeof curves)[number];
+}
+
 export interface StripSegment {
+  keys?: LightKey[];
   name: string;
   leds: number;
   effect: string;
@@ -103,6 +124,7 @@ export interface StripSegment {
 }
 
 export interface SequenceStep {
+  keys?: LightKey[];
   effect: string;
   length: Beat;
   params: Record<string, ParamValue>;
