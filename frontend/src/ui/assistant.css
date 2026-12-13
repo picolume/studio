@@ -1,0 +1,178 @@
+.assistantButton,
+.aiStar {
+  color: var(--accent);
+}
+.assistantButton {
+  margin-right: 5px;
+  background: var(--accent-soft);
+}
+.aiDialog::backdrop {
+  background: #06070bbd;
+  backdrop-filter: blur(4px);
+}
+dialog.aiDialog[open] {
+  width: min(500px, 94vw);
+  font-size: 13px;
+}
+dialog.aiReview[open] {
+  width: min(1020px, 95vw);
+}
+.aiDialog .title {
+  padding: 13px 18px;
+  flex: none;
+}
+.aiDialog h2 {
+  font-size: 17px;
+}
+.aiDialog .aiSettings {
+  padding-top: 4px;
+}
+.aiSettings details {
+  color: var(--fg-2);
+  margin: 14px 0;
+}
+.aiSettings summary {
+  cursor: pointer;
+}
+.aiRates,
+.aiPrompts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.aiSettings [role='status'] {
+  margin: 10px 0;
+  min-height: 16px;
+  overflow-wrap: anywhere;
+}
+.aiPanes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: min(610px, 78vh);
+  min-height: 0;
+}
+.aiReview .aiPanes {
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+}
+.aiChat,
+.aiDraft {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.aiModel,
+.aiComposer,
+.aiDraft {
+  padding: 14px 19px;
+}
+.aiModel select,
+.aiDraft select {
+  width: auto;
+  height: 30px;
+}
+.aiModel small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.aiHistory,
+.aiDiff {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.aiHistory {
+  padding: 2px 19px 14px;
+}
+.aiHistory h3 {
+  margin: 12px 0 16px;
+}
+.aiDialog small {
+  color: var(--fg-3);
+  font-size: 11.5px;
+}
+.aiQuestion,
+.aiAnswer {
+  white-space: pre-wrap;
+  line-height: 1.55;
+}
+.aiQuestion {
+  background: var(--accent-panel);
+  color: var(--fg);
+  padding: 10px 13px;
+  border-radius: 12px 12px 2px 12px;
+  margin: 14px 0 12px 20px;
+  width: fit-content;
+  max-width: 94%;
+  margin-left: auto;
+}
+.aiAnswer {
+  margin: 8px 0;
+  color: var(--fg);
+}
+.aiComposer {
+  border-top: 1px solid var(--line);
+}
+.aiComposer p {
+  margin: 0 0 9px;
+  font-size: 11.5px;
+}
+.aiComposer textarea {
+  resize: none;
+  height: 76px;
+  line-height: 1.5;
+  padding: 9px 11px;
+  margin: 0 0 9px;
+}
+.aiDraft {
+  background: var(--lane);
+  border-left: 1px solid var(--line);
+}
+.aiDraft canvas {
+  width: 100%;
+  max-height: 31vh;
+  object-fit: contain;
+  margin: 10px 0 5px;
+  border-radius: 8px;
+  background: var(--base);
+}
+.aiTransport {
+  margin-bottom: 15px;
+}
+.aiTransport input {
+  flex: 1;
+  min-width: 0;
+}
+.aiTransport small {
+  min-width: 72px;
+  text-align: right;
+}
+.aiDiff {
+  margin: 7px 0 12px;
+}
+.aiDiff ul {
+  padding: 0 0 0 17px;
+  margin: 0;
+}
+.aiDiff li {
+  line-height: 1.5;
+  margin: 4px 0;
+  color: var(--fg-2);
+}
+.aiDiff li::marker {
+  color: var(--accent);
+}
+@media (max-height: 690px) {
+  .aiDraft canvas {
+    max-height: 24vh;
+  }
+  .aiComposer {
+    padding-block: 9px;
+  }
+  .aiComposer textarea {
+    height: 60px;
+  }
+}

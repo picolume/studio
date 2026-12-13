@@ -27,7 +27,20 @@ export interface RecentFile {
   path: string;
   updated: number;
 }
+export interface Assistant {
+  AIHasKey(provider: string): Promise<boolean>;
+  AISetKey(provider: string, key: string): Promise<void>;
+  AIRequest(
+    provider: string,
+    model: string,
+    instructions: string,
+    input: string,
+    test: boolean,
+  ): Promise<{ text: string; input: number; output: number }>;
+  AICancel(): Promise<void>;
+}
 export interface Backend {
+  readonly assistant?: Assistant;
   listRecent(): Promise<RecentFile[]>;
   clearRecent(): Promise<void>;
   listDrafts(): Promise<Draft[]>;
@@ -75,7 +88,7 @@ export interface UploadResult {
 }
 
 /** Shape of the Wails bindings for main.App (see app.go). */
-interface WailsApp {
+interface WailsApp extends Assistant {
   ListRecent(): Promise<RecentFile[]>;
   ClearRecent(): Promise<void>;
   OpenRecent(path: string): ReturnType<WailsApp['OpenProject']>;
@@ -139,6 +152,15 @@ async function call<T>(p: Promise<T>): Promise<T> {
 
 const desktop = (app: WailsApp): Backend => ({
   kind: 'desktop',
+  assistant:
+    typeof app.AIRequest === 'function'
+      ? {
+          AIHasKey: (provider) => call(app.AIHasKey(provider)),
+          AISetKey: (provider, key) => call(app.AISetKey(provider, key)),
+          AIRequest: (...args) => call(app.AIRequest(...args)),
+          AICancel: () => call(app.AICancel()),
+        }
+      : undefined,
   listRecent: () => call(app.ListRecent()),
   clearRecent: () => call(app.ClearRecent()),
   listDrafts: () => call(app.ListDrafts()),

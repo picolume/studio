@@ -22,7 +22,7 @@ import (
 )
 
 // Version is the PicoLume Studio version reported to the UI.
-const Version = "0.3.0-beta.11"
+const Version = "0.3.0-beta.12"
 
 // App is the backend bound to the frontend. Its exported methods become
 // JavaScript functions under window.go.main.App.
@@ -31,6 +31,7 @@ const Version = "0.3.0-beta.11"
 // Show semantics (tempo, drill, effects, compiling to events) live in the
 // TypeScript core so the desktop app and the web build behave identically.
 type App struct {
+	assistant   assistantSession
 	ctx         context.Context
 	recoveryDir string
 	devices     *device.Manager

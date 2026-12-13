@@ -12,7 +12,7 @@ const audioFile = z
 const beat = z.number().finite().min(0);
 const point = z.object({ x: z.number().finite(), y: z.number().finite() });
 const percent = z.number().int().min(0).max(100);
-const keys = z
+export const animationKeys = z
   .array(
     z.object({
       at: percent,
@@ -60,7 +60,7 @@ export const profileSchema = z
     'part lengths must cover the strip',
   );
 const stripEffect = {
-  keys: keys.optional(),
+  keys: animationKeys.optional(),
   effect: id.refine((k) => Object.hasOwn(EFFECTS, k) && EFFECTS[k]!.kind === 'native', 'invalid strip effect'),
   params: z
     .object({
@@ -164,7 +164,7 @@ export const showSchema = z
           length: z.number().finite().positive(),
           params: z.record(z.union([z.string(), z.number(), z.boolean()])),
           segments: segments.optional(),
-          keys: keys.optional(),
+          keys: animationKeys.optional(),
         })
         .refine((c) => !c.keys || EFFECTS[c.effect]?.kind === 'native', 'keyframes require a strip effect')
         .refine((c) => (c.effect === 'segments') === !!c.segments, 'invalid segmented clip'),

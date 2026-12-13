@@ -1,8 +1,18 @@
-# PicoLume Studio 0.3.0-beta.11
+# PicoLume Studio 0.3.0-beta.12
 
 Open **PicoLumeStudio.exe** from the extracted package or the local build/bin folder on Windows x64 with WebView2. The editor, fonts, and original demo scores run locally. No account, receiver, or development server is needed.
 
 See **Studio guide** in the project menu for the complete first-show walkthrough. When you open an original Studio file, the import report lists conversion details. Reopen it from the project menu while that document is open.
+
+## Optional AI assistant on Windows
+
+Open **AI** beside Undo. Choose OpenAI, Anthropic, Google, Meta Model API or Meta Llama through Groq. Enter the matching provider’s API key, choose **Save key**, then **Test connection** and **Enable AI**. For Ollama, run a local model on port 11434 and enter its installed model ID. AI starts off and is unavailable in Studio Online.
+
+Try “Give the next 16 counts a blue chase and a gold finish, then save it as Ocean.” Review the effects and overlap notices, play the preview, ask for a revision, or discard it. **Apply changes** makes one undoable edit. The assistant can also propose formations and movement times, exact performer positions, groups and tracks, prop layouts, animation keyframes, tempo changes, show extensions and rehearsal cues. It cannot operate receivers or save files.
+
+**Send** shares your prompt, recent conversation, pending draft and the chosen show context with the selected provider. Overview includes roster labels, lighting, movement summaries and music peaks. Selection narrows clips and performers while retaining track, profile and timing information. Full show adds positions, wiring paths and sequence details. Audio files stay on the PC. Change context or use **Clear** for a fresh conversation.
+
+Cloud requests including connection tests may incur charges. Enter optional USD rates per million tokens for an estimate based on reported usage. Keys are stored in Windows Credential Manager. **Disable assistant** leaves saved keys available for later. Choose **Remove key** for each provider to delete its local credential.
 
 ## Start with 18 props
 

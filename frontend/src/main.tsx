@@ -2,7 +2,7 @@ import { getBackend, notifyDirty } from './platform/backend';
 import { packageProbe, checkPackage } from './platform/packageCheck';
 import { startRecovery, useRecovery } from './state/recovery';
 import { createRoot } from 'react-dom/client';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   AudioLines,
   Shapes,
@@ -63,6 +63,8 @@ import { DrillImport, openDrillImport } from './ui/DrillImport';
 import { PropsPanel } from './ui/PropsPanel';
 import { tempoMapOf } from './core/tempo';
 
+const AssistantButton = lazy(() => import('./ui/Assistant'));
+
 function open() {
   guard(() => {
     mode('Sequence');
@@ -72,6 +74,7 @@ function open() {
   });
 }
 function Header() {
+  const assistant = getBackend().assistant;
   const m = useSpace((s) => s.mode);
   const hasReport = useEditor((s) => s.importNotes.length > 0);
   const name = useEditor((s) => s.show.name),
@@ -188,6 +191,11 @@ function Header() {
         })}
       </nav>
       <div className="inline actions">
+        {assistant && (
+          <Suspense fallback={null}>
+            <AssistantButton api={assistant} />
+          </Suspense>
+        )}
         <Btn title={'Undo ' + (undo?.label ?? '')} disabled={!undo} onClick={cmd.undo}>
           <Undo2 />
         </Btn>

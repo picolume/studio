@@ -66,6 +66,7 @@ export async function checkPackage(probe: Probe) {
     const show = useEditor.getState().show;
     if (
       backend.kind !== 'desktop' ||
+      !backend.assistant ||
       show.performers.length !== 18 ||
       !show.audio ||
       !document.querySelector('canvas[aria-label="Field simulation"]')
@@ -110,6 +111,9 @@ export async function checkPackage(probe: Probe) {
     if (audio.status !== 'ready' || Math.round(audio.peaks?.durationMs ?? 0) !== 32000)
       throw Error(audio.error ?? 'Soundtrack failed to decode');
     await checkPlayer();
+    if (!document.querySelector('button[aria-label="AI assistant"]'))
+      throw Error('Desktop assistant failed to load');
+    await backend.assistant.AICancel();
     await probe.Finish('');
   } catch (e) {
     await probe.Finish(String(e));
