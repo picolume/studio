@@ -4,8 +4,9 @@ import { HEADER_BYTES, EVENT_BYTES, compileShow } from './compile';
 import { paramsFor } from './effects';
 import { buildFrameContext, performerLeds } from './render';
 import { parseShow, serializeShow } from './schema';
-import { forPart, mergeSegment, moveBoundary, splitSegment, staffSteps, withPart } from './segments';
+import { forPart, mergeSegment, moveBoundary, splitSegment, withPart } from './segments';
 import { planSequence, sequenceClips } from './sequences';
+import { templateSteps } from './sequenceStart';
 import { staffShow, starter } from './studio';
 import { tempoMapOf } from './tempo';
 
@@ -69,12 +70,12 @@ describe('segmented sequences', () => {
     expect(view.getUint32(HEADER_BYTES + 48, true)).toBe(0);
     const i = wire.events.length - 3;
     expect(wire.events.slice(i).map((e) => [e.startMs, e.effect, e.range])).toEqual([
-      [0, 'sparkle', { offset: 0, count: 33 }],
-      [0, 'wipe', { offset: 33, count: 98 }],
-      [0, 'breathe', { offset: 131, count: 33 }],
+      [0, 'sparkle', { offset: 0, count: 55 }],
+      [0, 'wipe', { offset: 55, count: 54 }],
+      [0, 'breathe', { offset: 109, count: 55 }],
     ]);
-    expect(view.getUint16(HEADER_BYTES + (i + 1) * EVENT_BYTES + 48, true)).toBe(33);
-    expect(view.getUint16(HEADER_BYTES + (i + 1) * EVENT_BYTES + 50, true)).toBe(98);
+    expect(view.getUint16(HEADER_BYTES + (i + 1) * EVENT_BYTES + 48, true)).toBe(55);
+    expect(view.getUint16(HEADER_BYTES + (i + 1) * EVENT_BYTES + 50, true)).toBe(54);
     expect(new TextDecoder().decode(bytes.slice(-32, -28))).toBe('CUE1');
     expect(lightingDifferences(wire, bytes)).toEqual([]);
     const whole = compileShow({ ...show, clips: show.clips.filter((c) => !c.segments) });
@@ -89,7 +90,7 @@ describe('segmented sequences', () => {
   });
   it('checks hardware after reassignment and counts every part in repeated placements', () => {
     const show = starter('Demo', 2, 1, 120, 1024);
-    const steps = staffSteps(164);
+    const steps = templateSteps(164, 3);
     expect(planSequence(show, steps, 's0', 0, 56).eventCount).toBe(504);
     expect(planSequence(show, steps, 's0', 0, 57).error).toContain('512');
     show.profiles.push({ ...show.profiles[0]!, id: 'short', ledCount: 10 });

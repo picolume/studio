@@ -1,7 +1,7 @@
 {
   "name": "picolume-studio",
   "private": true,
-  "version": "0.3.0-beta.7",
+  "version": "0.3.0-beta.8",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {

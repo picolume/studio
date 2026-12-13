@@ -3,7 +3,7 @@ import { paramsFor } from './effects';
 import { newId } from './ids';
 import { positionAt } from './drill';
 import { addGroup } from './roster';
-import { staffSteps } from './segments';
+import { templateSteps } from './sequenceStart';
 import { sequenceClips } from './sequences';
 
 import { routes, profileSteps } from './props';
@@ -36,8 +36,8 @@ export function designerShow() {
 export function staffShow() {
   const show = openingShow();
   show.name = 'Staff Lights';
-  const steps = staffSteps(164);
-  show.sequences = [{ id: 'staff', name: 'Tip · Shaft · Base', steps }];
+  const steps = templateSteps(show.profiles[0]!.ledCount, 3);
+  show.sequences = [{ id: 'staff', name: 'Three-part mix', steps }];
   show.clips = [...sequenceClips(steps, show.tracks[0]!.id, 0, 2), ...show.clips.filter((c) => c.start >= 16)];
   return show;
 }

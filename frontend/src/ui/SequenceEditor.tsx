@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Copy, Plus, Trash2, X } from 'lucide-react';
 import { RECEIVER_MAX_EVENTS } from '../core/compile';
 import { EFFECTS, paramsFor } from '../core/effects';
 import { newId } from '../core/ids';
-import type { LightSequence, SequenceStep, Show } from '../core/model';
+import type { LightSequence, SequenceStep } from '../core/model';
 import { planSequence, saveSequence, totalBeats } from '../core/sequences';
 import { setPlaying, snapBeat, targetTrackId } from '../state/commands';
 import { edit, toast, useEditor } from '../state/store';
@@ -13,8 +13,9 @@ import { Color } from './Color';
 import { SequencePreview } from './SequencePreview';
 import { StripLayout } from './StripLayout';
 import { openDesigner } from './PropDesigner';
-import { profileSteps } from '../core/props';
-import { forPart, stripLength, withPart, staffSteps } from '../core/segments';
+import { targetProfile } from '../core/sequenceStart';
+import { SequenceStart, TargetTrack } from './SequenceStart';
+import { forPart, stripLength, withPart } from '../core/segments';
 import { Keyframes } from './Keyframes';
 import { MAX_KEYS } from '../core/animation';
 import './sequence.css';
@@ -23,59 +24,38 @@ const effects = Object.values(EFFECTS).filter((d) => d.kind === 'native');
 const count = (n: number) => +n.toFixed(3);
 const stepColor = (step: SequenceStep) => String(step.params.color ?? '#af80ff');
 
-function newSequence(leds?: number): LightSequence {
-  if (leds && leds >= 3) {
-    const steps = staffSteps(leds);
-    return { id: newId('seq'), name: '', steps };
-  }
-  return {
-    id: newId('seq'),
-    name: '',
-    steps: [
-      { effect: 'wipe', length: 4, params: paramsFor('wipe', { color: '#38ceff' }) },
-      { effect: 'meteor', length: 2, params: paramsFor('meteor', { color: '#af80ff', reverse: true }) },
-      { effect: 'sparkle', length: 2, params: paramsFor('sparkle') },
-    ],
-  };
-}
-
 export function SequenceLibrary() {
   const show = useEditor((s) => s.show);
   const sequences = show.sequences;
   useEditor((s) => s.selection);
   const profile = targetProfile(show, targetTrackId() ?? '');
-  const leds = profile?.ledCount ?? 164;
-  const [draft, open] = useState<LightSequence>();
+  const [starting, setup] = useState(false);
+  const [draft, open] = useState<{ source: LightSequence; initialTrack: string }>();
   const [removing, remove] = useState<string>();
-  function launch(sequence: LightSequence) {
+  function launch(sequence: LightSequence, initialTrack = targetTrackId() ?? '') {
     setPlaying(false);
     remove(undefined);
-    open(sequence);
+    setup(false);
+    open({ source: sequence, initialTrack });
   }
   return (
     <section>
-      <h4>Project sequences</h4>
+      <h4>Custom</h4>
       <button className="soft wide" onClick={() => openDesigner(profile?.id)}>
         Prop designer
       </button>
-      {profile?.design && (
-        <button
-          className="soft wide accent"
-          onClick={() => launch({ id: newId('seq'), name: '', steps: profileSteps(profile.design!.parts) })}
-        >
-          <Plus />
-          Use profile parts
-        </button>
-      )}
-      <button className="soft wide accent" onClick={() => launch(newSequence())}>
+      <button
+        className="soft wide accent"
+        onClick={() => {
+          setPlaying(false);
+          remove(undefined);
+          setup(true);
+        }}
+      >
         <Plus />
         New sequence
       </button>
-      <button className="soft wide" disabled={leds < 3} onClick={() => launch(newSequence(leds))}>
-        <Plus />
-        Tip · Shaft · Base
-      </button>
-      <p>Build a whole-strip pattern or try three parts on {leds} LEDs. All shows use v5.</p>
+      {!!sequences?.length && <h4>Project sequences</h4>}
       {sequences?.map((s) => (
         <div key={s.id} className="seqCard">
           <div className="between">
@@ -116,19 +96,26 @@ export function SequenceLibrary() {
           )}
         </div>
       ))}
-      {draft && <SequenceEditor source={draft} close={() => open(undefined)} />}
+      {starting && (
+        <SequenceStart
+          close={() => setup(false)}
+          create={(steps, id) => launch({ id: newId('seq'), name: '', steps }, id)}
+        />
+      )}
+      {draft && <SequenceEditor {...draft} close={() => open(undefined)} />}
     </section>
   );
 }
 
-function targetProfile(show: Show, trackId: string) {
-  const groupId = show.tracks.find((t) => t.id === trackId)?.groupId;
-  const group = show.groups.find((g) => g.id === groupId);
-  const performer = show.performers.find((p) => p.propId && group?.performerIds.includes(p.id));
-  return show.profiles.find((p) => p.id === performer?.profileId);
-}
-
-function SequenceEditor({ source, close }: { source: LightSequence; close: () => void }) {
+function SequenceEditor({
+  source,
+  initialTrack,
+  close,
+}: {
+  source: LightSequence;
+  initialTrack: string;
+  close: () => void;
+}) {
   const show = useEditor((s) => s.show);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -145,7 +132,7 @@ function SequenceEditor({ source, close }: { source: LightSequence; close: () =>
   useEffect(() => {
     selectedButton.current?.scrollIntoView({ block: 'nearest' });
   }, [index]);
-  const [trackId, target] = useState(() => targetTrackId() ?? '');
+  const [trackId, target] = useState(initialTrack);
   const [start] = useState(() => snapBeat(beat()));
   const [repeats, repeat] = useState(1);
   const [replace, confirm] = useState(false);
@@ -320,24 +307,13 @@ function SequenceEditor({ source, close }: { source: LightSequence; close: () =>
           />
         </div>
         <div className="seqTarget">
-          <div>
-            Target track
-            <select
-              aria-label="Sequence target track"
-              value={trackId}
-              onChange={(e) => {
-                target(e.target.value);
-                confirm(false);
-              }}
-            >
-              {show.tracks.map((t) => (
-                <option key={t.id} value={t.id} disabled={t.lock}>
-                  {t.name}
-                  {t.lock ? ' (locked)' : ''}
-                </option>
-              ))}
-            </select>
-          </div>
+          <TargetTrack
+            value={trackId}
+            change={(id) => {
+              target(id);
+              confirm(false);
+            }}
+          />
           <div>
             Plays
             <Num

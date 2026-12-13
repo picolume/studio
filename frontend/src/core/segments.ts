@@ -1,5 +1,4 @@
 import type { SequenceStep, StripSegment } from './model';
-import { paramsFor } from './effects';
 
 export const stripLength = (parts: StripSegment[]) => parts.reduce((sum, p) => sum + p.leds, 0);
 
@@ -13,7 +12,7 @@ export function splitSegment(steps: SequenceStep[], index: number, leds: number)
     if (p.leds < 2) return s;
     const left = Math.floor(p.leds / 2);
     let n = parts.length + 1;
-    while (parts.some((part) => part.name === 'Part ' + n)) n++;
+    while (parts.some((part) => part.name.trim().toLowerCase() === 'part ' + n)) n++;
     parts.splice(
       index,
       1,
@@ -64,24 +63,4 @@ export function withPart(step: SequenceStep, index: number, next: SequenceStep):
       i === index ? { ...p, effect: next.effect, params: next.params, keys: next.keys } : p,
     ),
   };
-}
-
-export function staffSteps(leds: number): SequenceStep[] {
-  const cap = Math.max(1, Math.round(leds / 5));
-  const steps = [
-    ['sparkle', 'wipe', 'breathe'],
-    ['meteor', 'energy', 'chase'],
-    ['solid', 'sparkle', 'solid'],
-  ].map((row, i) => ({
-    length: i === 0 ? 4 : 2,
-    effect: 'segments',
-    params: {},
-    segments: row.map((effect, j) => ({
-      name: ['Tip', 'Shaft', 'Base'][j]!,
-      leds: j === 1 ? leds - 2 * cap : cap,
-      effect,
-      params: paramsFor(effect, { color: ['#ffdf58', '#38ceff', '#af80ff'][j]! }),
-    })),
-  }));
-  return steps;
 }

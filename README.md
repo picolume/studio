@@ -1,4 +1,4 @@
-# PicoLume Studio 0.3.0-beta.7
+# PicoLume Studio 0.3.0-beta.8
 
 Open **PicoLumeStudio.exe** from the extracted package or the local build/bin folder on Windows x64 with WebView2. The editor, fonts, and original demo scores run locally. No account, receiver, or development server is needed.
 
@@ -44,7 +44,7 @@ Use the menu beside **PicoLume Studio → New show**. Pick the size of the ensem
 
 ## Build a custom sequence
 
-In **Sequence**, move the playhead to the first beat you want to light. Open **Effects → Custom → New sequence**. Start with the eight-beat example, change each step's effect and duration, then add, duplicate, reorder or remove steps. The preview loops one pass at the show's tempo using the first assigned prop's strip length. Scrub the colored bar to inspect individual moments.
+In **Sequence**, move the playhead to the first beat you want to light. Open **Effects → Custom → New sequence**. Choose the target track and starting layout, then select **Continue**. Change each step's effect and duration, then add, duplicate, reorder or remove steps. The preview loops one pass at the show's tempo using the first assigned prop's strip length. Scrub the colored bar to inspect individual moments.
 
 * **Save sequence** keeps the template in this project's library. Save the show to write it to the `.lum`. Older Studio builds may drop the library if they resave the project.
 * Choose a target track and number of plays, then use **Save & place**. Confirm any replacement on that track first. A clip cut by the replacement keeps the portions outside the span. Each remaining portion starts its effect again. Undo reverses the whole operation.
@@ -52,7 +52,7 @@ In **Sequence**, move the playhead to the first beat you want to light. Open **E
 
 ### Light separate parts of a prop
 
-Choose **Tip · Shaft · Base** for a three-part example, or **Split strip** in any whole-strip sequence. Select a part on the strip diagram. Give it a name and drag the blue dividers, use their arrow keys, or enter the last LED number. LED 1 is at the data input. Split again to add parts. **Merge** keeps the selected part's effects across all steps.
+**Entire strip** starts with one effect across the strip. Choose **Split strip** in the editor to divide it later. **Start from a template** creates two, three or four evenly sized parts, named **Part 1**, **Part 2** and so on. Select a part on the strip diagram. Give it a name and drag the blue dividers, use their arrow keys, or enter the last LED number. LED 1 is at the data input. Split again to add parts. **Merge** keeps the selected part's effects across all steps.
 
 Each step has a shared duration. Select each part to choose its own effect, colors, speed and direction where supported. The layout belongs to the sequence and all target props must match its total LED count. After placement, select a clip and choose **Strip part** in the inspector to edit that instance. Use **LED strips** in the camera menu for a close look.
 
@@ -62,7 +62,7 @@ Open **Effects → Custom → Prop designer**. Start with a preset or draw the r
 
 **Save profile** updates the show and all performers already using this profile. Choose a group under **Assign on save** to apply it to more performers. **Save a library copy** stores an independent snapshot on this device. Open it in another show, assign it, then save the show. Project profiles travel in the .lum file. Library copies stay local to the current Studio or browser installation.
 
-Choose **Use profile parts** on the target track to start a sequence with those boundaries. Existing sequences and clips keep their own layout. When a track has several profiles, Studio previews the first assigned prop. For different strip lengths, use separate tracks.
+Choose **New sequence → Use prop profile** to copy the selected track’s part names and boundaries. Studio selects this layout automatically when the profile has multiple parts. Otherwise it starts with **Entire strip**. Existing sequences and clips keep their own layout. When a track has several profiles, Studio previews the first assigned prop. For different strip lengths, use separate tracks.
 
 ### Animate an effect
 

@@ -176,6 +176,65 @@ dialog.seqEditor[open] {
   position: fixed;
   max-height: 95vh;
 }
+.sequenceStart[open] {
+  position: fixed;
+}
+.sequenceStart .dialogBody {
+  color: var(--fg-2);
+}
+.sequenceStart select {
+  margin-top: 7px;
+}
+.sequenceStart h4 {
+  margin: 18px 0 8px;
+}
+.sequenceStart .dialogBody label.startOption {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid var(--line);
+  background: var(--lane);
+  border-radius: 9px;
+  padding: 12px;
+  margin: 7px 0;
+  cursor: pointer;
+}
+.sequenceStart .dialogBody .startOption:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-panel);
+}
+.sequenceStart .dialogBody .startOption:has(input:disabled) {
+  cursor: default;
+  opacity: 0.63;
+}
+.startOption input[type='radio'] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--accent);
+  margin: 0;
+}
+.startOption span {
+  min-width: 0;
+}
+.startOption b {
+  color: var(--fg);
+}
+.startOption small {
+  display: block;
+  font-size: 12px;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.startPreview {
+  display: flex;
+  gap: 3px;
+  height: 7px;
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 17px 0 6px;
+}
+.sequenceStart::backdrop,
 .seqEditor::backdrop {
   background: #06070bbb;
   backdrop-filter: blur(4px);

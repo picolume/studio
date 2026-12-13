@@ -1,5 +1,5 @@
 {
- "browserSHA256": "cb64f0674fc0b8021baf24f1d0306b7a1a110d9f34704bbbad3f9296097733c0",
+ "browserSHA256": "000da2d4de899ba06be36d6c3f89b3243c77351b5070e1bea2c7e4720dc3649a",
  "expectedEventCount": 38,
  "expectedByteSize": 3816,
  "show": {
@@ -393,7 +393,7 @@
     ],
     "range": {
      "offset": 0,
-     "count": 33
+     "count": 55
     }
    },
    {
@@ -426,8 +426,8 @@
      18
     ],
     "range": {
-     "offset": 33,
-     "count": 98
+     "offset": 55,
+     "count": 54
     }
    },
    {
@@ -460,8 +460,8 @@
      18
     ],
     "range": {
-     "offset": 131,
-     "count": 33
+     "offset": 109,
+     "count": 55
     }
    },
    {
@@ -495,7 +495,7 @@
     ],
     "range": {
      "offset": 0,
-     "count": 33
+     "count": 55
     }
    },
    {
@@ -528,8 +528,8 @@
      18
     ],
     "range": {
-     "offset": 33,
-     "count": 98
+     "offset": 55,
+     "count": 54
     }
    },
    {
@@ -562,8 +562,8 @@
      18
     ],
     "range": {
-     "offset": 131,
-     "count": 33
+     "offset": 109,
+     "count": 55
     }
    },
    {
@@ -597,7 +597,7 @@
     ],
     "range": {
      "offset": 0,
-     "count": 33
+     "count": 55
     }
    },
    {
@@ -630,8 +630,8 @@
      18
     ],
     "range": {
-     "offset": 33,
-     "count": 98
+     "offset": 55,
+     "count": 54
     }
    },
    {
@@ -664,8 +664,8 @@
      18
     ],
     "range": {
-     "offset": 131,
-     "count": 33
+     "offset": 109,
+     "count": 55
     }
    },
    {
@@ -699,7 +699,7 @@
     ],
     "range": {
      "offset": 0,
-     "count": 33
+     "count": 55
     }
    },
    {
@@ -732,8 +732,8 @@
      18
     ],
     "range": {
-     "offset": 33,
-     "count": 98
+     "offset": 55,
+     "count": 54
     }
    },
    {
@@ -766,8 +766,8 @@
      18
     ],
     "range": {
-     "offset": 131,
-     "count": 33
+     "offset": 109,
+     "count": 55
     }
    },
    {
@@ -801,7 +801,7 @@
     ],
     "range": {
      "offset": 0,
-     "count": 33
+     "count": 55
     }
    },
    {
@@ -834,8 +834,8 @@
      18
     ],
     "range": {
-     "offset": 33,
-     "count": 98
+     "offset": 55,
+     "count": 54
     }
    },
    {
@@ -868,8 +868,8 @@
      18
     ],
     "range": {
-     "offset": 131,
-     "count": 33
+     "offset": 109,
+     "count": 55
     }
    },
    {
@@ -903,7 +903,7 @@
     ],
     "range": {
      "offset": 0,
-     "count": 33
+     "count": 55
     }
    },
    {
@@ -936,8 +936,8 @@
      18
     ],
     "range": {
-     "offset": 33,
-     "count": 98
+     "offset": 55,
+     "count": 54
     }
    },
    {
@@ -970,8 +970,8 @@
      18
     ],
     "range": {
-     "offset": 131,
-     "count": 33
+     "offset": 109,
+     "count": 55
     }
    }
   ],
