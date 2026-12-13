@@ -22,7 +22,7 @@ import (
 )
 
 // Version is the PicoLume Studio version reported to the UI.
-const Version = "0.3.0-beta.9"
+const Version = "0.3.0-beta.10"
 
 // App is the backend bound to the frontend. Its exported methods become
 // JavaScript functions under window.go.main.App.
@@ -110,7 +110,10 @@ func (a *App) AcceptProject(token uint64) error {
 	return nil
 }
 
-func (a *App) startup(ctx context.Context) { a.ctx = ctx }
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+	hideWindowCaption()
+}
 
 // SetDirty tracks the editor's last save point for the desktop close guard.
 func (a *App) SetDirty(dirty bool) { a.dirty.Store(dirty) }

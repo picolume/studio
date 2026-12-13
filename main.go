@@ -4,7 +4,6 @@ import (
 	"embed"
 	"log"
 	"os"
-	"runtime"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -16,6 +15,8 @@ import (
 //
 //go:embed all:frontend/dist
 var assets embed.FS
+
+const studioWindowClass = "PicoLumeStudio"
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--self-test" {
@@ -34,12 +35,8 @@ func main() {
 }
 
 func studioOptions(app *App) *options.App {
-	title := "PicoLume Studio"
-	if runtime.GOOS == "windows" {
-		title = ""
-	}
 	return &options.App{
-		Title:            title,
+		Title:            "PicoLume Studio",
 		Width:            1440,
 		Height:           900,
 		MinWidth:         1024,
@@ -49,6 +46,6 @@ func studioOptions(app *App) *options.App {
 		OnBeforeClose:    app.beforeClose,
 		OnStartup:        app.startup,
 		Bind:             []any{app},
-		Windows:          &windows.Options{DisableWindowIcon: true},
+		Windows:          &windows.Options{WindowClassName: studioWindowClass},
 	}
 }

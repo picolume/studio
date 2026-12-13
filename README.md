@@ -1,4 +1,4 @@
-# PicoLume Studio 0.3.0-beta.9
+# PicoLume Studio 0.3.0-beta.10
 
 Open **PicoLumeStudio.exe** from the extracted package or the local build/bin folder on Windows x64 with WebView2. The editor, fonts, and original demo scores run locally. No account, receiver, or development server is needed.
 
