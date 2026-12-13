@@ -1,4 +1,5 @@
 import type { Beat, DrillSet, FieldPoint, Id, Show } from './model';
+import type { TempoMap } from './tempo';
 
 export interface DrillState {
   /** Index into the sorted drill sets; -1 when the show has no drill. */
@@ -23,6 +24,30 @@ export function sortedSets(drill: readonly DrillSet[]): DrillSet[] {
   return s;
 }
 
+export function moveDuration(from: DrillSet, to: DrillSet) {
+  return Math.max(0, Math.min(to.moveCounts, to.beat - from.beat));
+}
+
+export function transitionTiming(from: DrillSet, to: DrillSet, tempo: TempoMap) {
+  const counts = moveDuration(from, to);
+  const start = to.beat - counts;
+  const arrivalMs = tempo.beatToMs(to.beat);
+  return {
+    counts,
+    start,
+    hold: Math.max(0, start - from.beat),
+    seconds: (arrivalMs - tempo.beatToMs(start)) / 1000,
+    maxSeconds: (arrivalMs - tempo.beatToMs(from.beat)) / 1000,
+  };
+}
+
+export function countsForSeconds(from: DrillSet, to: DrillSet, tempo: TempoMap, seconds: number) {
+  if (seconds <= 0) return 0;
+  if (seconds >= (tempo.beatToMs(to.beat) - tempo.beatToMs(from.beat)) / 1000) return to.beat - from.beat;
+  const start = tempo.msToBeat(tempo.beatToMs(to.beat) - seconds * 1000);
+  return Math.max(0, Math.min(to.beat - from.beat, to.beat - start));
+}
+
 export function drillStateAt(drill: readonly DrillSet[], b: Beat): DrillState {
   const sets = sortedSets(drill);
   if (sets.length === 0)
@@ -33,7 +58,7 @@ export function drillStateAt(drill: readonly DrillSet[], b: Beat): DrillState {
   const next = sets[k + 1];
   if (!next || b < cur.beat)
     return { setIndex: k, moving: false, progress: 0, count: 0, moveCounts: 0, holdCountsLeft: 0 };
-  const moveCounts = Math.max(0, Math.min(next.moveCounts, next.beat - cur.beat));
+  const moveCounts = moveDuration(cur, next);
   const moveStart = next.beat - moveCounts;
   if (b < moveStart || moveCounts === 0)
     return { setIndex: k, moving: false, progress: 0, count: 0, moveCounts, holdCountsLeft: moveStart - b };

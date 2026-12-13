@@ -1123,6 +1123,81 @@ label.numBox input {
   border: none;
   border-radius: 0;
 }
+.formationPanel section {
+  padding: 14px 17px;
+}
+.formationPanel p {
+  margin: 10px 0;
+}
+.transition select {
+  margin: 8px 0 12px;
+  text-overflow: ellipsis;
+}
+.previewMove {
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 0 11px;
+  height: 28px;
+}
+.formationFields,
+.formationLocation {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  font-size: 12px;
+}
+.formationFields .numBox {
+  margin-top: 5px;
+}
+.formationLocation {
+  grid-template-columns: 42% minmax(0, 1fr);
+  align-items: center;
+  margin-top: 8px;
+}
+.formationLocation .numBox {
+  margin: 0;
+}
+.movePresets {
+  display: flex;
+  margin: 12px 0 15px;
+  border-radius: 7px;
+  padding: 3px;
+  background: var(--base);
+}
+.movePresets button {
+  flex: 1;
+  height: 26px;
+  font-size: 12px;
+}
+.moveBar {
+  position: relative;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--line-2);
+}
+.moveBar div {
+  margin-left: auto;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.moveBar i {
+  position: absolute;
+  margin: 0;
+  transform: translateX(-50%);
+  top: -3px;
+  width: 2px;
+  height: 13px;
+  background: var(--fg);
+  box-shadow: 0 0 3px var(--base);
+}
+.moveSummary {
+  margin-top: 5px;
+  font-size: 12px;
+}
+.moveSummary span:last-child {
+  color: var(--accent);
+}
 .formations {
   grid-template-columns: repeat(3, 1fr);
   margin: 17px 0 0;
@@ -1139,7 +1214,13 @@ label.numBox input {
 }
 .setrow button:first-child {
   flex: 1;
+  min-width: 0;
   justify-content: space-between;
+}
+.setrow strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
 }
 .setrow span {
   font: 11px var(--f-mono);

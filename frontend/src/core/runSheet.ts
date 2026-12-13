@@ -1,7 +1,7 @@
 import type { Show, DrillSet } from './model';
 import { CUE_SLOTS } from './model';
 import { tempoMapOf, formatPosition } from './tempo';
-import { sortedSets, defaultPosition } from './drill';
+import { sortedSets, defaultPosition, moveDuration } from './drill';
 import { COLOR_ORDERS, LED_TYPES } from './roster';
 import type { CompileResult } from './compile';
 
@@ -110,8 +110,8 @@ export function runSheet(show: Show, compiled: CompileResult, hash: string) {
       .slice(i, i + 2)
       .map((set, j) => {
         const prev = sets[i + j - 1];
-        const counts = prev ? Math.min(set.moveCounts, set.beat - prev.beat) : 0;
-        return `<figure><figcaption><b>${two(i + j + 1)} &nbsp; ${esc(set.label)}</b> · ${position(set.beat)} · ${counts > 0 ? counts + ' counts from ' + at(set.beat - counts) + ' to ' : ''}<time>${at(set.beat)}</time></figcaption>${field(show, set)}</figure>`;
+        const counts = prev ? moveDuration(prev, set) : 0;
+        return `<figure><figcaption><b>${two(i + j + 1)} &nbsp; ${esc(set.label)}</b> · ${position(set.beat)} · ${counts > 0 ? +counts.toFixed(3) + ' counts from ' + at(set.beat - counts) + ' to ' : ''}<time>${at(set.beat)}</time></figcaption>${field(show, set)}</figure>`;
       })
       .join('');
     pages.push(`<section>${header}<h2>${title} · Formations</h2>${figures}</section>`);

@@ -34,6 +34,7 @@ export interface EditorState {
   ui: { pps: number; snap: number; view: ViewMode; checkOpen: boolean; hoverGroupId: Id | null };
   playheadMs: number;
   playing: boolean;
+  previewEndBeat: number | null;
   loop: { on: boolean; startBeat: number; endBeat: number };
 
   past: HistoryEntry[];
@@ -55,6 +56,7 @@ export const useEditor = create<EditorState>()(() => ({
   ui: { pps: 1, snap: 1, view: 'field', checkOpen: false, hoverGroupId: null },
   playheadMs: 0,
   playing: false,
+  previewEndBeat: null,
   loop: { on: false, startBeat: 0, endBeat: initialShow.lengthBeats },
   past: [],
   future: [],
@@ -148,6 +150,7 @@ export function loadDocument(show: Show, filePath: string | null, sourceKind: So
     selection: { clipIds: [], trackId: null },
     playheadMs: 0,
     playing: false,
+    previewEndBeat: null,
   });
 }
 

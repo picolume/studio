@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TempoMap, formatPosition } from './tempo';
-import { drillStateAt, positionAt } from './drill';
+import { countsForSeconds, drillStateAt, positionAt, transitionTiming } from './drill';
 import { compileShow, RECEIVER_MAX_EVENTS, scaleHex } from './compile';
 import { importLegacyProject } from './legacy';
 import { parseShow, serializeShow } from './schema';
@@ -53,6 +53,24 @@ describe('drill', () => {
     const mid = positionAt(show, 'B1', 56);
     expect(mid.x).toBeCloseTo((a.x + c.x) / 2);
     expect(positionAt(show, 'B1', 40)).toEqual(a);
+  });
+
+  it('times a transition across tempo changes and bounds it by the two formations', () => {
+    const tempo = new TempoMap([
+      { startBeat: 0, bpm: 120, beatsPerMeasure: 4 },
+      { startBeat: 8, bpm: 60, beatsPerMeasure: 4 },
+    ]);
+    const from = { ...show.drill[0]!, beat: 2 };
+    const to = { ...show.drill[1]!, beat: 12, moveCounts: 6 };
+    expect(transitionTiming(from, to, tempo)).toEqual({ counts: 6, start: 6, hold: 4, seconds: 5, maxSeconds: 7 });
+    expect(countsForSeconds(from, to, tempo, 5)).toBe(6);
+    expect(countsForSeconds(from, to, tempo, 1.25)).toBe(1.25);
+    expect(countsForSeconds(from, to, tempo, 9)).toBe(10);
+    to.moveCounts = 16;
+    expect(transitionTiming(from, to, tempo)).toMatchObject({ counts: 10, hold: 0, start: 2 });
+    to.moveCounts = countsForSeconds(from, to, tempo, 0);
+    expect(drillStateAt([from, to], 11.99).moving).toBe(false);
+    expect(drillStateAt([from, to], 12).setIndex).toBe(1);
   });
 });
 

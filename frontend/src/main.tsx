@@ -353,6 +353,11 @@ function App() {
     if (packageProbe) void checkPackage(packageProbe);
     const sync = useEditor.subscribe((s, p) => {
       if (s.dirty !== p.dirty) notifyDirty(s.dirty);
+      if (
+        useSpace.getState().exactFormationBeat !== undefined &&
+        (s.playheadMs !== p.playheadMs || s.sessionId !== p.sessionId)
+      )
+        space({ exactFormationBeat: undefined });
     });
     function leave(e: BeforeUnloadEvent) {
       if (cmd.backendKind === 'web' && get().dirty) {

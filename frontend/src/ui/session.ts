@@ -31,6 +31,7 @@ interface Workspace {
   labels: boolean;
   expanded: boolean;
   selected: string[];
+  exactFormationBeat?: number;
   onDiscard?: () => void;
 }
 export const useSpace = create<Workspace>(() => ({
@@ -57,8 +58,10 @@ export function time(ms: number) {
     .join(':');
 }
 export function mode(m: Mode) {
+  if (get().previewEndBeat !== null) setPlaying(false);
   space({
     mode: m,
+    exactFormationBeat: undefined,
     expanded: false,
     selected: [],
     tab: 'Inspector',
@@ -86,9 +89,18 @@ export function newMark() {
     d.marks.push({ id: newId('m'), label: 'Mark ' + (d.marks.length + 1), beat: b });
   });
 }
+export function formationBeat() {
+  const b = beat();
+  const { drill, lengthBeats } = get().show;
+  const existing = drill.find((s) => Math.abs(s.beat - b) < 0.001);
+  if (existing) return existing.beat;
+  const exact = useSpace.getState().exactFormationBeat;
+  if (exact !== undefined && Math.abs(exact - b) < 1e-7) return exact;
+  return clamp(snapBeat(b), 0, lengthBeats);
+}
 export function makeSet(shape: Shape | 'Snapshot') {
   setPlaying(false);
-  const b = clamp(snapBeat(beat()), 0, get().show.lengthBeats);
+  const b = formationBeat();
   edit('Place ' + shape, (d) => {
     const ids = useSpace.getState().selected;
     if (!ids.length || shape === 'Snapshot') {

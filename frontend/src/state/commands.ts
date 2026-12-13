@@ -39,6 +39,7 @@ function restartClock(ms: number) {
 }
 
 export function seekMs(ms: number) {
+  if (get().previewEndBeat !== null) setPlaying(false);
   const t = Math.max(0, Math.min(lengthMs(), ms));
   set({ playheadMs: t });
   if (get().playing) restartClock(t);
@@ -49,7 +50,14 @@ function step() {
   const s = get();
   if (!s.playing || !clock) return;
   let t = clock.now();
-  if (s.loop.on) {
+  if (s.previewEndBeat !== null) {
+    const end = tm().beatToMs(s.previewEndBeat);
+    if (t >= end) {
+      setPlaying(false);
+      set({ playheadMs: end });
+      return;
+    }
+  } else if (s.loop.on) {
     const a = tm().beatToMs(s.loop.startBeat);
     const b = tm().beatToMs(s.loop.endBeat);
     if (t >= b || t < a - 50) {
@@ -70,13 +78,13 @@ function frame() {
   if (get().playing) raf = requestAnimationFrame(frame);
 }
 
-export function setPlaying(on: boolean) {
+export function setPlaying(on: boolean, previewEndBeat: number | null = null) {
   cancelAnimationFrame(raf);
   clearInterval(interval);
   clock?.stop();
   clock = null;
-  if (on && get().playheadMs >= lengthMs() - 5) set({ playheadMs: 0 });
-  set({ playing: on });
+  if (on && previewEndBeat === null && get().playheadMs >= lengthMs() - 5) set({ playheadMs: 0 });
+  set({ playing: on, previewEndBeat: on ? previewEndBeat : null });
   if (on) {
     clock = startClock(get().playheadMs);
     raf = requestAnimationFrame(frame);
@@ -86,6 +94,7 @@ export function setPlaying(on: boolean) {
 
 // Changing the music or its alignment while playing restarts it in place.
 useEditor.subscribe((s, prev) => {
+  if (s.previewEndBeat !== null && s.show.drill !== prev.show.drill) setPlaying(false);
   if (!s.playing && prev.playing) clock?.stop();
   if (s.show.tempo !== prev.show.tempo || s.show.lengthBeats !== prev.show.lengthBeats) {
     const beat = tempoMapOf(prev.show.tempo).msToBeat(s.playheadMs);

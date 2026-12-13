@@ -18,11 +18,11 @@ import { projection, render, scenery, type Pin, type Lens } from './stadium';
 import { useEditor, beginGesture } from '../state/store';
 import { positionAt, sortedSets, drillStateAt } from '../core/drill';
 import { placeSet } from '../core/studio';
-import { setPlaying, snapBeat } from '../state/commands';
+import { setPlaying } from '../state/commands';
 import { buildFrameContext, activeClip } from '../core/render';
 import { tempoMapOf } from '../core/tempo';
 import { Btn, drag, Menu } from './kit';
-import { useSpace, space, get, clamp, seek, beat, select, mode } from './session';
+import { useSpace, space, get, clamp, seek, formationBeat, select, mode } from './session';
 import type { Show } from '../core/model';
 
 const origin = { zoom: 1, dx: 0, dy: 0 };
@@ -122,7 +122,7 @@ export function Stage() {
         : [pin.id];
     space({ selected: chosen });
     if (!chosen.length) return;
-    const b = clamp(snapBeat(beat()), 0, get().show.lengthBeats);
+    const b = formationBeat();
     seek(b);
     const transform = projection(lens.current!);
     const start = chosen.map((id) => ({ id, ...positionAt(get().show, id, b) }));

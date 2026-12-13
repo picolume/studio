@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus, Trash2, FileInput, Users, Repeat, Group, LocateFixed } from 'lucide-react';
-import { positionAt, sortedSets } from '../core/drill';
-import { formation, shapes, type Shape } from '../core/studio';
+import { moveDuration, positionAt, sortedSets } from '../core/drill';
+import { formation, placeSet, shapes, type Shape } from '../core/studio';
 import { useEditor, edit, toast } from '../state/store';
 import { tempoMapOf, formatTime } from '../core/tempo';
 import { addGroup } from '../core/roster';
@@ -10,7 +10,8 @@ import { loopMark, setPlaying } from '../state/commands';
 import { openDrillImport } from './DrillImport';
 import { openRoster } from './RosterEditor';
 import { Btn, Num } from './kit';
-import { makeSet, useSpace, space, seek, set } from './session';
+import { formationBeat, makeSet, useSpace, space, seek, set } from './session';
+import { Transition } from './Transition';
 
 function Diagram({ shape }: { shape: Shape }) {
   return (
@@ -29,25 +30,90 @@ export function FormationPanel() {
   const sets = sortedSets(show.drill),
     at = sets.find((x) => Math.abs(x.beat - b) < 0.001);
   const focus = show.performers.find((p) => p.id === ids[0]);
+  const point = focus && positionAt(show, focus.id, b);
+  function position(axis: 'x' | 'y', value: number) {
+    if (!focus) return;
+    setPlaying(false);
+    const target = formationBeat();
+    const spot = positionAt(show, focus.id, target);
+    edit('Position performer', (d) => {
+      const formation = d.drill.find((s) => s.beat === target) ?? placeSet(d, target, 'Snapshot');
+      formation.positions[focus.id] = { ...spot, [axis]: value };
+    });
+    seek(target);
+  }
   return (
-    <aside className="panel">
+    <aside className="panel formationPanel">
       <div className="scroll">
+        <Transition beat={b} />
         <section>
           <div className="between">
-            <h4>Formation · Beat {+b.toFixed(2)}</h4>
+            <h4>Formation</h4>
             <Btn title="Roster" onClick={() => openRoster()}>
               <Users />
             </Btn>
           </div>
-          <p>Drag a prop to set its position here. Shift-click to move several together.</p>
+          <div className="formationLocation">
+            <Num
+              label="Go to beat"
+              value={b}
+              max={show.lengthBeats}
+              step={0.5}
+              unit="beat"
+              onValue={(v) => {
+                setPlaying(false);
+                seek(v);
+                space({ exactFormationBeat: v });
+              }}
+            />
+            {at ? (
+              <input
+                aria-label="Set name"
+                placeholder="Set name"
+                value={at.label}
+                onChange={(e) =>
+                  edit('Rename set', (d) => {
+                    d.drill.find((s) => s.id === at.id)!.label = e.target.value;
+                  })
+                }
+              />
+            ) : (
+              <span>New formation</span>
+            )}
+          </div>
+          <p>Drag a prop or select it to enter coordinates. Shift-click to move several together.</p>
           {ids.length > 0 && focus && (
             <>
               <div className="between">
-                {ids.length === 1
-                  ? focus.label + ' · ' + positionAt(show, focus.id, b).x.toFixed(1) + ' yd'
-                  : ids.length + ' selected'}
+                {ids.length === 1 ? focus.label : ids.length + ' selected'}
                 <button onClick={() => space({ selected: [] })}>Clear</button>
               </div>
+              {ids.length === 1 && point && (
+                <div className="formationFields" key={focus.id}>
+                  <div>
+                    X · From left
+                    <Num
+                      label="X from left goal line"
+                      unit="yd"
+                      value={point.x}
+                      max={100}
+                      step={0.1}
+                      onValue={(x) => position('x', x)}
+                    />
+                  </div>
+                  <div>
+                    Y · From front
+                    <Num
+                      label="Y from front sideline"
+                      unit="yd"
+                      value={point.y}
+                      max={53.33}
+                      step={0.1}
+                      onValue={(y) => position('y', y)}
+                    />
+                  </div>
+                </div>
+              )}
               <button
                 className="soft wide"
                 onClick={() => {
@@ -93,8 +159,13 @@ export function FormationPanel() {
                   seek(s.beat);
                 }}
               >
-                {i + 1}. {s.label}
-                <span>{+s.beat.toFixed(2)}</span>
+                <strong>
+                  {i + 1}. {s.label || 'Untitled'}
+                </strong>
+                <span>
+                  {i > 0 && <small>{+moveDuration(sets[i - 1]!, s).toFixed(2)} ct · </small>}Beat{' '}
+                  {+s.beat.toFixed(2)}
+                </span>
               </button>
               <Btn
                 title="Remove set"
@@ -108,37 +179,6 @@ export function FormationPanel() {
               </Btn>
             </div>
           ))}
-          {at && (
-            <>
-              <label>
-                Set name
-                <input
-                  value={at.label}
-                  onChange={(e) =>
-                    edit('Rename set', (d) => {
-                      d.drill.find((x) => x.id === at.id)!.label = e.target.value;
-                    })
-                  }
-                />
-              </label>
-              {at.beat > 0 && (
-                <label>
-                  Counts moving into this set
-                  <Num
-                    label="Move counts"
-                    value={at.moveCounts}
-                    max={at.beat}
-                    step={0.5}
-                    onValue={(v) =>
-                      edit('Set movement duration', (d) => {
-                        d.drill.find((x) => x.id === at.id)!.moveCounts = v;
-                      })
-                    }
-                  />
-                </label>
-              )}
-            </>
-          )}
         </section>
       </div>
     </aside>

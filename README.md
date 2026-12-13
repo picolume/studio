@@ -1,4 +1,4 @@
-# PicoLume Studio 0.3.0-beta.10
+# PicoLume Studio 0.3.0-beta.11
 
 Open **PicoLumeStudio.exe** from the extracted package or the local build/bin folder on Windows x64 with WebView2. The editor, fonts, and original demo scores run locally. No account, receiver, or development server is needed.
 
@@ -28,7 +28,7 @@ Choose **Full band demo** from the project menu to open **Afterglow** during **B
 
 1. Click a lit prop in **Sequence**. Its active clip opens in the inspector. Change its color and scrub the waveform. The sun button at the top right of the field toggles prop glow in Stadium and Overhead without changing the show. Switch the camera to **LED strips** for a closer look at each sequence.
 2. Open **Effects → Library** to drag an effect onto a track or click to add it at the playhead. Choose **Custom** to build and reuse your own sequences.
-3. In **Formation**, scrub to a beat and click a shape, or drag an individual performer. Shift-click to move several together. A change between existing sets creates a new set. Select a set in the list to rename it or change how many counts the move takes. Stage a **Prism** or **Field Wipe** clip to turn the positions at its start into a spatial lighting pattern.
+3. In **Formation**, enter a beat and choose a shape, or select a performer to enter field coordinates in yards. Shift-click to move several together. A change between existing sets creates a new set. Under **Transition**, choose a pair of formations and enter move counts or seconds. **Preview** plays the move and stops at the arrival beat. Stage a **Prism** or **Field Wipe** clip to turn the positions at its start into a spatial lighting pattern.
 4. In **Rehearse**, choose a cue to start playback there. **Loop on cue** repeats the section through the next marker. These controls run the local simulation.
 5. **Save** creates an editable `.lum` with the music. **Export** checks the compiled event budget, cue assignments, hardware and overlaps, then writes the receiver's `show.bin`. Afterglow uses 121 events and 7,648 bytes on the receiver.
 
