@@ -1,4 +1,4 @@
-# PicoLume Studio 0.3.0-beta.6
+# PicoLume Studio 0.3.0-beta.7
 
 Open **PicoLumeStudio.exe** from the extracted package or the local build/bin folder on Windows x64 with WebView2. The editor, fonts, and original demo scores run locally. No account, receiver, or development server is needed.
 
@@ -27,7 +27,7 @@ Use **Export → Preview rehearsal ZIP** for a printable run sheet, the editable
 Choose **Full band demo** from the project menu to open **Afterglow** during **Bloom**, with 120 performers in the Wings set. Press **Home** then **Space** for the full 48-second show. Press **F** for a field-only view and **Esc** to return.
 
 1. Click a lit prop in **Sequence**. Its active clip opens in the inspector. Change its color and scrub the waveform. The sun button at the top right of the field toggles prop glow in Stadium and Overhead without changing the show. Switch the camera to **LED strips** for a closer look at each sequence.
-2. Open **Effects → Phrases**, select a pattern, duration and palette, then apply it. PicoLume Studio replaces the chosen span across unlocked tracks and preserves clips outside it. **Ctrl+Z** undoes the entire operation.
+2. Open **Effects → Library** to drag an effect onto a track or click to add it at the playhead. Choose **Custom** to build and reuse your own sequences.
 3. In **Formation**, scrub to a beat and click a shape, or drag an individual performer. Shift-click to move several together. A change between existing sets creates a new set. Select a set in the list to rename it or change how many counts the move takes. Stage a **Prism** or **Field Wipe** clip to turn the positions at its start into a spatial lighting pattern.
 4. In **Rehearse**, choose a cue to start playback there. **Loop on cue** repeats the section through the next marker. These controls run the local simulation.
 5. **Save** creates an editable `.lum` with the music. **Export** checks the compiled event budget, cue assignments, hardware and overlaps, then writes the receiver's `show.bin`. Afterglow uses 121 events and 7,648 bytes on the receiver.
@@ -88,7 +88,7 @@ For a desktop build with offline installation, run `./build-receiver.ps1` in the
 
 ## Compatibility and limits
 
-PicoLume Studio has a new editor, field renderer, formation tools, phrase generator, soundtrack, and browser archive and binary writers. It builds on the local Studio Next project model, legacy importer, tempo, drill, roster, receiver management, and Wails backend. It has no runtime dependency on either sibling project.
+PicoLume Studio has a new editor, field renderer, formation tools, custom sequences, soundtrack, and browser archive and binary writers. It builds on the local Studio Next project model, legacy importer, tempo, drill, roster, receiver management, and Wails backend. It has no runtime dependency on either sibling project.
 
 * Legacy Studio archives with `project.json` import at 120 BPM to preserve timestamps. Available music clips play as one mix, preserving their timing and volume. Mixes over 20 minutes require a replacement recording for preview. Original field positions are fitted to the field and may need adjustment. Unsupported clips may be omitted. Check the import notices and save a new file. PicoLume Studio writes schema 2 `show.json` archives. Keep originals separate, especially when using new effects.
 * The field samples strips and approximates brightness, color, and random effects. The inspector ribbon illustrates an effect independently of playback. Confirm physical appearance on a small set of props before deployment.

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { afterglow, openingShow, starter, shapes, placeSet, lightCheck } from './studio';
 import { compileShow } from './compile';
 import { showBinary } from './binary';
-import { compose, phrases } from './phrases';
+import { clearSpan } from './sequences';
 import { parseShow, serializeShow } from './schema';
 import { positionAt } from './drill';
 import { tempoMapOf } from './tempo';
@@ -127,20 +127,15 @@ describe('PicoLume Studio', () => {
       expect(invert(x, y).y).toBeCloseTo(32);
     }
   });
-  for (const phrase of phrases)
-    it('composes ' + phrase + ' without touching locked tracks or surrounding counts', () => {
-      const s = afterglow();
-      s.tracks[0]!.lock = true;
-      const result = produce(s, (d) => {
-        compose(d, 2, 8, phrase, 'Ember');
-      });
-      expect(result.clips.filter((c) => c.trackId === 's0')).toEqual(s.clips.filter((c) => c.trackId === 's0'));
-      expect(result.clips.filter((c) => c.trackId === 's4').map((c) => [c.start, c.length])).toContainEqual([
-        10, 6,
-      ]);
-      expect(compileShow(result).diagnostics.map((d) => d.code)).toEqual(['firmware-id']);
-      expect(parseShow(serializeShow(result))).toEqual(result);
-    });
+  it('clears a span without touching locked tracks or surrounding counts', () => {
+    const s = afterglow();
+    s.tracks[0]!.lock = true;
+    const result = { ...s, clips: clearSpan(s.clips, s.tracks, 2, 10) };
+    expect(result.clips.filter((c) => c.trackId === 's0')).toEqual(s.clips.filter((c) => c.trackId === 's0'));
+    expect(result.clips.filter((c) => c.trackId === 's4').map((c) => [c.start, c.length])).toContainEqual([10, 6]);
+    expect(compileShow(result).diagnostics.map((d) => d.code)).toEqual(['firmware-id']);
+    expect(parseShow(serializeShow(result))).toEqual(result);
+  });
   it('paints Prism using the start formation, even as performers move', () => {
     const s = starter('Test', 40, 1, 120, 96);
     placeSet(s, 8, 'Rings');

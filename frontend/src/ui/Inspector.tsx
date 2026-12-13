@@ -12,16 +12,14 @@ import {
   Plus,
   Music2,
   Search,
-  WandSparkles,
   RotateCcw,
   Layers,
   ArrowRight,
   Lock,
-  Palette as PaletteIcon,
 } from 'lucide-react';
-import { useEditor, edit, toast, beginGesture } from '../state/store';
+import { useEditor, edit, beginGesture } from '../state/store';
 import { beat, get, select, useSpace, space, seek, dialog } from './session';
-import { Btn, Num, Menu, tint } from './kit';
+import { Btn, Num, tint } from './kit';
 import { Color } from './Color';
 import { SequenceLibrary, StepControls } from './SequenceEditor';
 import { forPart, withPart, stripLength } from '../core/segments';
@@ -31,7 +29,6 @@ import { addClip, targetTrackId, snapBeat, duplicateSelection, deleteSelection }
 import { EFFECTS, paramsFor, CATEGORIES, HEX_RE } from '../core/effects';
 import { Glyph } from './Timeline';
 import { openRoster } from './RosterEditor';
-import { phrases, palettes, compose, type Phrase, type Palette } from '../core/phrases';
 import { evalClip } from '../core/render';
 import { TempoMap } from '../core/tempo';
 
@@ -465,76 +462,9 @@ function TrackEditor({ track: t }: { track: Track }) {
     </>
   );
 }
-function PhraseTool() {
-  const [pattern, choose] = useState<Phrase>('Cascade'),
-    [palette, pick] = useState<Palette>('Aurora'),
-    [length, duration] = useState(16);
-  return (
-    <section>
-      <h4>Score a phrase</h4>
-      <div className="two">
-        <select value={pattern} aria-label="Phrase" onChange={(e) => choose(e.target.value as Phrase)}>
-          {phrases.map((p) => (
-            <option key={p}>{p}</option>
-          ))}
-        </select>
-        <select value={length} aria-label="Phrase duration" onChange={(e) => duration(+e.target.value)}>
-          {[4, 8, 16, 32].map((b) => (
-            <option key={b} value={b}>
-              {b} beats
-            </option>
-          ))}
-        </select>
-      </div>
-      <Menu
-        title="Choose palette"
-        label={
-          <>
-            <PaletteIcon />
-            {palette}
-            <PaletteDots name={palette} />
-          </>
-        }
-      >
-        {(Object.keys(palettes) as Palette[]).map((k) => (
-          <button key={k} onClick={() => pick(k)}>
-            {k}
-            <PaletteDots name={k} />
-          </button>
-        ))}
-      </Menu>
-      <p>Replaces up to {length} beats from the playhead on all unlocked tracks. Undo in one step.</p>
-      <button
-        className="soft wide accent"
-        onClick={() => {
-          const b = snapBeat(beat());
-          let ids: string[] = [];
-          edit('Compose ' + pattern, (d) => {
-            ids = compose(d, b, length, pattern, palette);
-          });
-          if (!ids.length) return toast('Choose an earlier beat or unlock a track');
-          seek(b);
-          toast('Scored ' + ids.length + ' clips');
-        }}
-      >
-        <WandSparkles />
-        Apply phrase
-      </button>
-    </section>
-  );
-}
-function PaletteDots({ name }: { name: Palette }) {
-  return (
-    <span className="inline">
-      {palettes[name].map((c) => (
-        <em key={c} style={{ background: c }} />
-      ))}
-    </span>
-  );
-}
 function Library() {
   const [query, search] = useState('');
-  const [page, toggle] = useState('Library');
+  const [page, toggle] = useState<'Library' | 'Custom'>('Library');
   const s = useEditor((s) => s.show);
   const t = s.tracks.find((t) => t.id === targetTrackId());
   return (
@@ -544,18 +474,12 @@ function Library() {
           <Layers size={14} />
           Library
         </button>
-        <button className={page === 'Phrases' ? 'active' : ''} onClick={() => toggle('Phrases')}>
-          <WandSparkles size={14} />
-          Phrases
-        </button>
         <button className={page === 'Custom' ? 'active' : ''} onClick={() => toggle('Custom')}>
           Custom
         </button>
       </div>
       {page === 'Custom' ? (
         <SequenceLibrary />
-      ) : page === 'Phrases' ? (
-        <PhraseTool />
       ) : (
         <section>
           <div className="search">
@@ -667,32 +591,29 @@ export const Inspector = memo(function Inspector() {
         ) : t ? (
           <TrackEditor track={t} />
         ) : (
-          <>
-            <section>
-              <h4>Show</h4>
-              <h2>{s.name}</h2>
-              <p>
-                {s.performers.length} performers · {s.tracks.length} tracks · {s.lengthBeats} beats
-              </p>
-              <button className="soft wide" onClick={() => dialog('project')}>
-                <Settings2 />
-                Show settings
-              </button>
-              <button className="soft wide" onClick={() => dialog('music')}>
-                <Music2 />
-                Soundtrack
-              </button>
-              <button className="soft wide" onClick={() => openRoster()}>
-                <Users />
-                Roster & hardware
-              </button>
-              <button className="soft wide" onClick={() => space({ tab: 'Effects' })}>
-                <Layers />
-                Add an effect
-              </button>
-            </section>
-            <PhraseTool />
-          </>
+          <section>
+            <h4>Show</h4>
+            <h2>{s.name}</h2>
+            <p>
+              {s.performers.length} performers · {s.tracks.length} tracks · {s.lengthBeats} beats
+            </p>
+            <button className="soft wide" onClick={() => dialog('project')}>
+              <Settings2 />
+              Show settings
+            </button>
+            <button className="soft wide" onClick={() => dialog('music')}>
+              <Music2 />
+              Soundtrack
+            </button>
+            <button className="soft wide" onClick={() => openRoster()}>
+              <Users />
+              Roster & hardware
+            </button>
+            <button className="soft wide" onClick={() => space({ tab: 'Effects' })}>
+              <Layers />
+              Add an effect
+            </button>
+          </section>
         )}
       </div>
     </aside>
