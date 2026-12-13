@@ -14,7 +14,6 @@ import {
   Search,
   WandSparkles,
   RotateCcw,
-  Check,
   Layers,
   ArrowRight,
   Lock,
@@ -23,6 +22,8 @@ import {
 import { useEditor, edit, toast, beginGesture } from '../state/store';
 import { beat, get, select, useSpace, space, seek, dialog } from './session';
 import { Btn, Num, Menu, tint } from './kit';
+import { Color } from './Color';
+import { SequenceLibrary } from './SequenceEditor';
 import type { Clip, Track, Show, ParamValue } from '../core/model';
 import { addClip, targetTrackId, snapBeat, duplicateSelection, deleteSelection } from '../state/commands';
 import { EFFECTS, paramsFor, CATEGORIES, HEX_RE } from '../core/effects';
@@ -32,18 +33,6 @@ import { phrases, palettes, compose, type Phrase, type Palette } from '../core/p
 import { evalClip } from '../core/render';
 import { TempoMap } from '../core/tempo';
 
-const swatches = [
-  '#ffffff',
-  '#ff5576',
-  '#ff9e43',
-  '#ffdf58',
-  '#44e790',
-  '#32e1da',
-  '#38ceff',
-  '#5681ff',
-  '#af80ff',
-  '#fa62c4',
-];
 const previewTempo = new TempoMap([{ startBeat: 0, bpm: 120, beatsPerMeasure: 4 }]);
 function Art({ clip, mini = false }: { clip: Clip; mini?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -106,47 +95,6 @@ function Art({ clip, mini = false }: { clip: Clip; mini?: boolean }) {
     return () => cancelAnimationFrame(raf);
   }, [clip, mini]);
   return <canvas ref={ref} className="art" aria-label="Effect illustration" />;
-}
-function Color({ value, change, label }: { value: string; change: (v: string) => void; label: string }) {
-  return (
-    <div className="color">
-      <div className="between">
-        <span>{label}</span>
-        <div className="hex">
-          <label style={{ background: value }}>
-            <input type="color" aria-label={label} value={value} onChange={(e) => change(e.target.value)} />
-          </label>
-          <input
-            key={value}
-            aria-label="Hex color"
-            defaultValue={value.toUpperCase()}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') e.currentTarget.blur();
-            }}
-            onBlur={(e) => {
-              const v = '#' + e.target.value.replace('#', '').trim();
-              if (HEX_RE.test(v)) change(v.toLowerCase());
-              else e.target.value = value;
-            }}
-          />
-        </div>
-      </div>
-      <div className="swatches">
-        {swatches.map((v) => (
-          <button
-            key={v}
-            aria-label={v}
-            title={v}
-            style={{ background: v }}
-            className={v === value.toLowerCase() ? 'picked' : ''}
-            onClick={() => change(v)}
-          >
-            {v === value.toLowerCase() && <Check size={13} strokeWidth={3} />}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
 }
 function ParamSlider({
   label,
@@ -530,22 +478,27 @@ function PaletteDots({ name }: { name: Palette }) {
 }
 function Library() {
   const [query, search] = useState('');
-  const [generate, toggle] = useState(false);
+  const [page, toggle] = useState('Library');
   const s = useEditor((s) => s.show);
   const t = s.tracks.find((t) => t.id === targetTrackId());
   return (
     <>
       <div className="libraryMode">
-        <button className={!generate ? 'active' : ''} onClick={() => toggle(false)}>
+        <button className={page === 'Library' ? 'active' : ''} onClick={() => toggle('Library')}>
           <Layers size={14} />
           Library
         </button>
-        <button className={generate ? 'active' : ''} onClick={() => toggle(true)}>
+        <button className={page === 'Phrases' ? 'active' : ''} onClick={() => toggle('Phrases')}>
           <WandSparkles size={14} />
           Phrases
         </button>
+        <button className={page === 'Custom' ? 'active' : ''} onClick={() => toggle('Custom')}>
+          Custom
+        </button>
       </div>
-      {generate ? (
+      {page === 'Custom' ? (
+        <SequenceLibrary />
+      ) : page === 'Phrases' ? (
         <PhraseTool />
       ) : (
         <section>

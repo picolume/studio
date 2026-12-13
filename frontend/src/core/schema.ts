@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { EFFECTS } from './effects';
+import { RECEIVER_MAX_EVENTS } from './compile';
 import { CUE_SLOTS, MAX_PROP_ID, SCHEMA_VERSION, type Show } from './model';
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a #RRGGBB color');
@@ -9,6 +11,24 @@ const audioFile = z
   .refine((file) => !file.includes('..'), 'invalid soundtrack entry');
 const beat = z.number().finite().min(0);
 const point = z.object({ x: z.number().finite(), y: z.number().finite() });
+const sequenceStep = z
+  .object({
+    effect: id.refine((k) => Object.hasOwn(EFFECTS, k) && EFFECTS[k]!.kind === 'native', 'invalid strip effect'),
+    length: z.number().finite().min(0.125).max(100000),
+    params: z
+      .object({
+        color: hex.optional(),
+        color2: hex.optional(),
+        speed: z.number().min(0.05).max(5).optional(),
+        width: z.number().min(0.05).max(1).optional(),
+        reverse: z.boolean().optional(),
+      })
+      .strict(),
+  })
+  .refine(
+    (step) => EFFECTS[step.effect]?.params?.every((key) => Object.hasOwn(step.params, key)),
+    'missing effect controls',
+  );
 
 export const showSchema = z
   .object({
@@ -61,6 +81,15 @@ export const showSchema = z
     tracks: z.array(
       z.object({ id, name: z.string(), groupId: id, mute: z.boolean(), solo: z.boolean(), lock: z.boolean() }),
     ),
+    sequences: z
+      .array(
+        z.object({
+          id,
+          name: z.string().trim().min(1).max(80),
+          steps: z.array(sequenceStep).min(1).max(RECEIVER_MAX_EVENTS),
+        }),
+      )
+      .optional(),
     clips: z.array(
       z.object({
         id,
@@ -93,6 +122,7 @@ export const showSchema = z
   .superRefine((s, ctx) => {
     for (const key of [
       'clips',
+      'sequences',
       'marks',
       'performers',
       'profiles',
@@ -101,7 +131,7 @@ export const showSchema = z
       'drill',
       'tracks',
     ] as const) {
-      const ids = s[key].map((item) => item.id);
+      const ids = (s[key] ?? []).map((item) => item.id);
       if (new Set(ids).size !== ids.length)
         ctx.addIssue({ code: 'custom', path: [key], message: 'duplicate IDs' });
     }

@@ -42,6 +42,16 @@ Use the menu beside **PicoLume Studio → New show**. Pick the size of the ensem
 * **Effects → Library** supports drag and drop. Click an effect to insert it on the selected track at the playhead. Drag clip edges to trim. Hold Alt to bypass snap. Shift-click clips for batch editing. Drag the divider above the transport to resize the timeline. The footer lists keyboard shortcuts.
 * The highest active track wins. Within a track, the latest starting clip wins. Equal starts favor the latest entry. Hide and solo are preview controls. Every track exports.
 
+## Build a custom sequence
+
+In **Sequence**, move the playhead to the first beat you want to light. Open **Effects → Custom → New sequence**. Start with the eight-beat example, change each step's effect and duration, then add, duplicate, reorder or remove steps. The preview loops one pass at the show's tempo using the first assigned prop's strip length. Scrub the colored bar to inspect individual moments.
+
+* **Save sequence** keeps the template in this project's library. Save the show to write it to the `.lum`. Older Studio builds may drop the library if they resave the project.
+* Choose a target track and number of plays, then use **Save & place**. Confirm any replacement on that track first. A clip cut by the replacement keeps the portions outside the span. Each remaining portion starts its effect again. Undo reverses the whole operation.
+* Reopen a template under **Custom** to edit or place it again. Each placement creates independent clips. Editing or removing the template leaves those clips intact.
+
+Each step uses one of the 16 native whole-strip effects and takes one receiver event per play. The editor checks the resulting show against the 512-event budget. Independent segments and pixel painting are not supported.
+
 ## Compatibility and limits
 
 PicoLume Studio has a new editor, field renderer, formation tools, phrase generator, soundtrack, and browser archive and binary writers. It builds on the local Studio Next project model, legacy importer, tempo, drill, roster, receiver management, and Wails backend. It has no runtime dependency on either sibling project.

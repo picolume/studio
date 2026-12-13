@@ -1,6 +1,7 @@
 import type { Show } from './model';
 import { newId } from './ids';
 import { paramsFor } from './effects';
+import { clearSpan } from './sequences';
 
 export const palettes = {
   Aurora: ['#af80ff', '#38ceff', '#fe79bc', '#ffad54', '#53e6c0'],
@@ -24,14 +25,7 @@ export function compose(d: Show, start: number, beats: number, pattern: Phrase, 
   const ids: string[] = [];
   const colors = palettes[palette],
     step = (end - start) / 4;
-  d.clips = d.clips.flatMap((c) => {
-    const stop = c.start + c.length;
-    if (!tracks.some((t) => t.id === c.trackId) || stop <= start || c.start >= end) return [c];
-    const out = [];
-    if (c.start < start) out.push({ ...c, length: start - c.start });
-    if (stop > end) out.push({ ...c, id: newId('clip'), params: { ...c.params }, start: end, length: stop - end });
-    return out;
-  });
+  d.clips = clearSpan(d.clips, tracks, start, end);
   tracks.forEach((t, j) => {
     for (let i = 0; i < 4; i++) {
       const effect = sequences[pattern][(i + (pattern === 'Impact' ? 0 : j)) % 4]!;

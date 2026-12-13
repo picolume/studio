@@ -1,0 +1,60 @@
+import type { Clip, LightSequence, SequenceStep, Show, Track } from './model';
+import { compileShow, RECEIVER_MAX_EVENTS } from './compile';
+import { newId } from './ids';
+
+export function totalBeats(steps: SequenceStep[]) {
+  return steps.reduce((n, step) => n + step.length, 0);
+}
+
+/** Keep both tails when a replacement falls entirely inside an existing clip. */
+export function clearSpan(clips: Clip[], tracks: Track[], start: number, end: number) {
+  return clips.flatMap((c) => {
+    const stop = c.start + c.length;
+    if (!tracks.some((t) => t.id === c.trackId && !t.lock) || stop <= start || c.start >= end) return [c];
+    const out = [];
+    if (c.start < start) out.push({ ...c, length: start - c.start });
+    if (stop > end) out.push({ ...c, id: newId('clip'), params: { ...c.params }, start: end, length: stop - end });
+    return out;
+  });
+}
+
+export function sequenceClips(steps: SequenceStep[], trackId: string, start: number, repeats = 1) {
+  const clips: Clip[] = [];
+  let cursor = start;
+  for (let i = 0; i < repeats; i++) {
+    for (const step of steps) {
+      clips.push({ ...step, params: { ...step.params }, trackId, id: newId('clip'), start: cursor });
+      cursor += step.length;
+    }
+  }
+  return clips;
+}
+
+/** Compute the complete change before offering to replace any existing clips. */
+export function planSequence(show: Show, steps: SequenceStep[], trackId: string, start: number, repeats: number) {
+  const track = show.tracks.find((t) => t.id === trackId);
+  if (!track || track.lock) return { error: 'Choose an unlocked track.' };
+  if (!Number.isInteger(repeats) || repeats < 1 || !steps.length || repeats * steps.length > RECEIVER_MAX_EVENTS)
+    return { error: 'Choose fewer repeats to fit the receiver event limit.' };
+  const end = start + totalBeats(steps) * repeats;
+  if (!Number.isFinite(end) || start < 0 || end > show.lengthBeats + 1e-9)
+    return { error: 'This sequence runs past the end of the show. Move the playhead earlier or shorten it.' };
+
+  const overlaps = show.clips.filter((c) => c.trackId === trackId && c.start < end && c.start + c.length > start);
+  const added = sequenceClips(steps, trackId, start, repeats);
+  const clips = [...clearSpan(show.clips, [track], start, end), ...added];
+  const { eventCount, eventsPerClip } = compileShow({ ...show, clips });
+  if (eventCount > RECEIVER_MAX_EVENTS)
+    return {
+      error: `This would exceed the ${RECEIVER_MAX_EVENTS}-event limit. Shorten the sequence or free up events.`,
+    };
+  if (!eventsPerClip[added[0]!.id]) return { error: 'Choose a track with assigned props.' };
+  return { clips, ids: added.map((c) => c.id), overlaps: overlaps.length, eventCount };
+}
+
+export function saveSequence(show: Show, sequence: LightSequence) {
+  const library = (show.sequences ??= []);
+  const index = library.findIndex((s) => s.id === sequence.id);
+  if (index < 0) library.push(sequence);
+  else library[index] = sequence;
+}

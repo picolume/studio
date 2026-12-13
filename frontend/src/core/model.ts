@@ -95,13 +95,23 @@ export interface Track {
 
 export type ParamValue = string | number | boolean;
 
-export interface Clip {
-  id: Id;
-  trackId: Id;
+export interface SequenceStep {
   effect: string;
-  start: Beat;
   length: Beat;
   params: Record<string, ParamValue>;
+}
+
+/** A project template. Each placement owns independent copies of its steps. */
+export interface LightSequence {
+  id: Id;
+  name: string;
+  steps: SequenceStep[];
+}
+
+export interface Clip extends SequenceStep {
+  id: Id;
+  trackId: Id;
+  start: Beat;
 }
 
 export interface AudioRef {
@@ -133,6 +143,7 @@ export interface Show {
   /** Index 0 is the top track, which wins wherever tracks overlap. */
   tracks: Track[];
   clips: Clip[];
+  sequences?: LightSequence[];
   audio: AudioRef | null;
 }
 
