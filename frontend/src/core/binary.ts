@@ -1,7 +1,15 @@
 import type { WireShow } from './compile';
-import { RECEIVER_MAX_EVENTS, HEADER_BYTES, EVENT_BYTES, CUE_BYTES } from './compile';
+import {
+  RECEIVER_MAX_EVENTS,
+  HEADER_BYTES,
+  EVENT_BYTES,
+  SEGMENT_EVENT_BYTES,
+  CUE_BYTES,
+  receiverVersion,
+} from './compile';
 
-export const maxLightingBytes = HEADER_BYTES + EVENT_BYTES * RECEIVER_MAX_EVENTS + CUE_BYTES;
+export const maxLightingBytes = HEADER_BYTES + SEGMENT_EVENT_BYTES * RECEIVER_MAX_EVENTS + CUE_BYTES;
+const stride = (version: number) => (version === 4 ? SEGMENT_EVENT_BYTES : EVENT_BYTES);
 
 // Compare raw bytes, including padding and profile defaults. A matching event
 // count or a matching duration alone cannot identify a show.
@@ -9,19 +17,21 @@ export function lightingDifferences(wire: WireShow, file: Uint8Array): string[] 
   if (file.length < HEADER_BYTES || file.length > maxLightingBytes)
     throw Error('Unexpected lighting file size. Choose a complete Studio show.bin.');
   const data = new DataView(file.buffer, file.byteOffset, file.byteLength);
-  if (data.getUint32(0, true) !== 0x5049434f || data.getUint16(4, true) !== 3)
-    throw Error('Choose a PicoLume v3 show.bin.');
+  const version = data.getUint16(4, true);
+  if (data.getUint32(0, true) !== 0x5049434f || ![3, 4].includes(version))
+    throw Error('Choose a PicoLume v3 or v4 show.bin.');
   const count = data.getUint16(6, true);
-  const end = HEADER_BYTES + count * EVENT_BYTES;
+  const end = HEADER_BYTES + count * stride(version);
   if (count > RECEIVER_MAX_EVENTS || (file.length !== end && file.length !== end + CUE_BYTES))
     throw Error('The lighting file is incomplete or has an invalid event count.');
   const expected = showBinary(wire);
   const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
   const differences: string[] = [];
+  if (version !== receiverVersion(wire.events)) differences.push('receiver format');
   if (!same(expected.subarray(8, 16), file.subarray(8, 16))) differences.push('header');
   if (!same(expected.subarray(16, HEADER_BYTES), file.subarray(16, HEADER_BYTES)))
     differences.push('prop settings');
-  const expectedEnd = HEADER_BYTES + wire.events.length * EVENT_BYTES;
+  const expectedEnd = HEADER_BYTES + wire.events.length * stride(receiverVersion(wire.events));
   if (!same(expected.subarray(HEADER_BYTES, expectedEnd), file.subarray(HEADER_BYTES, end)))
     differences.push(
       count === wire.events.length
@@ -32,7 +42,7 @@ export function lightingDifferences(wire: WireShow, file: Uint8Array): string[] 
   return differences;
 }
 
-// Little endian v3 layout. Keep byte-for-byte parity with internal/showbin.
+// V4 adds a zero-based offset and LED count after each v3 record. A zero pair means whole strip.
 const codes: Record<string, number> = {
   off: 0,
   solid: 1,
@@ -55,7 +65,8 @@ const codes: Record<string, number> = {
 export function showBinary({ events, profiles, cues }: WireShow) {
   if (events.length > RECEIVER_MAX_EVENTS) throw Error('Receiver event limit exceeded');
   const hasCues = cues.some((c) => c != null);
-  const data = new Uint8Array(HEADER_BYTES + events.length * EVENT_BYTES + (hasCues ? CUE_BYTES : 0));
+  const version = receiverVersion(events);
+  const data = new Uint8Array(HEADER_BYTES + events.length * stride(version) + (hasCues ? CUE_BYTES : 0));
   const dv = new DataView(data.buffer);
   const word = (at: number, value: number) => dv.setUint16(at, value, true);
   const long = (at: number, value: number) => dv.setUint32(at, value, true);
@@ -69,7 +80,7 @@ export function showBinary({ events, profiles, cues }: WireShow) {
     return parseInt(hex.slice(1), 16);
   };
   long(0, 0x5049434f);
-  word(4, 3);
+  word(4, version);
   word(6, events.length);
   for (let i = 16; i < HEADER_BYTES; i += 8) {
     word(i, 164);
@@ -82,6 +93,8 @@ export function showBinary({ events, profiles, cues }: WireShow) {
       data.set([p.ledType, p.colorOrder, p.brightnessCap], i + 2);
     }
   let i = HEADER_BYTES;
+  let remaining = 0;
+  let previous = '';
   for (const e of events) {
     const code = codes[e.effect];
     if (typeof code !== 'number' || !e.durationMs || !e.props.length || e.startMs + e.durationMs > 0xffffffff)
@@ -96,8 +109,32 @@ export function showBinary({ events, profiles, cues }: WireShow) {
         address = i + 20 + (bit >> 3);
       data[address] = data[address]! | (1 << (bit % 8));
     }
-    i += EVENT_BYTES;
+    if (e.range) {
+      const { offset, count } = e.range;
+      const key = JSON.stringify([e.props, e.startMs, e.durationMs]);
+      const leds = dv.getUint16(16 + prop(e.props[0]!) * 8, true);
+      if (!remaining) {
+        remaining = leds;
+        previous = key;
+      }
+      if (
+        e.effect === 'off' ||
+        key !== previous ||
+        leds > 4096 ||
+        e.props.some((id) => dv.getUint16(16 + prop(id) * 8, true) !== leds) ||
+        offset !== leds - remaining ||
+        !Number.isInteger(count) ||
+        count < 1 ||
+        count > remaining
+      )
+        throw Error('Invalid segment group');
+      word(i + EVENT_BYTES, offset);
+      word(i + EVENT_BYTES + 2, count);
+      remaining -= count;
+    } else if (remaining) throw Error('Incomplete segment group');
+    i += stride(version);
   }
+  if (remaining) throw Error('Incomplete segment group');
   if (hasCues) {
     data.set([67, 85, 69, 49], i);
     word(i + 4, 1);

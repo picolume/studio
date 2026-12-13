@@ -1,4 +1,4 @@
-// Package showbin writes PicoLume show.bin files (format version 3).
+// Package showbin writes PicoLume v3 and v4 show.bin files.
 //
 // Unlike the original Studio's bingen package, showbin does not know about
 // tracks, groups or effects as the editor models them. The editor compiles a
@@ -16,6 +16,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -25,8 +26,9 @@ const (
 	TotalProps = 224
 	// MaskWords is the number of uint32 words in an event's prop mask.
 	MaskWords = 7
-	// FormatVersion is the show.bin version written by this package.
-	FormatVersion = 3
+	// Whole-strip shows stay byte-compatible with existing receivers.
+	FormatVersion        = 3
+	SegmentFormatVersion = 4
 	// ReceiverMaxEvents mirrors MAX_EVENTS in the receiver firmware. Receivers
 	// silently ignore events past this count, so the writer rejects them.
 	ReceiverMaxEvents = 512
@@ -56,17 +58,23 @@ type Profile struct {
 	BrightnessCap int   `json:"brightnessCap"`
 }
 
+type LEDRange struct {
+	Offset int `json:"offset"`
+	Count  int `json:"count"`
+}
+
 // Event is one compiled lighting instruction.
 type Event struct {
-	StartMs    uint32  `json:"startMs"`
-	DurationMs uint32  `json:"durationMs"`
-	Effect     string  `json:"effect"`
-	Color      string  `json:"color"`
-	Color2     string  `json:"color2"`
-	Speed      float64 `json:"speed"`
-	Width      float64 `json:"width"`
-	Reverse    bool    `json:"reverse"`
-	Props      []int   `json:"props"`
+	Range      *LEDRange `json:"range,omitempty"`
+	StartMs    uint32    `json:"startMs"`
+	DurationMs uint32    `json:"durationMs"`
+	Effect     string    `json:"effect"`
+	Color      string    `json:"color"`
+	Color2     string    `json:"color2"`
+	Speed      float64   `json:"speed"`
+	Width      float64   `json:"width"`
+	Reverse    bool      `json:"reverse"`
+	Props      []int     `json:"props"`
 }
 
 // Show is the compiler's output and showbin's input.
@@ -83,7 +91,7 @@ type Result struct {
 	EventCount int    `json:"eventCount"`
 }
 
-// Write validates the show and lays out a version 3 show.bin.
+// Write emits v4 only for segmented shows. Each v4 record extends v3 by four bytes.
 func Write(s *Show) (*Result, error) {
 	if s == nil {
 		return nil, errors.New("show is nil")
@@ -101,15 +109,49 @@ func Write(s *Show) (*Result, error) {
 	buf.Grow(headerSize + TotalProps*propConfigSize + len(s.Events)*eventSize + cueBlockSize)
 
 	write(buf, uint32(0x5049434F)) // "PICO"
-	write(buf, uint16(FormatVersion))
+	segmented := slices.ContainsFunc(s.Events, func(e Event) bool { return e.Range != nil })
+	version := uint16(FormatVersion)
+	if segmented {
+		version = SegmentFormatVersion
+	}
+	write(buf, version)
 	write(buf, uint16(len(s.Events)))
 	buf.Write(make([]byte, 8))
 	buf.Write(lut)
 
+	var first Event
+	remaining := 0
 	for i, e := range s.Events {
 		if err := writeEvent(buf, e); err != nil {
 			return nil, fmt.Errorf("event %d: %w", i, err)
 		}
+		if !segmented {
+			continue
+		}
+		if e.Range == nil {
+			if remaining != 0 {
+				return nil, errors.New("incomplete segment group")
+			}
+			write(buf, uint32(0))
+			continue
+		}
+		ledCount := func(id int) int { return int(binary.LittleEndian.Uint16(lut[(id-1)*propConfigSize:])) }
+		leds := ledCount(e.Props[0])
+		if remaining == 0 {
+			first, remaining = e, leds
+		}
+		r := e.Range
+		if e.Effect == "off" || leds > 4096 || r.Offset != leds-remaining || r.Count < 1 || r.Count > remaining ||
+			first.StartMs != e.StartMs || first.DurationMs != e.DurationMs || !slices.Equal(first.Props, e.Props) ||
+			slices.ContainsFunc(e.Props, func(id int) bool { return ledCount(id) != leds }) {
+			return nil, fmt.Errorf("invalid segment group at event %d", i)
+		}
+		write(buf, uint16(r.Offset))
+		write(buf, uint16(r.Count))
+		remaining -= r.Count
+	}
+	if remaining != 0 {
+		return nil, errors.New("incomplete segment group")
 	}
 
 	writeCues(buf, s.Cues)

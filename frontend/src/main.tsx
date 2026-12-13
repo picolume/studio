@@ -214,7 +214,7 @@ function Footer() {
         {issues.length ? (
           <>
             <AlertCircle />
-            {issues.length} issues
+            {issues.length} {issues.length === 1 ? 'issue' : 'issues'}
           </>
         ) : (
           <>

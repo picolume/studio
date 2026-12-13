@@ -143,6 +143,11 @@ function ReceiverDrawer() {
                   {review.targets.some((t) => t.propId === null) && (
                     <p>Untagged receivers will also be overwritten. Confirm their physical IDs.</p>
                   )}
+                  {show.clips.some((c) => c.segments) && (
+                    <p className="warning">
+                      This show needs v4 firmware on every receiver. Studio cannot detect firmware versions.
+                    </p>
+                  )}
                   {scan?.serialPorts.length !== targets.length && (
                     <p>After upload, eject the drives in Windows and reconnect without CONFIG.</p>
                   )}

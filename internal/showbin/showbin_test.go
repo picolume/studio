@@ -11,6 +11,29 @@ func u16(b []byte, off int) uint16 { return binary.LittleEndian.Uint16(b[off:]) 
 
 const eventsOffset = headerSize + TotalProps*propConfigSize // 0x710
 
+func TestRejectBrokenSegmentGroup(t *testing.T) {
+	first := Event{DurationMs: 1000, Effect: "solid", Props: []int{1}, Range: &LEDRange{Count: 30}}
+	second := first
+	second.Range = &LEDRange{Offset: 30, Count: 134}
+	if _, err := Write(&Show{Events: []Event{first, second}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []func(*Event){
+		func(e *Event) { e.Range = nil },
+		func(e *Event) { e.StartMs = 1 },
+		func(e *Event) { e.Props = []int{2} },
+		func(e *Event) { e.Range = &LEDRange{Offset: 31, Count: 133} },
+		func(e *Event) { e.Range = &LEDRange{Offset: 30, Count: 135} },
+		func(e *Event) { e.Range = &LEDRange{Offset: 30, Count: 133} },
+	} {
+		broken := second
+		change(&broken)
+		if _, err := Write(&Show{Events: []Event{first, broken}}); err == nil {
+			t.Errorf("accepted invalid segment %+v", broken)
+		}
+	}
+}
+
 func TestHeaderAndLayout(t *testing.T) {
 	cue := uint32(12345)
 	res, err := Write(&Show{

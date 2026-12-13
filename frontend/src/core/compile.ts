@@ -25,9 +25,12 @@ export const RECEIVER_MAX_EVENTS = 512;
 export { FIELD_WIPE_BANDS } from './spatial';
 export const HEADER_BYTES = 16 + 224 * 8;
 export const EVENT_BYTES = 48;
+export const SEGMENT_EVENT_BYTES = EVENT_BYTES + 4;
+export const receiverVersion = (events: WireEvent[]) => (events.some((e) => e.range) ? 4 : 3);
 export const CUE_BYTES = 32;
 
 export interface WireEvent {
+  range?: { offset: number; count: number };
   startMs: number;
   durationMs: number;
   effect: string;
@@ -162,7 +165,7 @@ export function compileShow(show: Show): CompileResult {
       const before = events.length;
       const def = Object.hasOwn(EFFECTS, clip.effect) ? EFFECTS[clip.effect] : undefined;
       const end = Math.min(clip.start + clip.length, show.lengthBeats);
-      if (!def) {
+      if (!def && !clip.segments) {
         diagnostics.push({
           severity: 'error',
           code: 'unknown-effect',
@@ -175,7 +178,7 @@ export function compileShow(show: Show): CompileResult {
         diagnostics.push({
           severity: 'warning',
           code: 'no-props',
-          message: `${def.name} on ${track.name} lights nobody: the track's group has no props.`,
+          message: `${def?.name ?? 'Segments'} on ${track.name} lights nobody: the track's group has no props.`,
           clipIds: [clip.id],
         });
         continue;
@@ -184,13 +187,36 @@ export function compileShow(show: Show): CompileResult {
         diagnostics.push({
           severity: 'warning',
           code: 'past-end',
-          message: `${def.name} on ${track.name} runs past the end of the show and was cut off.`,
+          message: `${def?.name ?? 'Segments'} on ${track.name} runs past the end of the show and was cut off.`,
           clipIds: [clip.id],
         });
       }
       const props = targets.map((t) => t.prop).sort((a, b) => a - b);
 
-      if (def.kind === 'native') {
+      if (clip.segments) {
+        const leds = clip.segments.reduce((n, p) => n + p.leds, 0);
+        const mismatches = targets.filter(({ id }) => {
+          const profile = performers.get(id)?.profileId;
+          return show.profiles.find((p) => p.id === profile)?.ledCount !== leds;
+        });
+        if (mismatches.length) {
+          diagnostics.push({
+            severity: 'error',
+            code: 'segment-size',
+            clipIds: [clip.id],
+            performerIds: mismatches.map((t) => t.id),
+            message: `Segments on ${track.name} require ${leds} LEDs on every targeted prop. Check the track or hardware profiles.`,
+          });
+          continue;
+        }
+        const s = span(tm, clip.start, end);
+        let offset = 0;
+        if (s)
+          for (const part of clip.segments) {
+            events.push({ ...s, ...baseEvent({ ...clip, ...part }, props), range: { offset, count: part.leds } });
+            offset += part.leds;
+          }
+      } else if (def?.kind === 'native') {
         const s = span(tm, clip.start, end);
         if (s) events.push({ ...s, ...baseEvent(clip, props) });
       } else if (clip.effect === 'beatPulse') {
@@ -327,13 +353,23 @@ export function compileShow(show: Show): CompileResult {
     }))
     .filter((p) => p.props.length > 0);
 
+  const segmented = receiverVersion(events) === 4;
+  if (segmented)
+    diagnostics.push({
+      severity: 'warning',
+      code: 'receiver-v4',
+      message: 'This show requires v4-capable firmware on every receiver. V3 receivers cannot play this file.',
+    });
   const order: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
   diagnostics.sort((a, b) => order[a.severity] - order[b.severity]);
 
   return {
     wire: { profiles, events, cues },
     eventCount: events.length,
-    byteSize: HEADER_BYTES + events.length * EVENT_BYTES + (cues.some((c) => c != null) ? CUE_BYTES : 0),
+    byteSize:
+      HEADER_BYTES +
+      events.length * (segmented ? SEGMENT_EVENT_BYTES : EVENT_BYTES) +
+      (cues.some((c) => c != null) ? CUE_BYTES : 0),
     eventsPerClip,
     diagnostics,
   };

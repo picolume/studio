@@ -72,14 +72,27 @@ export function evalClip(
   seed: number,
   pos: FieldPoint,
 ): RGB {
-  const P = clip.params;
+  let { effect, params: P } = clip;
+  if (clip.segments) {
+    // The field samples physical addresses. Run each effect in its own local coordinates.
+    for (const part of clip.segments) {
+      if (led < part.leds) {
+        effect = part.effect;
+        P = part.params;
+        count = part.leds;
+        break;
+      }
+      led -= part.leds;
+    }
+    if (effect === 'segments') return OFF;
+  }
   const lt = tMs - timing.startMs;
   const dur = Math.max(1, timing.endMs - timing.startMs);
   const col = hexToRgb(P.color);
   const speed = Math.floor(Math.min(5.1, n(P.speed, 1)) * 50) / 50 || 1;
   const width = Math.floor(n(P.width, 0) * 255) / 255;
   const phase = ((lt * speed) / 1000) % 1;
-  switch (clip.effect) {
+  switch (effect) {
     case 'solid':
       return col;
     case 'flash':

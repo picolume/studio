@@ -12,7 +12,7 @@ import (
 // the sample show (see frontend/scripts/write-contract-fixture.ts) and checks
 // that both sides agree on the result. Regenerate with `npm run fixture`.
 func TestTypeScriptContract(t *testing.T) {
-	for _, name := range []string{"sample", "field", "check"} {
+	for _, name := range []string{"sample", "field", "check", "staff"} {
 		t.Run(name, func(t *testing.T) { compareWire(t, name) })
 	}
 }

@@ -5,6 +5,7 @@ import { sequenceClips, totalBeats } from '../core/sequences';
 import { tempoMapOf } from '../core/tempo';
 import { evalClip } from '../core/render';
 import { EFFECTS } from '../core/effects';
+import { forPart } from '../core/segments';
 import { Btn } from './kit';
 
 export function SequencePreview({
@@ -13,12 +14,14 @@ export function SequencePreview({
   start,
   leds,
   selected,
+  part,
 }: {
   steps: SequenceStep[];
   tempo: TempoSegment[];
   start: number;
   leds: number;
   selected: number;
+  part: number;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [playing, play] = useState(false);
@@ -70,9 +73,11 @@ export function SequencePreview({
   return (
     <div className="seqPreview">
       <div className="between">
-        <h4>Whole strip · {leds} LEDs</h4>
+        <h4>
+          {clip.segments ? clip.segments.length + ' parts' : 'Whole strip'} · {leds} LEDs
+        </h4>
         <span>
-          {EFFECTS[clip.effect]!.name} ·{' '}
+          {EFFECTS[forPart(clip, part).effect]!.name} ·{' '}
           <span className="readout">
             {position.toFixed(2)} / {+length.toFixed(3)} beats
           </span>
@@ -93,7 +98,7 @@ export function SequencePreview({
                 key={c.id}
                 style={{
                   flex: c.length,
-                  background: String(c.params.color ?? '#af80ff'),
+                  background: String(forPart(c, part).params.color ?? '#af80ff'),
                   opacity: c === clip ? 1 : 0.45,
                 }}
               />

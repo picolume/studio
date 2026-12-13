@@ -23,7 +23,10 @@ export function sequenceClips(steps: SequenceStep[], trackId: string, start: num
   let cursor = start;
   for (let i = 0; i < repeats; i++) {
     for (const step of steps) {
-      clips.push({ ...step, params: { ...step.params }, trackId, id: newId('clip'), start: cursor });
+      const copy = step.segments
+        ? { segments: step.segments.map((p) => ({ ...p, params: { ...p.params } })) }
+        : {};
+      clips.push({ ...step, ...copy, params: { ...step.params }, trackId, id: newId('clip'), start: cursor });
       cursor += step.length;
     }
   }
@@ -36,6 +39,8 @@ export function planSequence(show: Show, steps: SequenceStep[], trackId: string,
   if (!track || track.lock) return { error: 'Choose an unlocked track.' };
   if (!Number.isInteger(repeats) || repeats < 1 || !steps.length || repeats * steps.length > RECEIVER_MAX_EVENTS)
     return { error: 'Choose fewer repeats to fit the receiver event limit.' };
+  if (steps.reduce((n, s) => n + (s.segments?.length ?? 1), 0) * repeats > RECEIVER_MAX_EVENTS)
+    return { error: 'Reduce the number of parts, steps or plays to fit the 512-event limit.' };
   const end = start + totalBeats(steps) * repeats;
   if (!Number.isFinite(end) || start < 0 || end > show.lengthBeats + 1e-9)
     return { error: 'This sequence runs past the end of the show. Move the playhead earlier or shorten it.' };
@@ -43,7 +48,9 @@ export function planSequence(show: Show, steps: SequenceStep[], trackId: string,
   const overlaps = show.clips.filter((c) => c.trackId === trackId && c.start < end && c.start + c.length > start);
   const added = sequenceClips(steps, trackId, start, repeats);
   const clips = [...clearSpan(show.clips, [track], start, end), ...added];
-  const { eventCount, eventsPerClip } = compileShow({ ...show, clips });
+  const { eventCount, eventsPerClip, diagnostics } = compileShow({ ...show, clips });
+  const mismatch = diagnostics.find((d) => d.code === 'segment-size' && d.clipIds?.includes(added[0]!.id));
+  if (mismatch) return { error: mismatch.message };
   if (eventCount > RECEIVER_MAX_EVENTS)
     return {
       error: `This would exceed the ${RECEIVER_MAX_EVENTS}-event limit. Shorten the sequence or free up events.`,

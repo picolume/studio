@@ -100,6 +100,133 @@ dialog.seqEditor[open] {
 }
 .seqEditor .seqColumns h4 {
   margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seqColumns > div {
+  min-width: 0;
+}
+.partInspector .seqControls {
+  border: 0;
+  padding: 0;
+}
+.partInspector .seqFields {
+  display: block;
+}
+.seqSplit,
+.stripLayout {
+  margin-top: 10px;
+  color: var(--fg-2);
+}
+.stripLayout {
+  padding: 0 16px;
+}
+.partMap {
+  display: flex;
+  background: var(--lane);
+  border-radius: 6px;
+  margin: 0 1px 8px;
+}
+.partMap > div {
+  position: relative;
+  min-width: 0;
+}
+.partMap > div > button:first-child {
+  width: 100%;
+  overflow: hidden;
+  height: 34px;
+  padding: 0 4px;
+  gap: 4px;
+}
+.partMap .chosen {
+  background: var(--accent-panel);
+  border-radius: 6px;
+}
+.partMap .chosen button {
+  color: var(--accent);
+}
+.partMap span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.partMap small {
+  font: 11px var(--f-mono);
+  color: var(--fg-3);
+  flex-shrink: 1;
+  overflow: hidden;
+}
+.partMap button.partDivider {
+  position: absolute;
+  right: -7px;
+  top: 0;
+  width: 14px;
+  padding: 0;
+  height: 100%;
+  cursor: ew-resize;
+  touch-action: none;
+  z-index: 1;
+}
+.partDivider::after {
+  content: '';
+  width: 3px;
+  height: 18px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.partRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.partRow select,
+.partRow .numBox {
+  margin: 0;
+}
+.partRow .numBox,
+.partRow b {
+  flex: none;
+  width: 70px;
+}
+.partRow input,
+.partRow select {
+  flex: 1;
+}
+.partRow button {
+  flex: none;
+}
+.seqEditor .seqColumns {
+  margin: 12px 0 8px;
+}
+.seqEditor .seqList {
+  height: 151px;
+}
+.seqEditor .seqControls {
+  gap: 10px;
+}
+.seqEditor .seqControls .swatches {
+  margin-top: 9px;
+}
+.seqEditor .title,
+.seqEditor .seqFooter {
+  padding: 10px 18px;
+}
+.seqEditor .seqBody {
+  padding: 12px 20px;
+}
+.seqEditor .seqTarget {
+  padding-top: 10px;
+}
+@media (max-width: 690px) {
+  .partRow {
+    flex-wrap: wrap;
+  }
+  .partRow input,
+  .partRow select {
+    min-width: 80px;
+  }
 }
 .seqList {
   height: 184px;

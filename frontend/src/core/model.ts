@@ -95,10 +95,19 @@ export interface Track {
 
 export type ParamValue = string | number | boolean;
 
+export interface StripSegment {
+  name: string;
+  leds: number;
+  effect: string;
+  params: Record<string, ParamValue>;
+}
+
 export interface SequenceStep {
   effect: string;
   length: Beat;
   params: Record<string, ParamValue>;
+  /** Ordered from the data input. All segments in a step share its time span. */
+  segments?: StripSegment[];
 }
 
 /** A project template. Each placement owns independent copies of its steps. */

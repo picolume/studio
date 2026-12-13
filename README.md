@@ -50,7 +50,13 @@ In **Sequence**, move the playhead to the first beat you want to light. Open **E
 * Choose a target track and number of plays, then use **Save & place**. Confirm any replacement on that track first. A clip cut by the replacement keeps the portions outside the span. Each remaining portion starts its effect again. Undo reverses the whole operation.
 * Reopen a template under **Custom** to edit or place it again. Each placement creates independent clips. Editing or removing the template leaves those clips intact.
 
-Each step uses one of the 16 native whole-strip effects and takes one receiver event per play. The editor checks the resulting show against the 512-event budget. Independent segments and pixel painting are not supported.
+### Light separate parts of a prop
+
+Choose **Tip · Shaft · Base** for a three-part example, or **Split strip** in any whole-strip sequence. Select a part on the strip diagram. Give it a name and drag the blue dividers, use their arrow keys, or enter the last LED number. LED 1 is at the data input. Split again to add parts. **Merge** keeps the selected part's effects across all steps.
+
+Each step has a shared duration. Select each part to choose its own effect, colors, speed and direction where supported. The layout belongs to the sequence and all target props must match its total LED count. After placement, select a clip and choose **Strip part** in the inspector to edit that instance. Use **LED strips** in the camera menu for a close look.
+
+Whole-strip shows still export v3. Placing a segmented clip requires **v4-capable firmware on every receiver**. Each part uses one event per step per play, with 512 events for the entire show. Saving a template alone uses no events. Keep a separate copy of projects for older Studio builds. To generate the sample project with music and matching rehearsal ZIP, run `npm run samples -- --staff` in `frontend`.
 
 ## Compatibility and limits
 

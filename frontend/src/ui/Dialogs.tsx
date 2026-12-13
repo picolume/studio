@@ -4,7 +4,7 @@ import type { Draft, RecentFile } from '../platform/backend';
 import { parseShow } from '../core/schema';
 import { rehearsal, lightingHash, type Rehearsal } from '../core/rehearsal';
 import { lightingDifferences, maxLightingBytes } from '../core/binary';
-import type { WireShow } from '../core/compile';
+import { receiverVersion, type WireShow } from '../core/compile';
 import { guard } from './session';
 import { Download, Usb, X, Plus, Trash2, Music, CheckCircle2, Flag, Timer, Users } from 'lucide-react';
 import { compiled, edit, loadDocument, useEditor, toast } from '../state/store';
@@ -437,7 +437,7 @@ function CheckLighting({ wire }: { wire: WireShow }) {
     setChecking(true);
     setResult(undefined);
     try {
-      if (file.size > maxLightingBytes) throw Error('Choose a v3 show.bin. This file is too large.');
+      if (file.size > maxLightingBytes) throw Error('This file is too large for a show.bin.');
       const bytes = new Uint8Array(await file.arrayBuffer());
       const changes = lightingDifferences(wire, bytes);
       const code = await lightingHash(bytes);
@@ -488,7 +488,8 @@ function Export() {
     <>
       <h3>{s.name}</h3>
       <p>
-        Receiver format v3 · {r.byteSize.toLocaleString()} bytes · {r.eventCount} of 512 events
+        Receiver format v{receiverVersion(r.wire.events)} · {r.byteSize.toLocaleString()} bytes · {r.eventCount} of
+        512 events
       </p>
       <progress max="512" value={r.eventCount} />
       {empty && <p className="warning">The show has no playable events. Add a clip to a patched track first.</p>}

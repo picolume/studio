@@ -1,0 +1,985 @@
+{
+ "browserSHA256": "0f72325c5b7be1207277a76d34092dedff81c3ddfff89447f7e1c0231239bd31",
+ "expectedEventCount": 38,
+ "expectedByteSize": 3816,
+ "show": {
+  "profiles": [
+   {
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "ledCount": 164,
+    "ledType": 0,
+    "colorOrder": 0,
+    "brightnessCap": 255
+   }
+  ],
+  "events": [
+   {
+    "startMs": 24000,
+    "durationMs": 8000,
+    "effect": "energy",
+    "color": "#3ecfcf",
+    "color2": "#6f7cff",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ]
+   },
+   {
+    "startMs": 20000,
+    "durationMs": 4000,
+    "effect": "chase",
+    "color": "#ffad54",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0.25,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ]
+   },
+   {
+    "startMs": 16000,
+    "durationMs": 1250,
+    "effect": "solid",
+    "color": "#13235b",
+    "color2": "#13235b",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     7,
+     9,
+     10,
+     12
+    ]
+   },
+   {
+    "startMs": 17250,
+    "durationMs": 2750,
+    "effect": "solid",
+    "color": "#f2a93b",
+    "color2": "#13235b",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     7,
+     9,
+     10,
+     12
+    ]
+   },
+   {
+    "startMs": 16000,
+    "durationMs": 1750,
+    "effect": "solid",
+    "color": "#13235b",
+    "color2": "#13235b",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     8,
+     11
+    ]
+   },
+   {
+    "startMs": 17750,
+    "durationMs": 2250,
+    "effect": "solid",
+    "color": "#f2a93b",
+    "color2": "#13235b",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     8,
+     11
+    ]
+   },
+   {
+    "startMs": 16000,
+    "durationMs": 2250,
+    "effect": "solid",
+    "color": "#13235b",
+    "color2": "#13235b",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     5,
+     6,
+     13,
+     14
+    ]
+   },
+   {
+    "startMs": 18250,
+    "durationMs": 1750,
+    "effect": "solid",
+    "color": "#f2a93b",
+    "color2": "#13235b",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     5,
+     6,
+     13,
+     14
+    ]
+   },
+   {
+    "startMs": 16000,
+    "durationMs": 2750,
+    "effect": "solid",
+    "color": "#13235b",
+    "color2": "#13235b",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     4,
+     15
+    ]
+   },
+   {
+    "startMs": 18750,
+    "durationMs": 1250,
+    "effect": "solid",
+    "color": "#f2a93b",
+    "color2": "#13235b",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     4,
+     15
+    ]
+   },
+   {
+    "startMs": 16000,
+    "durationMs": 3750,
+    "effect": "solid",
+    "color": "#13235b",
+    "color2": "#13235b",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     16,
+     17,
+     18
+    ]
+   },
+   {
+    "startMs": 19750,
+    "durationMs": 250,
+    "effect": "solid",
+    "color": "#f2a93b",
+    "color2": "#13235b",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     16,
+     17,
+     18
+    ]
+   },
+   {
+    "startMs": 8000,
+    "durationMs": 8000,
+    "effect": "solid",
+    "color": "#3ff3ff",
+    "color2": "#ff409c",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3
+    ]
+   },
+   {
+    "startMs": 8000,
+    "durationMs": 8000,
+    "effect": "solid",
+    "color": "#5ad9f1",
+    "color2": "#ff409c",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     4,
+     5,
+     6
+    ]
+   },
+   {
+    "startMs": 8000,
+    "durationMs": 8000,
+    "effect": "solid",
+    "color": "#76c0e3",
+    "color2": "#ff409c",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     7
+    ]
+   },
+   {
+    "startMs": 8000,
+    "durationMs": 8000,
+    "effect": "solid",
+    "color": "#91a6d5",
+    "color2": "#ff409c",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     8,
+     9
+    ]
+   },
+   {
+    "startMs": 8000,
+    "durationMs": 8000,
+    "effect": "solid",
+    "color": "#ad8dc6",
+    "color2": "#ff409c",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     10,
+     11
+    ]
+   },
+   {
+    "startMs": 8000,
+    "durationMs": 8000,
+    "effect": "solid",
+    "color": "#c873b8",
+    "color2": "#ff409c",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     12
+    ]
+   },
+   {
+    "startMs": 8000,
+    "durationMs": 8000,
+    "effect": "solid",
+    "color": "#e45aaa",
+    "color2": "#ff409c",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     13,
+     14,
+     15
+    ]
+   },
+   {
+    "startMs": 8000,
+    "durationMs": 8000,
+    "effect": "solid",
+    "color": "#ff409c",
+    "color2": "#ff409c",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     16,
+     17,
+     18
+    ]
+   },
+   {
+    "startMs": 7000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffdf58",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "range": {
+     "offset": 0,
+     "count": 33
+    }
+   },
+   {
+    "startMs": 7000,
+    "durationMs": 1000,
+    "effect": "sparkle",
+    "color": "#38ceff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "range": {
+     "offset": 33,
+     "count": 98
+    }
+   },
+   {
+    "startMs": 7000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#af80ff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "range": {
+     "offset": 131,
+     "count": 33
+    }
+   },
+   {
+    "startMs": 6000,
+    "durationMs": 1000,
+    "effect": "meteor",
+    "color": "#ffdf58",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0.33,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "range": {
+     "offset": 0,
+     "count": 33
+    }
+   },
+   {
+    "startMs": 6000,
+    "durationMs": 1000,
+    "effect": "energy",
+    "color": "#38ceff",
+    "color2": "#6f7cff",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "range": {
+     "offset": 33,
+     "count": 98
+    }
+   },
+   {
+    "startMs": 6000,
+    "durationMs": 1000,
+    "effect": "chase",
+    "color": "#af80ff",
+    "color2": "#000000",
+    "speed": 1.5,
+    "width": 0.25,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "range": {
+     "offset": 131,
+     "count": 33
+    }
+   },
+   {
+    "startMs": 4000,
+    "durationMs": 2000,
+    "effect": "sparkle",
+    "color": "#ffdf58",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "range": {
+     "offset": 0,
+     "count": 33
+    }
+   },
+   {
+    "startMs": 4000,
+    "durationMs": 2000,
+    "effect": "wipe",
+    "color": "#38ceff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "range": {
+     "offset": 33,
+     "count": 98
+    }
+   },
+   {
+    "startMs": 4000,
+    "durationMs": 2000,
+    "effect": "breathe",
+    "color": "#af80ff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "range": {
+     "offset": 131,
+     "count": 33
+    }
+   },
+   {
+    "startMs": 3000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#ffdf58",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "range": {
+     "offset": 0,
+     "count": 33
+    }
+   },
+   {
+    "startMs": 3000,
+    "durationMs": 1000,
+    "effect": "sparkle",
+    "color": "#38ceff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "range": {
+     "offset": 33,
+     "count": 98
+    }
+   },
+   {
+    "startMs": 3000,
+    "durationMs": 1000,
+    "effect": "solid",
+    "color": "#af80ff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "range": {
+     "offset": 131,
+     "count": 33
+    }
+   },
+   {
+    "startMs": 2000,
+    "durationMs": 1000,
+    "effect": "meteor",
+    "color": "#ffdf58",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0.33,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "range": {
+     "offset": 0,
+     "count": 33
+    }
+   },
+   {
+    "startMs": 2000,
+    "durationMs": 1000,
+    "effect": "energy",
+    "color": "#38ceff",
+    "color2": "#6f7cff",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "range": {
+     "offset": 33,
+     "count": 98
+    }
+   },
+   {
+    "startMs": 2000,
+    "durationMs": 1000,
+    "effect": "chase",
+    "color": "#af80ff",
+    "color2": "#000000",
+    "speed": 1.5,
+    "width": 0.25,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "range": {
+     "offset": 131,
+     "count": 33
+    }
+   },
+   {
+    "startMs": 0,
+    "durationMs": 2000,
+    "effect": "sparkle",
+    "color": "#ffdf58",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "range": {
+     "offset": 0,
+     "count": 33
+    }
+   },
+   {
+    "startMs": 0,
+    "durationMs": 2000,
+    "effect": "wipe",
+    "color": "#38ceff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "range": {
+     "offset": 33,
+     "count": 98
+    }
+   },
+   {
+    "startMs": 0,
+    "durationMs": 2000,
+    "effect": "breathe",
+    "color": "#af80ff",
+    "color2": "#000000",
+    "speed": 1,
+    "width": 0,
+    "reverse": false,
+    "props": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "range": {
+     "offset": 131,
+     "count": 33
+    }
+   }
+  ],
+  "cues": [
+   0,
+   8000,
+   16000,
+   24000
+  ]
+ }
+}

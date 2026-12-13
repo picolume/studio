@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { unzipSync, strFromU8, zipSync, strToU8 } from 'fflate';
-import { afterglow, openingShow, lightCheck } from '../core/studio';
+import { afterglow, openingShow, lightCheck, staffShow } from '../core/studio';
 import { serializeShow, parseShow } from '../core/schema';
 import { importLegacyProject } from '../core/legacy';
 import { webFiles } from './webFiles';
@@ -15,7 +15,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
-it.each(Object.entries({ sample: afterglow, field: openingShow, check: lightCheck }))(
+it.each(Object.entries({ sample: afterglow, field: openingShow, check: lightCheck, staff: staffShow }))(
   'keeps %s output identical to the Go contract fixture',
   (key, make) => {
     const fx = JSON.parse(readFileSync('../internal/showbin/testdata/' + key + '_wire.json', 'utf8'));

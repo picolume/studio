@@ -513,7 +513,7 @@ export const Timeline = memo(function Timeline() {
                     const width = x(Math.min(show.lengthBeats, c.start + c.length)) - x(c.start);
                     if (width <= 0) return null;
                     const selected = selection.clipIds.includes(c.id);
-                    const name = EFFECTS[c.effect]?.name ?? c.effect;
+                    const name = c.segments ? c.segments.length + ' parts' : (EFFECTS[c.effect]?.name ?? c.effect);
                     const textWidth = name.length * 6.6 + 17;
                     const short = width < textWidth;
                     const iconOnly = short && width < 54;
@@ -543,7 +543,11 @@ export const Timeline = memo(function Timeline() {
                           c.effect
                         }
                         style={{
-                          ...tint(String(c.params.color ?? group?.color ?? 'var(--accent)')),
+                          ...tint(
+                            String(
+                              c.segments?.[0]?.params.color ?? c.params.color ?? group?.color ?? 'var(--accent)',
+                            ),
+                          ),
                           left: x(c.start) + 1,
                           width: Math.max(3, width - 2),
                         }}

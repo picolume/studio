@@ -11,24 +11,41 @@ const audioFile = z
   .refine((file) => !file.includes('..'), 'invalid soundtrack entry');
 const beat = z.number().finite().min(0);
 const point = z.object({ x: z.number().finite(), y: z.number().finite() });
-const sequenceStep = z
-  .object({
-    effect: id.refine((k) => Object.hasOwn(EFFECTS, k) && EFFECTS[k]!.kind === 'native', 'invalid strip effect'),
-    length: z.number().finite().min(0.125).max(100000),
-    params: z
+const stripEffect = {
+  effect: id.refine((k) => Object.hasOwn(EFFECTS, k) && EFFECTS[k]!.kind === 'native', 'invalid strip effect'),
+  params: z
+    .object({
+      color: hex.optional(),
+      color2: hex.optional(),
+      speed: z.number().min(0.05).max(5).optional(),
+      width: z.number().min(0.05).max(1).optional(),
+      reverse: z.boolean().optional(),
+    })
+    .strict(),
+};
+function hasControls(step: { effect: string; params: object }) {
+  return EFFECTS[step.effect]?.params?.every((key) => Object.hasOwn(step.params, key));
+}
+const segments = z
+  .array(
+    z
       .object({
-        color: hex.optional(),
-        color2: hex.optional(),
-        speed: z.number().min(0.05).max(5).optional(),
-        width: z.number().min(0.05).max(1).optional(),
-        reverse: z.boolean().optional(),
+        name: z.string().trim().min(1).max(32),
+        leds: z.number().int().min(1).max(4096),
+        ...stripEffect,
       })
-      .strict(),
-  })
-  .refine(
-    (step) => EFFECTS[step.effect]?.params?.every((key) => Object.hasOwn(step.params, key)),
-    'missing effect controls',
-  );
+      .refine(hasControls, 'missing segment controls'),
+  )
+  .min(2)
+  .max(RECEIVER_MAX_EVENTS)
+  .refine((parts) => parts.reduce((n, p) => n + p.leds, 0) <= 4096, 'strip too long');
+const length = z.number().finite().min(0.125).max(100000);
+const sequenceStep = z.union([
+  z
+    .object({ ...stripEffect, length, segments: z.never().optional() })
+    .refine(hasControls, 'missing effect controls'),
+  z.object({ effect: z.literal('segments'), params: z.object({}), length, segments }),
+]);
 
 export const showSchema = z
   .object({
@@ -83,22 +100,32 @@ export const showSchema = z
     ),
     sequences: z
       .array(
-        z.object({
-          id,
-          name: z.string().trim().min(1).max(80),
-          steps: z.array(sequenceStep).min(1).max(RECEIVER_MAX_EVENTS),
-        }),
+        z
+          .object({
+            id,
+            name: z.string().trim().min(1).max(80),
+            steps: z.array(sequenceStep).min(1).max(RECEIVER_MAX_EVENTS),
+          })
+          .refine(({ steps }) => {
+            const layout = (step: (typeof steps)[number]) =>
+              JSON.stringify(step.segments?.map((p) => [p.name, p.leds]));
+            const first = steps.length && layout(steps[0]!);
+            return steps.every((s) => layout(s) === first);
+          }, 'segment layouts differ across steps'),
       )
       .optional(),
     clips: z.array(
-      z.object({
-        id,
-        trackId: id,
-        effect: z.string().min(1),
-        start: beat,
-        length: z.number().finite().positive(),
-        params: z.record(z.union([z.string(), z.number(), z.boolean()])),
-      }),
+      z
+        .object({
+          id,
+          trackId: id,
+          effect: z.string().min(1),
+          start: beat,
+          length: z.number().finite().positive(),
+          params: z.record(z.union([z.string(), z.number(), z.boolean()])),
+          segments: segments.optional(),
+        })
+        .refine((c) => (c.effect === 'segments') === !!c.segments, 'invalid segmented clip'),
     ),
     audio: z
       .object({

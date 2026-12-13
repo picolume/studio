@@ -23,7 +23,8 @@ import { useEditor, edit, toast, beginGesture } from '../state/store';
 import { beat, get, select, useSpace, space, seek, dialog } from './session';
 import { Btn, Num, Menu, tint } from './kit';
 import { Color } from './Color';
-import { SequenceLibrary } from './SequenceEditor';
+import { SequenceLibrary, StepControls } from './SequenceEditor';
+import { forPart, withPart, stripLength } from '../core/segments';
 import type { Clip, Track, Show, ParamValue } from '../core/model';
 import { addClip, targetTrackId, snapBeat, duplicateSelection, deleteSelection } from '../state/commands';
 import { EFFECTS, paramsFor, CATEGORIES, HEX_RE } from '../core/effects';
@@ -62,6 +63,7 @@ function Art({ clip, mini = false }: { clip: Clip; mini?: boolean }) {
       }
       c.globalCompositeOperation = 'lighter';
       const seed = clip.effect.split('').reduce((a, b) => a + b.charCodeAt(0), 0);
+      const size = clip.segments ? stripLength(clip.segments) : n;
       for (let j = 0; j < 13; j++) {
         for (let i = 0; i < n; i++) {
           const u = i / n,
@@ -69,10 +71,19 @@ function Art({ clip, mini = false }: { clip: Clip; mini?: boolean }) {
           const v = Math.sin(phase * (1 + (seed % 4) * 0.18)) * 0.22 + 0.12 * Math.cos(phase * 2 + j * 0.07);
           const x = u * w,
             y = h * (0.5 + v + (j - 6) * 0.015);
-          const rgb = evalClip(sample, { startMs: 0, endMs: 4000 }, previewTempo, t, i, n, j, {
-            x: u * 100,
-            y: 20,
-          });
+          const rgb = evalClip(
+            sample,
+            { startMs: 0, endMs: 4000 },
+            previewTempo,
+            t,
+            clip.segments ? Math.floor(u * size) : i,
+            size,
+            j,
+            {
+              x: u * 100,
+              y: 20,
+            },
+          );
           const col = 'rgb(' + rgb.join(',') + ')';
           const k = 1 - Math.abs(j - 6) / 8;
           c.fillStyle = col;
@@ -150,6 +161,8 @@ function ParamSlider({
 }
 function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
   const show = useEditor((s) => s.show);
+  const [selectedPart, focus] = useState(0);
+  const part = c.segments?.[selectedPart] ? selectedPart : 0;
   const def = EFFECTS[c.effect];
   const update = (fn: (c: Clip) => void) => edit('Edit clip', (d) => fn(d.clips.find((a) => a.id === c.id)!));
   const param = (k: string, v: ParamValue) =>
@@ -175,30 +188,43 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
             </Btn>
           </div>
         </div>
-        <div className="effectName">
-          <span style={tint(color)}>
-            <Glyph id={c.effect} />
-          </span>
-          <select
-            aria-label="Effect"
-            value={c.effect}
-            disabled={t.lock}
-            onChange={(e) =>
-              update((c) => {
-                c.effect = e.target.value;
-                c.params = paramsFor(c.effect, { color });
-              })
-            }
-          >
-            {!def && <option>{c.effect}</option>}
-            {Object.values(EFFECTS).map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-          <ChevronDown />
-        </div>
+        {c.segments ? (
+          <label>
+            Strip part
+            <select aria-label="Strip part" value={part} onChange={(e) => focus(+e.target.value)}>
+              {c.segments.map((p, i) => (
+                <option key={i} value={i}>
+                  {p.name} · {p.leds} LEDs
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <div className="effectName">
+            <span style={tint(color)}>
+              <Glyph id={c.effect} />
+            </span>
+            <select
+              aria-label="Effect"
+              value={c.effect}
+              disabled={t.lock}
+              onChange={(e) =>
+                update((c) => {
+                  c.effect = e.target.value;
+                  c.params = paramsFor(c.effect, { color });
+                })
+              }
+            >
+              {!def && <option>{c.effect}</option>}
+              {Object.values(EFFECTS).map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown />
+          </div>
+        )}
         <Art clip={c} />
         {t.lock && (
           <button className="soft" onClick={() => select([], t.id)}>
@@ -208,6 +234,19 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
         )}
       </section>
       <fieldset disabled={t.lock}>
+        {c.segments && (
+          <section className="partInspector">
+            <StepControls
+              step={forPart(c, part)}
+              hideDuration
+              update={(next) =>
+                update((clip) => {
+                  clip.segments = withPart(c, part, next).segments;
+                })
+              }
+            />
+          </section>
+        )}
         <section>
           <h4>Timing</h4>
           <div className="two">
@@ -582,8 +621,11 @@ export const Inspector = memo(function Inspector() {
               change={(v) =>
                 edit('Recolor clips', (d) => {
                   for (const a of d.clips)
-                    if (clipIds.includes(a.id) && !d.tracks.find((t) => t.id === a.trackId)?.lock)
-                      a.params.color = v;
+                    if (clipIds.includes(a.id) && !d.tracks.find((t) => t.id === a.trackId)?.lock) {
+                      if (a.segments)
+                        a.segments = a.segments.map((p) => ({ ...p, params: { ...p.params, color: v } }));
+                      else a.params.color = v;
+                    }
                 })
               }
             />
