@@ -9,13 +9,14 @@ import {
   suggestedArrival,
   type NewSetTiming,
 } from '../core/drillEdit';
-import { FIELD, type FieldPoint, type Show } from '../core/model';
+import type { FieldPoint } from '../core/model';
 import { shapes, type Shape } from '../core/studio';
 import { tempoMapOf } from '../core/tempo';
 import { getBackend } from '../platform/backend';
 import { edit, useEditor } from '../state/store';
-import { Btn, drag } from './kit';
-import { clamp, formationBeat, openNewDrillSet, seek, space, useSpace } from './session';
+import { Btn } from './kit';
+import { DrillField } from './DrillField';
+import { formationBeat, openNewDrillSet, seek, space, useSpace } from './session';
 
 const AssistantDialog = lazy(() => import('./Assistant').then((m) => ({ default: m.AssistantDialog })));
 const close = () => space({ newDrillSet: false });
@@ -29,68 +30,6 @@ export function NewDrillSet() {
       </button>
       {open && createPortal(<Editor />, document.body)}
     </div>
-  );
-}
-
-function Diagram({
-  show,
-  positions,
-  move,
-}: {
-  show: Show;
-  positions: Record<string, FieldPoint>;
-  move: (id: string, point: FieldPoint) => void;
-}) {
-  const colors = new Map(show.sections.map((s) => [s.id, s.color]));
-  return (
-    <svg className="setDiagram" viewBox="0 0 110 63.33" aria-label="Drill set preview">
-      <g transform="translate(5 5)">
-        <rect width="100" height={FIELD.width} fill="#101c32" stroke="#687697" strokeWidth=".32" />
-        {Array.from({ length: 19 }, (_, i) => (
-          <path
-            key={i}
-            d={'M' + (i + 1) * 5 + ' 0v' + FIELD.width}
-            stroke={i % 2 ? '#3a4862' : '#212f49'}
-            strokeWidth=".26"
-          />
-        ))}
-        {[20, 33.33].map((y) => (
-          <path key={y} d={'M0 ' + y + 'h100'} stroke="#546580" strokeWidth=".38" strokeDasharray=".32 1.68" />
-        ))}
-        {show.performers.map((p) => {
-          const spot = positions[p.id];
-          if (!spot) return null;
-          return (
-            <circle
-              key={p.id}
-              cx={spot.x}
-              cy={FIELD.width - spot.y}
-              r={show.performers.length > 80 ? 0.7 : 1.16}
-              fill={colors.get(p.sectionId ?? '') ?? '#70b7ff'}
-              stroke="#daeaff"
-              strokeWidth=".22"
-              onPointerDown={(e) => {
-                if (e.button !== 0) return;
-                const scale = e.currentTarget.ownerSVGElement!.getScreenCTM()!.a;
-                drag(
-                  e,
-                  (dx, dy) =>
-                    move(p.id, {
-                      x: clamp(round(spot.x + dx / scale), 0, FIELD.length),
-                      y: clamp(round(spot.y - dy / scale), 0, FIELD.width),
-                    }),
-                  (cancel) => {
-                    if (cancel) move(p.id, spot);
-                  },
-                );
-              }}
-            >
-              <title>{p.label}</title>
-            </circle>
-          );
-        })}
-      </g>
-    </svg>
   );
 }
 
@@ -177,8 +116,28 @@ function Editor() {
           <X />
         </Btn>
       </div>
-      <div className="dialogBody">
-        <div className="setForm">
+      <div className="setWorkspace">
+        {draft ? (
+          <DrillField
+            show={show}
+            positions={positions}
+            move={(points) => adjust((prev) => ({ ...prev, ...points }))}
+            reset={() => adjust({})}
+            changed={!!Object.keys(adjustments).length}
+          />
+        ) : (
+          <div className="setPlaceholder">
+            {kind === 'AI' ? (
+              <>
+                <Sparkles />
+                Describe your formation and review it in the assistant.
+              </>
+            ) : (
+              'Check your timing to see the field.'
+            )}
+          </div>
+        )}
+        <div className="dialogBody">
           <div>
             <label>
               Set name
@@ -239,99 +198,73 @@ function Editor() {
               </div>
             )}
           </div>
-          <div>
-            {draft ? (
-              <Diagram
-                show={show}
-                positions={positions}
-                move={(id, p) => adjust((prev) => ({ ...prev, [id]: p }))}
+          <hr />
+          <h3>Timing</h3>
+          <div className="setTiming">
+            <label>
+              Arrival beat
+              <input
+                type="number"
+                step="any"
+                min={0}
+                max={100000}
+                value={arrival}
+                onChange={(e) => arrive(e.target.value)}
               />
-            ) : (
-              <div className="setPlaceholder">
-                {kind === 'AI' ? (
-                  <>
-                    <Sparkles />
-                    Describe your formation and review it in the assistant.
-                  </>
-                ) : (
-                  'Check your timing to see the preview.'
-                )}
-              </div>
-            )}
-            {draft && (
-              <div className="between">
-                <small>Drag dots to adjust positions.</small>
-                <button disabled={!Object.keys(adjustments).length} onClick={() => adjust({})}>
-                  Reset
-                </button>
-              </div>
-            )}
+            </label>
+            <label>
+              Move counts
+              <input
+                type="number"
+                min={0}
+                step="any"
+                disabled={!prior}
+                value={prior && duration && !secondsMode ? duration.value : round(counts)}
+                onChange={(e) => change({ unit: 'counts', value: e.target.value })}
+              />
+            </label>
+            <label>
+              Seconds
+              <input
+                type="number"
+                min={0}
+                step="any"
+                disabled={!prior}
+                value={prior && secondsMode ? duration.value : round(seconds)}
+                onChange={(e) => change({ unit: 'seconds', value: e.target.value })}
+              />
+            </label>
           </div>
-        </div>
-        <hr />
-        <div className="setTiming">
-          <label>
-            Arrival beat
-            <input
-              type="number"
-              step="any"
-              min={0}
-              max={100000}
-              value={arrival}
-              onChange={(e) => arrive(e.target.value)}
-            />
-          </label>
-          <label>
-            Move counts
-            <input
-              type="number"
-              min={0}
-              step="any"
-              disabled={!prior}
-              value={prior && duration && !secondsMode ? duration.value : round(counts)}
-              onChange={(e) => change({ unit: 'counts', value: e.target.value })}
-            />
-          </label>
-          <label>
-            Seconds
-            <input
-              type="number"
-              min={0}
-              step="any"
-              disabled={!prior}
-              value={prior && secondsMode ? duration.value : round(seconds)}
-              onChange={(e) => change({ unit: 'seconds', value: e.target.value })}
-            />
-          </label>
-        </div>
-        {issue ? (
-          <p role="alert" className="error">
-            {issue}
-          </p>
-        ) : (
-          <>
-            <p>
-              {prior
-                ? 'From ' +
-                  (prior.label || 'previous set') +
-                  ' · Hold ' +
-                  round(gap - counts) +
-                  ' counts · ' +
-                  (counts ? 'Start moving at beat ' + round(beat - counts) : 'Instant change')
-                : 'This is the first set. There is no incoming move.'}
+          {issue ? (
+            <p role="alert" className="error">
+              {issue}
             </p>
-            {shortened && next && (
-              <p className="warn">
-                The move into {next.label} will shorten to {round(next.beat - beat)} counts.
+          ) : (
+            <>
+              <p>
+                {prior
+                  ? 'From ' +
+                    (prior.label || 'previous set') +
+                    ' · Hold ' +
+                    round(gap - counts) +
+                    ' counts · ' +
+                    (counts ? 'Start moving at beat ' + round(beat - counts) : 'Instant change')
+                  : 'This is the first set. There is no incoming move.'}
               </p>
-            )}
-            {beat > show.lengthBeats && (
-              <p className="warn">Adding this set will extend the show to {beat} beats.</p>
-            )}
-          </>
-        )}
+              {shortened && next && (
+                <p className="warn">
+                  The move into {next.label} will shorten to {round(next.beat - beat)} counts.
+                </p>
+              )}
+              {beat > show.lengthBeats && (
+                <p className="warn">Adding this set will extend the show to {beat} beats.</p>
+              )}
+            </>
+          )}
+        </div>
       </div>
       <div className="setFooter">
+        <span>{draft && 'Scroll to zoom. Drag open space to pan. Use arrow keys to nudge a performer.'}</span>
         <button onClick={close}>Cancel</button>
         <button className="primary" disabled={!!issue} onClick={submit}>
           {kind === 'AI' ? (

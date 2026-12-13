@@ -1,4 +1,4 @@
-import type { DrillSet, Show } from './model';
+import { FIELD, type DrillSet, type FieldPoint, type Show } from './model';
 import { moveDuration, sortedSets } from './drill';
 import { positionsFor, type Shape } from './studio';
 import { newId } from './ids';
@@ -8,6 +8,23 @@ export type SetSource =
   { kind: 'Previous' | 'Custom' } | { kind: 'Duplicate'; id: string } | { kind: 'Preset'; shape: Shape };
 
 export const separation = 0.01;
+
+/** Limit a shared displacement so a group keeps its spacing at the sidelines. */
+export function shiftPositions(positions: DrillSet['positions'], ids: string[], delta: FieldPoint) {
+  let { x, y } = delta;
+  for (const id of ids) {
+    const p = positions[id]!;
+    x = Math.max(-p.x, Math.min(FIELD.length - p.x, x));
+    y = Math.max(-p.y, Math.min(FIELD.width - p.y, y));
+  }
+  const moved: DrillSet['positions'] = {};
+  for (const id of ids) {
+    const p = positions[id]!;
+    moved[id] = { x: +(p.x + x).toFixed(3), y: +(p.y + y).toFixed(3) };
+  }
+  return moved;
+}
+
 export function suggestedArrival(show: Show, beat: number) {
   const sets = sortedSets(show.drill);
   const current = sets.find((s) => Math.abs(s.beat - beat) < separation);

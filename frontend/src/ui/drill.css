@@ -3,89 +3,220 @@
   border-bottom: 1px solid var(--line);
 }
 dialog.newSetDialog[open] {
-  width: min(650px, 95vw);
+  width: 96vw;
+  height: 93vh;
+  max-height: 96vh;
 }
 .newSetDialog::backdrop {
   background: #06070bbd;
   backdrop-filter: blur(4px);
 }
-.newSetDialog .dialogBody {
-  padding-bottom: 8px;
+.newSetDialog .title,
+.setFooter {
+  flex: none;
+  padding: 12px 19px;
 }
-.newSetDialog .setForm {
+.setWorkspace {
   display: grid;
-  grid-template-columns: 4fr 5fr;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) clamp(290px, 23vw, 370px);
+  flex: 1;
+  min-height: 0;
 }
-.setForm > div {
-  min-width: 0;
+.setWorkspace .dialogBody {
+  border-left: 1px solid var(--line);
+  padding: 18px;
+  min-height: 0;
+  overflow-wrap: anywhere;
 }
 .newSetDialog .dialogBody label:not(.numBox) {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
 }
-.setForm .between {
-  color: var(--fg-3);
-  font-size: 13px;
+.setWorkspace .dialogBody h3 {
+  font-size: 14px;
+  margin-bottom: 12px;
 }
-.setForm .between button {
+.setTiming {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+.setTiming label:first-child {
+  grid-column: 1/-1;
+}
+.setWorkspace .shapeChoices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.shapeChoices button {
   font-size: 12px;
-  height: 26px;
+  height: 31px;
 }
-.setDiagram,
-.setPlaceholder {
-  display: block;
-  width: 100%;
-  aspect-ratio: 110/63.33;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--lane);
+.newSetDialog hr {
+  margin: 19px 0;
 }
-.setDiagram circle {
-  cursor: grab;
-  touch-action: none;
-}
-.setDiagram circle:hover {
-  fill: white;
-  stroke: var(--accent);
-  stroke-width: 1;
+.newSetDialog p {
+  margin: 1px 0 8px;
 }
 .setPlaceholder {
   display: flex;
   align-items: center;
+  justify-content: center;
+  background: var(--lane);
   padding: 25px;
   gap: 14px;
-  color: var(--fg-3);
+  color: var(--fg-2);
   line-height: 1.6;
 }
 .setPlaceholder svg {
   flex: none;
   color: var(--accent);
 }
-.newSetDialog hr {
-  margin: 12px 0 16px;
-}
-.newSetDialog p {
-  margin: 1px 0 8px;
-}
-.setTiming,
-.shapeChoices {
+.drillField {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  background: #10121a;
 }
-.shapeChoices {
-  gap: 5px;
+.fieldTools,
+.fieldStatus {
+  padding: 6px 14px;
+  font-size: 12px;
+  color: var(--fg-2);
 }
-.shapeChoices button {
-  font-size: 11.5px;
-  height: 29px;
+.fieldTools {
+  border-bottom: 1px solid var(--line);
+}
+.fieldStatus {
+  border-top: 1px solid var(--line);
+  min-height: 49px;
+}
+.fieldStatus .numBox {
+  margin: 0 8px 0 0;
+  width: 90px;
+  height: 30px;
+}
+.fieldStatus strong {
+  color: var(--accent);
+  max-width: 12vw;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  margin-right: 10px;
+}
+.fieldTools .mono {
+  min-width: 44px;
+  text-align: center;
+}
+.fieldTools .inline:first-child > span {
+  margin-right: 10px;
+}
+.drillSurface {
+  overflow: clip;
+  position: relative;
+  touch-action: none;
+}
+.drillSurface canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.drillSurface button.drillDot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  cursor: grab;
+  background: none;
+  padding: 0;
+  touch-action: none;
+}
+.drillSurface .drillDot:active {
+  cursor: grabbing;
+}
+.drillDot > span {
+  border-radius: 50%;
+  border: 1.5px solid #ffffffbc;
+  box-shadow:
+    0 2px 5px #0009,
+    inset 0 -3px 6px #0003;
+  pointer-events: none;
+}
+.drillDot[aria-pressed='true'],
+.drillDot:hover {
+  z-index: 1;
+}
+.drillDot[aria-pressed='true'] > span,
+.drillDot:hover > span {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.drillDot b {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  color: var(--fg);
+  font: 11px var(--f-mono);
+  text-shadow: 0 1px 3px #000;
+  pointer-events: none;
+}
+.drillDot[aria-pressed='true'] b {
+  background: #10121ae0;
+  padding: 2px 5px;
+  border-radius: 4px;
 }
 .setFooter {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
   gap: 10px;
-  padding: 13px 22px;
   border-top: 1px solid var(--line);
+}
+.setFooter span {
+  margin-right: auto;
+  color: var(--fg-3);
+  font-size: 12px;
+}
+@media (max-height: 760px) {
+  dialog.newSetDialog[open] {
+    height: 96vh;
+    width: 97vw;
+  }
+  .newSetDialog .title,
+  .setFooter {
+    padding: 8px 15px;
+  }
+  .setWorkspace .dialogBody {
+    padding: 14px;
+  }
+  .newSetDialog hr {
+    margin: 13px 0;
+  }
+  .newSetDialog .dialogBody label:not(.numBox) {
+    margin-bottom: 10px;
+  }
+}
+@media (max-width: 820px) {
+  .setWorkspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: 55% 45%;
+  }
+  .setWorkspace .dialogBody {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+  .fieldTools,
+  .fieldStatus {
+    padding: 4px 8px;
+  }
+  .fieldStatus .numBox {
+    width: 72px;
+  }
+  .setFooter span,
+  .fieldTools .inline:first-child > span {
+    display: none;
+  }
+  .setFooter {
+    justify-content: flex-end;
+  }
 }
 .sequencer:has(.formationTimeline) {
   height: clamp(185px, 26vh, 245px);

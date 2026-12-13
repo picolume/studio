@@ -2,13 +2,33 @@ import { describe, expect, it } from 'vitest';
 import { edit, loadDocument, undo, useEditor } from '../state/store';
 import { interpretReply } from './assistant';
 import { countsForSeconds, transitionTiming } from './drill';
-import { insertionInfo, insertDrillSet, makeDrillSet, retimeSet, suggestedArrival } from './drillEdit';
+import {
+  insertionInfo,
+  insertDrillSet,
+  makeDrillSet,
+  retimeSet,
+  shiftPositions,
+  suggestedArrival,
+} from './drillEdit';
 import { parseShow, serializeShow } from './schema';
 import { openingShow, positionsFor } from './studio';
 import { tempoMapOf } from './tempo';
 
 const timing = { beat: 8, label: 'Echo', moveCounts: 4 };
 describe('New Drill Set', () => {
+  it('keeps grouped performers together at field boundaries without changing the source', () => {
+    const positions = { a: { x: 10, y: 20 }, b: { x: 13, y: 23 }, c: { x: 99, y: 0 } };
+    expect(shiftPositions(positions, ['a', 'b'], { x: 100, y: -80 })).toEqual({
+      a: { x: 97, y: 0 },
+      b: { x: 100, y: 3 },
+    });
+    expect(shiftPositions(positions, ['a', 'b'], { x: -12, y: 45 })).toEqual({
+      a: { x: 0, y: 50.33 },
+      b: { x: 3, y: 53.33 },
+    });
+    expect(shiftPositions(positions, ['b'], { x: -0.1, y: 0.1 })).toEqual({ b: { x: 12.9, y: 23.1 } });
+    expect(positions.a).toEqual({ x: 10, y: 20 });
+  });
   it('suggests an open beat and rejects collisions and impossible timing', () => {
     const s = openingShow();
     expect(suggestedArrival(s, 0)).toBe(8);
