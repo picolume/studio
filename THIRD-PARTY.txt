@@ -1,4 +1,4 @@
-PicoLume Studio 0.3 beta 4
+PicoLume Studio
 
 Third-party notices
 
