@@ -10,6 +10,7 @@ import type { Clip } from '../core/model';
 export const modes = ['Sequence', 'Formation', 'Rehearse'] as const;
 export type Mode = (typeof modes)[number];
 export type Dialog =
+  | 'briefing'
   | 'project'
   | 'new'
   | 'export'

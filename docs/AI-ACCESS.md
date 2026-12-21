@@ -1,0 +1,149 @@
+# Opening PicoLume Studio to AI assistants
+
+**Planning status** — This is a candidate external interface. Use the [architecture review](ARCHITECTURE-REVIEW.md) and [implementation plan](IMPLEMENTATION-PLAN.md) for the recommended delivery order. The milestones below describe the external connection within that plan. The [four inventories](DISCOVERY.md) track the broader scope.
+
+**Proposal for the Windows desktop app.** Start with a volunteer asking, “I’m covering rehearsal tonight. What do I need to know about this show?” Give them a useful answer from the open project, including unsaved work. Then let them ask for changes they can watch and approve in Studio. Keep the editor fully usable without an AI client.
+
+The [feature map](STUDIO-CAPABILITIES.md) tracks current coverage and proposed access across Studio. The examples below use the existing editor and compiler. The external tools and connection described here are **planned**.
+
+## What a volunteer should be able to do
+
+| Request | What Studio should provide | What the volunteer decides |
+|---|---|---|
+| “Walk me through the show before rehearsal.” | Duration, cue times, lighting and formation changes, assigned props, export blockers and what remains unverified. | Which section to rehearse and which physical props to check. |
+| “Why is prop 7 dark here?” | Trace performer → prop ID → profile → groups → tracks → winning clip at this beat. Check gaps, brightness, solo and hidden tracks. Distinguish a dark preview from an unknown physical fault. | Whether to edit the show or inspect the prop. |
+| “Make only the first trio blue and gold for the finale.” | Find the cue and group, draft a targeted overlay, show what it covers and preview the change. | Revise, discard or apply. Save separately. |
+| “Which moves are hardest between these two sets?” | List distances in yards, counts and elapsed seconds from the tempo map. Flag missing positions. | Whether the drill is practical and which transition to adjust. |
+| “Get a substitute director ready for Saturday.” | Prepare a cue sheet, prop checklist and rehearsal ZIP preview with the lighting file identifier. | Review the included music and project, choose a destination and distribute it themselves. |
+
+### An illustrative rehearsal briefing
+
+For the unedited **Field Lights** starter, the first answer could be as short as this.
+
+> You have 18 props in six trios. The show lasts 32 seconds at 120 BPM. All 18 props have assignments. The lighting compiles with 21 of 512 events and no diagnostics. Receiver connections and physical output haven't been checked.
+>
+> | Remote | Time | What to watch for |
+> |---|---|---|
+> | A · Intro | 0 s | Rainbow across the trios. |
+> | B · Spectrum | 8 s | Arrive in Line as Prism starts. |
+> | C · Sweep | 16 s | Arrive in Chevron. Field Wipe gives way to Chase at 20 seconds. |
+> | D · Finale | 24 s | Energy starts in Wave. Everyone reaches Home at 30 seconds. |
+>
+> To practice the finish, open Rehearse, turn on Loop on cue and choose Finale. This plays the simulation on your computer.
+
+Use [the starter](../frontend/src/core/studio.ts), [tempo map](../frontend/src/core/tempo.ts) and [compiler](../frontend/src/core/compile.ts) for these facts. Never infer readiness from the absence of warnings. A brand new show with zero events cannot be exported even when there are no errors.
+
+### Preserve the designer's intent
+
+Studio can tell the next volunteer **what happens**. Only the team can explain **why**. For each show, capture a few notes alongside the run sheet. A future assistant could read these with permission and point out when a proposed edit conflicts with a note. The current show model has no dedicated handoff notes.
+
+| Ask the outgoing designer | Example of a useful note |
+|---|---|
+| What musical or visual moment must the lighting hit? | “The gold finish starts when the performers reach Home, four counts before the end.” |
+| What can a substitute change? | “Try different colors on Trio 1. Keep the other five trios and cue D as rehearsed.” |
+| What should someone check in person? | “Watch from the front sideline and confirm the trio is visible over the background effect.” |
+
+Label these as team instructions or preferences only when a volunteer has supplied them. An AI-generated explanation of design intent should remain a suggestion.
+
+## Architecture
+
+**Give Studio one set of operations shared by its built-in assistant and external clients.** Studio already has the domain logic. A local Model Context Protocol (MCP) server would translate tool calls into those operations. Studio would keep ownership of the open show, permissions, validation, preview and history.
+
+```text
+Volunteer’s AI app
+    │ MCP over stdio
+    ▼
+Local PicoLume helper launched by the AI app
+    │ private Windows named pipe, paired to one Studio window
+    ▼
+Studio Go backend → typed Wails request and response → editor session
+                                                        │
+Built-in Windows assistant ──────────────────────────────┤
+                                                        ▼
+                              Shared TypeScript queries and draft planner
+                                     │                  │
+                               Read result      Studio review → Apply → Undo
+```
+
+Start with the desktop because the active show, playhead and selection are already there. A file-only integration would miss unsaved edits. Automating clicks would couple clients to the current panel layout. Leave Studio Online and the standalone rehearsal player independent. The same pure queries could later inspect an explicitly provided project offline.
+
+For the first release, bundle a helper with Studio so volunteers need no development tools or Studio provider key. Support AI apps that can launch local MCP servers. A cloud-only client would require a separate connection design. See the official [MCP architecture](https://modelcontextprotocol.io/docs/learn/architecture), [transports](https://modelcontextprotocol.io/specification/latest/basic/transports) and [tools](https://modelcontextprotocol.io/specification/latest/server/tools) references.
+
+### Reuse existing code
+
+| Existing entry point | Integration work |
+|---|---|
+| [`describeShow`](../frontend/src/core/aiContext.ts) | Reuse tempo, selection and movement calculations. Add a smaller summary and filtered detail queries. Overview already includes performers, groups and clips. Selection omits marks and diagnostics. Neither is an access policy. |
+| [`interpretReply`](../frontend/src/core/assistant.ts) | Separate the chat text parser from the typed action schema and planner. Both callers should use the same ordered validation, cloned show, `showSchema` check and compile pass. Keep New Drill Set restrictions. |
+| [`compileShow`](../frontend/src/core/compile.ts) and [Export](../frontend/src/ui/Dialogs.tsx) | Share the export readiness check. Preserve diagnostic codes, severity and relevant IDs. Include the zero-event case, byte size, event and key budgets. |
+| [Review dialog](../frontend/src/ui/Assistant.tsx) and [editor store](../frontend/src/state/store.ts) | Share the preview and guarded Apply path. Today the dialog checks show identity and copies selected fields. Extend that list and its tests before allowing new fields such as performers or audio. |
+| [Desktop adapter](../frontend/src/platform/backend.ts) and [Go app](../main.go) | Add a narrow request channel with request IDs, cancellation and timeouts. Route reads to the live editor. Never forward arbitrary Wails method names, script, file paths or state patches. |
+
+The current planner supports **12 operations**. Keep these as ordered actions inside one draft so related changes succeed or fail together.
+
+| Task | Existing operations | Important limits |
+|---|---|---|
+| Target performers | `group`, `track` | Create a group and a top-priority track. Existing membership and track order need new actions. |
+| Design lighting | `lighting`, `place`, `relight` | Place steps, optionally save a template, repeat one or replace a clip's controls. Respect locks. A replacement can split an existing clip. |
+| Design drill | `formation`, `position`, `move` | Set positions in yards and duration in counts or seconds. A new formation can shorten the following move. |
+| Time the show | `tempo`, `marker`, `extend` | Set BPM and meter, name a mark and assign a cue, or increase length. Show cue reassignment explicitly. |
+| Design a prop | `layout` | Change a profile's parts and optional route. Identify everyone using that profile before review. |
+
+## Small initial tool set
+
+These are proposed tool names and contracts. Return structured results plus a short explanation suitable for a volunteer. Advertise only operations allowed for the current connection. Generate effect parameters and action options from Studio's definitions so clients can discover them.
+
+| Phase | Tool | Input → output |
+|---|---|---|
+| 1 | `studio_overview` | No arguments → opaque document ID and revision, allowed capabilities, duration, timing, selection, counts, marks with cue times and a compact rundown. |
+| 1 | `studio_inspect` | Document ID, revision, topic, optional IDs, beat range and cursor → paged detail for tracks, clips, groups, performers, profiles, sequences, drill, timing or effects. Include only permitted fields. |
+| 1 | `studio_check_show` | Document ID and revision → export eligibility, blockers, warnings, informational notes, resource use and affected objects. Receiver verification defaults to unknown. |
+| 2 | `studio_propose` | Document ID, revision, request ID, ordered actions and optional prior draft ID → pending draft ID, changes, affected targets, replacements, warnings and budget difference. A revision replaces the draft against its original base. |
+| 2 | `studio_draft_status` | Draft ID → pending, applied, declined, superseded or expired. Only report applied after Studio confirms it. |
+| 3 | `studio_preview` | Document ID, revision, optional draft ID, range or cue and camera → local simulation state. Requires playback permission. |
+
+### Worked draft for Field Lights
+
+Resolve cue D to beat 48 and Trio 1 to `trio1` from the current show. The following is valid input to today's `interpretReply` after JSON serialization. The proposed MCP call would send the `actions` array alongside its document and request identifiers. The new track is referenced by its unique name within this batch.
+
+```json
+{
+  "message": "Give Trio 1 a blue chase for 12 counts and a gold finish for four counts from cue D.",
+  "actions": [
+    { "op": "track", "name": "Trio 1 finale", "group": "trio1" },
+    {
+      "op": "lighting",
+      "track": "Trio 1 finale",
+      "start": 48,
+      "steps": [
+        { "length": 12, "effect": "chase", "color": "#0077FF" },
+        { "length": 4, "effect": "solid", "color": "#FFD700" }
+      ],
+      "saveAs": "Blue and gold"
+    }
+  ]
+}
+```
+
+**Expected review** — Props 1–3 cover the underlying Energy effect from 24 to 32 seconds. They turn gold at 30 seconds. Props 4–18 keep Energy. The original clips stay intact and the project gains a reusable sequence. Events rise from 21 to 23, bytes from 2,932 to 3,036 and all four cue times stay the same. No file or receiver changes. A volunteer can reject the entire draft or apply it and undo once.
+
+## Rules for sharing a live editor
+
+1. **Pair explicitly.** External access starts off. In Studio, choose a window, show and permission level. Restrict the pipe to the current OS user and require a fresh pairing grant for the connection. Show the connected client and a disconnect control. Revoke access on document replacement, disconnect or exit. Do not select the first open window silently.
+2. **Limit shared data.** Start with counts and show structure. Allow separate access to roster labels, detailed positions, wiring, audio peaks and receiver status. Tell users a connected AI app may send results to its provider. Filter names from diagnostic text and draft descriptions too. Exclude recordings, paths, credentials, provider history and other projects. Treat imported labels and project text as data.
+3. **Pin each request to the right show.** Use `sessionId` as the internal document boundary and add a monotonic revision for edits, commits, undo and redo. A playhead tick does not change it. Capture selected IDs and absolute beats at request time. Reject drafts during unfinished gestures or conflicting modal edits. Recheck the base immediately before Apply.
+4. **Make failures recoverable.** Return a stable code, affected IDs when permitted and one next step. For `stale_revision` refresh the overview. For `ambiguous_target` offer IDs. For `locked_track` ask the operator to choose an unlocked target. For `budget_exceeded` show the excess. Never silently retarget, unlock, trim or partially apply. Repeated request IDs must not create duplicate drafts.
+5. **Keep irreversible actions separate.** No agent-side Apply or general write tool in the initial design. Studio owns saving, exports and receiver confirmations. Undo restores an editor change. It cannot reverse an upload or firmware installation.
+
+Use zero-based beats, half-open ranges `[start, end)`, milliseconds for machine times and yards for field coordinates. Display measures and counts starting at one. For playback, check track priority, then latest clip start and most recent entry on a tie. Hide and solo affect the editor preview. Export includes all tracks. Use the actual compiler limits, currently v5, 512 events and 1,024 keys. The 224 available prop IDs exceed the standard receiver's selectable range of 1–20.
+
+## Delivery and acceptance checks
+
+| Milestone | What proves it works |
+|---|---|
+| **1 · Rehearsal briefing** | Build pure read functions first, then pair the desktop helper and exercise all three read tools through a local client. Field Lights reproduces the rundown above. Afterglow produces the standard firmware ID warning. An empty show reports blocked export. Unsaved edits appear immediately. No reads mutate history, start playback, scan USB or call a provider. |
+| **2 · Reviewed edits** | Run the worked draft through both assistant paths. Verify identical visible effects and receiver bytes, unchanged base on discard, one undo on Apply, stale draft rejection, duplicate request handling and rejection of invalid actions. Cover all 12 operations with [assistant tests](../frontend/src/core/assistant.test.ts). |
+| **3 · Broader editing and simulation** | Add clip timing, batch edits, roster and profile assignment, drill import, music alignment and template management in small groups. Exercise local rehearsal playback. Test the 120-person demo because the current 96-action ceiling cannot position everyone individually in one request. |
+| **4 · Handoff and devices** | Prepare run sheet and file reviews. Compare actual exports to the preview. Test receiver summaries with [simulated receivers](../frontend/src/platform/simulatedReceivers.ts), including stale records, duplicate IDs and incompatible firmware. Preserve review and device rechecks in Studio. |
+
+**First volunteer trial.** Hand someone the starter without setup notes. Ask them to find the finale, explain which props change, preview the trio edit and return to the original show. Check whether they can tell what was proposed, what was applied, what was saved and what reached hardware. Use the steps that required coaching to prioritize the next feature.

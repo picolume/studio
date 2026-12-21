@@ -30,6 +30,12 @@ The six triangles run from prop 1 on the left to prop 18 on the right. Click **+
 
 Choose **New show** from the project menu for the same layout with an empty timeline. Change the performer or section counts to start with a different roster. **18-prop starter** reopens the example.
 
+## Inspect the current show
+
+Open **Project → Rehearsal briefing** or choose **Rehearsal briefing** in **Rehearse**. The briefing includes unsaved edits. Select **D** in Field Lights to see Energy on all 18 props at 0:24 without moving the playhead. Choose **At playhead** for a fresh snapshot of the current preview.
+
+**View export checks** lists issues with the receiver file. Muting and soloing tracks affect the preview only. Check the actual lights and receivers separately.
+
 ## Pack for rehearsal
 
 Open **player.html** in a modern browser for a standalone, offline rehearsal view. Use Open show for a rehearsal ZIP or a current .lum, then select a mark and press Play. The player follows the audio clock and includes half and three-quarter speed, section looping, labels, three camera views and the Field Lights example. Switching away pauses playback. Music changes pitch at reduced speed. The player previews all tracks as exported and does not edit projects or connect to receivers.
@@ -48,7 +54,7 @@ Choose **Full band demo** from the project menu to open **Afterglow** during **B
 2. Open **Effects → Library** to drag an effect onto a track or click to add it at the playhead. Choose **Custom** to build and reuse your own sequences.
 3. In **Formation**, enter a beat and choose a shape, or select a performer to enter field coordinates in yards. Shift-click to move several together. A change between existing sets creates a new set. Under **Transition**, choose a pair of formations and enter move counts or seconds. **Preview** plays the move and stops at the arrival beat. Stage a **Prism** or **Field Wipe** clip to turn the positions at its start into a spatial lighting pattern.
 4. In **Rehearse**, choose a cue to start playback there. **Loop on cue** repeats the section through the next marker. These controls run the local simulation.
-5. **Save** creates an editable `.lum` with the music. **Export** checks the compiled event budget, cue assignments, hardware and overlaps, then writes the receiver's `show.bin`. Afterglow uses 121 events and 7,648 bytes on the receiver.
+5. **Save** creates an editable `.lum` with the music. **Export** checks the compiled event budget, cue assignments, hardware and overlaps, then writes the receiver's `show.bin`. Afterglow uses 121 events and 8,132 bytes on the receiver.
 
 ## Create your own show
 
@@ -117,6 +123,10 @@ PicoLume Studio has a new editor, field renderer, formation tools, custom sequen
 On Windows, **Recent & recovery** lists the last eight projects you opened or saved. A normal save checks for external changes before replacing your project. If another editor has saved the same file, use **Save as** and compare the two copies.
 
 ## Development
+
+The [Updated Show 2026 volunteer walkthrough](docs/UPDATED-2026.md) and [33-scene score](docs/UPDATED-2026-SCENES.md) examine what Studio can reproduce today and which visual and playback behaviors remain open.
+
+For development planning, see the [architecture review and baseline checks](docs/ARCHITECTURE-REVIEW.md) and [phased implementation plan](docs/IMPLEMENTATION-PLAN.md). The [season workflow and four inventories](docs/DISCOVERY.md), [2025 and 2026 show examples](docs/SEASON-EXAMPLES.md) and [custom sequence walkthrough](docs/MUSIC-TO-SEQUENCE.md) describe the volunteer needs. The built-in Windows assistant is available today. The [external MCP connection](docs/AI-ACCESS.md) is a proposal.
 
 For an independent conversion comparison, run `npm run check:migration -- "path/to/old.lum" "path/to/show.bin"` in frontend. Use a binary exported by the original Studio from that project. This checks an in-memory save and reopen, audio entry preservation and the complete receiver output.
 

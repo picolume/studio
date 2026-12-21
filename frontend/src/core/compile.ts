@@ -77,6 +77,28 @@ export interface CompileResult {
   diagnostics: Diagnostic[];
 }
 
+/** A valid, editable show may still have no playable events. Never change compiler diagnostics. */
+export function exportReadiness(result: CompileResult) {
+  const issues = result.diagnostics.slice();
+  if (!result.eventCount) {
+    issues.unshift({
+      code: 'no-events',
+      severity: 'error',
+      message: 'No playable events. Add a clip to a track with assigned props.',
+    });
+  }
+  return {
+    canExport: !issues.some((d) => d.severity === 'error'),
+    issues,
+    events: result.eventCount,
+    maxEvents: RECEIVER_MAX_EVENTS,
+    bytes: result.byteSize,
+    keys: keyCount(result.wire.events),
+    maxKeys: MAX_KEYS,
+    format: RECEIVER_FORMAT,
+  };
+}
+
 const str = (v: unknown, d: string) => (typeof v === 'string' ? v : d);
 const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
