@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { compatible, type ReceiverScan, type ReceiverInfo } from '../core/fleet';
+import { compatible, receiverIssue, type ReceiverScan, type ReceiverInfo } from '../core/fleet';
 import { ledPositions, routes } from '../core/props';
 import { getBackend } from '../platform/backend';
 import { rescan } from '../state/devices';
@@ -103,9 +103,7 @@ export function ReceiverTools({ mode, scan, busy, setBusy }: Props) {
               <span>
                 {r.firmware || 'Unreported'} {r.format ? ' · v' + r.format : ''}
               </span>
-              <b className={compatible(r) ? 'ready' : 'warning'}>
-                {compatible(r) ? 'Compatible' : 'Update required'}
-              </b>
+              <b className={compatible(r) ? 'ready' : 'warning'}>{receiverIssue(r) ?? 'Compatible'}</b>
             </div>
           ))}
           <div className="serviceCard">

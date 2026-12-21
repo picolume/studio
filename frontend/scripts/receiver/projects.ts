@@ -79,16 +79,19 @@ export function minute({ accent, overlap }: { accent?: 'seven' | 'whole'; overla
 
 // Reserve six explicit ranges for each other scene and the post-show hold.
 // These are budget placeholders, never a rendering of the rest of the season.
-export function fullBudget(expand = false) {
-  const show = minute({ accent: 'seven' });
+export function reservedScenes(start: number, end: number) {
   const edges = [
     0, 20, 45, 55, 70, 78, 84, 100, 120, 155, 170, 195, 203, 220, 245, 265, 275, 285, 310, 315, 335, 340, 345, 352,
     370, 385, 410, 440, 450, 465, 474, 483, 484, 490.773, 1090.773,
   ];
-  for (const [i, t] of edges.slice(0, -1).entries()) {
-    if (t >= 275 && t < 335) continue;
-    show.clips.push(step('reserve' + i, t, edges[i + 1]!, blank()));
-  }
+  return edges
+    .slice(0, -1)
+    .flatMap((t, i) => (t >= start && t < end ? [] : [step('reserve' + i, t, edges[i + 1]!, blank())]));
+}
+
+export function fullBudget(expand = false) {
+  const show = minute({ accent: 'seven' });
+  show.clips.push(...reservedScenes(275, 335));
   if (expand) {
     show.clips = show.clips.filter((clip) => clip.id !== 'resume');
     // Lower bound only. One six-range placement per step still omits the palette.
@@ -101,6 +104,13 @@ export function fullBudget(expand = false) {
 
 function blank() {
   return [33, 17, 27, 62, 5, 20].map((n, i) => solid('Range ' + (i + 1), n));
+}
+
+export function colorDrift(): Show {
+  const show = boundary(1, 0);
+  const clip = show.clips[0]!;
+  clip.keys = presetKeys(clip, 'Color drift');
+  return show;
 }
 
 export function boundary(events: number, keys: number): Show {

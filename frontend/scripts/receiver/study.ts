@@ -9,7 +9,8 @@ import { compileShow, exportReadiness, HEADER_BYTES, EVENT_BYTES } from '../../s
 import { KEY_BYTES } from '../../src/core/animation';
 import { parseShow, serializeShow } from '../../src/core/schema';
 import { buildHost } from './host';
-import { boundary, fullBudget, hit, minute } from './projects';
+import { checkLayers } from './checkLayers';
+import { boundary, colorDrift, fullBudget, hit, minute } from './projects';
 
 const projects = {
   hit: hit(),
@@ -19,6 +20,7 @@ const projects = {
   whole: minute({ accent: 'whole' }),
   budget: fullBudget(),
   expanded: fullBudget(true),
+  drift: colorDrift(),
   events512: boundary(512, 0),
   events513: boundary(513, 0),
   keys1024: boundary(512, 1024),
@@ -108,7 +110,9 @@ function study(dir: string) {
     const file = files.get(name)!;
     const accepted = run(file, [0, 511999]);
     assert(accepted && accepted.every((row) => row.actual.every((rgb) => rgb === 0x123456)));
-    assert.equal(run(exceed(file, name === 'keys1024'), []), null);
+    const oversized = exceed(file, name === 'keys1024');
+    assert.equal(run(oversized, []), null);
+    assert.equal(run(oversized, [], true), null);
   }
   const hold = frames('hit', [309999, 310000, 312000, 314999, 315000]);
   for (const row of hold.slice(1, 4)) assert.deepEqual(row.actual, row.reference);
@@ -168,6 +172,7 @@ function study(dir: string) {
   assert.equal(direct.reference[82], 0x61696e);
   assert.equal(direct.actual[82], 0xcccccc);
   console.log('PASS: both encoders, firmware loading and playback probes for 18 prop IDs');
+  checkLayers(run, files, times);
 }
 
 const dir = mkdtempSync(join(tmpdir(), 'picolume-study-'));

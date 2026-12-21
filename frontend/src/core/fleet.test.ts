@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compatible, buildFleet, type ReceiverScan } from './fleet';
+import { compatible, receiverIssue, buildFleet, type ReceiverScan } from './fleet';
 import { sampleShow } from './sample';
 
 const show = sampleShow();
@@ -18,6 +18,10 @@ describe('buildFleet', () => {
   it('checks live v5 device identity before offering upload', () => {
     const live = rec({ propId: 1, board: '0123456789ABCDEF', format: 5, firmware: '0.3.0', idSource: 'device' });
     expect(compatible(live)).toBe(true);
+    expect(receiverIssue({ ...live, format: 6 })).toBe('Reports v6, needs v5');
+    expect(receiverIssue({ ...live, format: 0 })).toBe('Show format unconfirmed');
+    expect(receiverIssue({ ...live, firmware: '' })).toBe('Firmware version missing');
+    expect(receiverIssue({ ...live, idSource: 'studio' })).toBe('Receiver identity unconfirmed');
     for (const patch of [
       { format: 4 },
       { firmware: '' },

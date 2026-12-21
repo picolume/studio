@@ -10,15 +10,20 @@ import type { Show } from './model';
  */
 
 import { RECEIVER_FORMAT } from './compile';
+
+// Today's device file advertises one format. A higher version alone promises
+// neither v5 playback nor any particular layered effect.
+export function receiverIssue(r: ReceiverInfo): string | null {
+  if (r.mode !== 'upload') return 'Reconnect in upload mode';
+  if (r.idSource !== 'device' || r.propId == null || !r.board) return 'Receiver identity unconfirmed';
+  if (!r.firmware) return 'Firmware version missing';
+  if (!r.format) return 'Show format unconfirmed';
+  if (r.format !== RECEIVER_FORMAT) return `Reports v${r.format}, needs v${RECEIVER_FORMAT}`;
+  return null;
+}
+
 export function compatible(r: ReceiverInfo) {
-  return (
-    r.mode === 'upload' &&
-    r.idSource === 'device' &&
-    r.propId != null &&
-    !!r.board &&
-    !!r.firmware &&
-    r.format === RECEIVER_FORMAT
-  );
+  return receiverIssue(r) === null;
 }
 export interface LightRequest {
   pattern: number;

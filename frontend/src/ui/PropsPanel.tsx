@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { buildFleet, type PropRow, type PropStatus, type ReceiverInfo } from '../core/fleet';
-import { compatible } from '../core/fleet';
+import { buildFleet, receiverIssue, type PropRow, type PropStatus, type ReceiverInfo } from '../core/fleet';
+import { RECEIVER_FORMAT } from '../core/compile';
 import { ReceiverTools } from './ReceiverTools';
 import { useEditor } from '../state/store';
 import { openPropsPanel, uploadToReceivers, useDevices } from '../state/devices';
@@ -44,7 +44,10 @@ function ReceiverDrawer() {
   const fleet = useMemo(() => buildFleet(show, scan, hash), [show, scan, hash]);
 
   const targets = scan?.receivers.filter((r) => r.mode === 'upload') ?? [];
-  const blocked = targets.filter((r) => !compatible(r));
+  const blocked = targets.flatMap((r) => {
+    const issue = receiverIssue(r);
+    return issue ? [{ receiver: r, issue }] : [];
+  });
   const changed = review && (review.hash !== hash || JSON.stringify(targets) !== JSON.stringify(review.targets));
   const close = () => {
     if (!busy) openPropsPanel(false);
@@ -96,7 +99,7 @@ function ReceiverDrawer() {
                     </button>
                   ))}
                 </div>
-                <b style={{ marginLeft: 'auto' }}>Show format v5</b>
+                <b style={{ marginLeft: 'auto' }}>Show format v{RECEIVER_FORMAT}</b>
               </div>
               {scanError && <div className="note-box">Scan failed. {scanError}</div>}
               {mode !== 'Show' ? (
@@ -127,10 +130,15 @@ function ReceiverDrawer() {
                   {(!!blocked.length || !!fleet.bootloader.length) && (
                     <div className="note-box">
                       {!!blocked.length && (
-                        <p className="warning">
-                          {blocked.map((r) => r.drive).join(', ')} · v5 support unconfirmed. Update or disconnect
-                          these receivers before uploading.
-                        </p>
+                        <>
+                          <b>Upload paused for all receivers</b>
+                          {blocked.map(({ receiver: r, issue }) => (
+                            <p className="warning" key={r.drive}>
+                              {r.propId == null ? 'Unknown prop' : 'Prop #' + r.propId} · {r.drive} · {issue}
+                            </p>
+                          ))}
+                          <p>Check or disconnect these receivers, then review the upload again.</p>
+                        </>
                       )}
                       {!!fleet.bootloader.length && (
                         <p>{fleet.bootloader.length} USB bootloader drive(s) connected.</p>
@@ -157,7 +165,7 @@ function ReceiverDrawer() {
                       </p>
                       <p>{review.targets.map((t) => t.drive + ' ' + '#' + t.propId).join(' · ')}</p>
 
-                      <p>All reviewed receivers reported support for v5.</p>
+                      <p>All reviewed receivers reported support for v{RECEIVER_FORMAT}.</p>
                       {scan?.serialPorts.length !== targets.length && (
                         <p>After upload, eject the drives in Windows and reconnect without CONFIG.</p>
                       )}

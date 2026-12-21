@@ -65,14 +65,14 @@ export function buildHost(dir: string) {
   );
   const exe = join(dir, process.platform === 'win32' ? 'receiver.exe' : 'receiver');
   execFileSync('g++', ['-std=c++17', '-O2', '-I', dir, join(here, 'host.cpp'), '-o', exe], { cwd: dir });
-  return (bytes: Uint8Array, times: number[]) => {
+  return (bytes: Uint8Array, times: (number | 'A' | 'B' | 'C' | 'D' | 'sweep')[], candidate = false) => {
     writeFileSync(join(dir, 'sample.bin'), bytes);
-    const [status, ...rows] = execFileSync(exe, times.map(String), { cwd: dir, encoding: 'utf8' })
-      .trim()
-      .split(/\r?\n/);
+    const args = times.map(String);
+    if (candidate) args.unshift('--candidate');
+    const [status, ...rows] = execFileSync(exe, args, { cwd: dir, encoding: 'utf8' }).trim().split(/\r?\n/);
     if (status === 'rejected') return null;
     assert.equal(status, 'accepted');
-    assert.equal(rows.length, times.length);
+    assert.equal(rows.length, times.filter((t) => t !== 'sweep').length);
     return rows.map((row) => {
       const [head, ...rgb] = row.trim().split(' ').map(Number);
       assert.equal(rgb.length, 3 * 164);

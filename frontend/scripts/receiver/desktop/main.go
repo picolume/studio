@@ -15,6 +15,10 @@ type result struct {
 }
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--layers" {
+		compareLayers()
+		return
+	}
 	var shows map[string]showbin.Show
 	if err := json.NewDecoder(os.Stdin).Decode(&shows); err != nil {
 		log.Fatal(err)

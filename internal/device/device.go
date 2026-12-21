@@ -221,6 +221,7 @@ func ReadInfo(root string) (Info, error) {
 		return Info{}, err
 	}
 	var info Info
+	formatSeen := false
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	for sc.Scan() {
 		k, v, ok := strings.Cut(strings.TrimSpace(sc.Text()), "=")
@@ -236,9 +237,14 @@ func ReadInfo(root string) (Info, error) {
 		case "source":
 			info.Source = v
 		case "format":
-			if n, err := strconv.Atoi(v); err == nil {
-				info.Format = n
+			// Firmware advertises one exact version. Repeated declarations
+			// are ambiguous, even when the last one happens to be v5.
+			if n, err := strconv.ParseUint(v, 10, 16); !formatSeen && err == nil {
+				info.Format = int(n)
+			} else {
+				info.Format = 0
 			}
+			formatSeen = true
 		case "board":
 			if id, err := hex.DecodeString(v); err == nil && len(id) == 8 {
 				info.Board = v
