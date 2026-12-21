@@ -4,7 +4,7 @@
 
 **First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
 
-**1A through 1C are implemented locally. 1D comparison playback is in place and the volunteer trial is pending.** The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+**1A through 1D are implemented locally. The 1D volunteer trial is pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
 
 ## Delivery sequence
 
@@ -48,7 +48,7 @@
 
 ### 1E · Decide which effects the current receiver can play
 
-Run this experiment early, alongside 1B–1D. Use the [updated minute](CUSTOM-PROP-DESIGN.md) and the [effect budget example](EFFECTS-DESIGNER.md#6--review-the-ai-proposal).
+**Decision for receiver 0.3.0 and v5.** The [measured results and reproduction steps](RECEIVER-FEASIBILITY.md) support the 15-range hold. Treat the native moving candidates as approximations. Keep faithful layered playback blocked. This study uses the [updated minute](CUSTOM-PROP-DESIGN.md) and the [effect budget example](EFFECTS-DESIGNER.md#6--review-the-ai-proposal).
 
 | Case | Evidence required |
 |---|---|
@@ -58,6 +58,16 @@ Run this experiment early, alongside 1B–1D. Use the [updated minute](CUSTOM-PR
 | Limits | Exercise 512/513 events and 1,024/1,025 total keys with otherwise valid data. Confirm rejection above each limit. Verify the full project budget as well as isolated clips. |
 
 **Pass** when each case has measured results or a reproducible unsupported result, a target version and a disposition of exact, explicitly approximate or blocked. A failed visual match can still complete this investigation. If faithful playback requires new firmware, create a separate compatibility milestone with old-format playback, version negotiation, encoder parity, physical timing checks and rollback. Keep unsupported export disabled in the meantime.
+
+### 1F · Receiver compatibility for layered effects
+
+**Proposed separately from the 1A–1D release.** Before enabling faithful export of the moving minute, demonstrate a target that preserves independent clocks, selected-address replacement, evolving crossfades and protected routing. Keep unsupported looks available for design review only.
+
+1. **Compatibility.** Play existing v5 shows unchanged on the new target, including ranges, keys and A–D cues. Keep existing v5 output for compatible shows. Verify the current receiver rejects any new format before playback.
+2. **Negotiation.** Identify the receiver firmware, accepted file versions and supported features. Block an unsupported export or upload for an unknown or mixed fleet. Show the affected props and require explicit review of any alternative.
+3. **Parity and cost.** Extend both encoders and compare all bytes. Repeat the 1E reference samples, file limits and whole-project checks. Verify direct seeks, continuous playback, cue corrections and rejoining mid-blend.
+4. **Physical timing.** Measure output on one identified receiver, a small group and the intended rig. Record frame timing, the shared brightness limit, both dark runs, the seven-light accent, the 5:10 cut, light 83 during the blend and Off.
+5. **Rollback.** Rehearse restoring the matched Studio build, project, receiver image and v5 file. Confirm the old show, cues and Off still work before releasing the new combination.
 
 ## Phase 2 · Prop Designer
 

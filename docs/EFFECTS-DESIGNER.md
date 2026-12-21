@@ -160,6 +160,8 @@ Allow one undo for the selected draft. Preview, applying to the timeline, saving
 
 **Playback feasibility.** Check the entire show against the selected receiver. Studio currently checks up to 512 events and 1,024 animation keys. At 70 ms per position, the 20-second reference interval alone has 286 distinct step instants including the start. Replacing every instant with a separate six-range step would require 1,716 events even before describing the colors within the shield. This illustrates why the assistant should report an unsupported effect or offer a labeled approximation. Never present a picture-perfect preview as proof of working playback.
 
+The [receiver 0.3.0 study](RECEIVER-FEASIBILITY.md) measured 1,932 events when that expansion was placed in a full timeline with reserved ranges for the other scenes. It also found that overlapping clips choose one look at light 83 and that a seven-light accent hides the other lights on the prop.
+
 ## Try a smaller version in Studio today
 
 1. Open **Effects → Custom → New sequence** on a practice track. Choose **Use prop profile** for a profile with named ranges. Select **Continue**.
@@ -167,7 +169,7 @@ Allow one undo for the selected draft. Preview, applying to the timeline, saving
 3. On the two leg runs, choose steady green. Set both routing ranges explicitly to Solid black in every step. Review other clips because the current profile does not enforce a permanent blackout mask.
 4. Scrub or loop in the editor. Use **Save sequence** for a project template. Place a copy for timeline review with the chosen recording. Save the show to retain the template in the `.lum` file. Editing the template leaves placed copies alone.
 
-Current Studio supports native effects, per-part parameters, animation presets and custom keys. Its built-in assistant can draft a sequence with a name during placement. An assistant relight replaces that part’s lighting settings, so inspect any keys it would remove. Independent saved custom effects, arbitrary simultaneous layers, moving crossfades and synchronized candidate comparisons are proposed capabilities. See [current effects and controls](STUDIO-CAPABILITIES.md#effect-reference--l03l04-l10l11).
+Current Studio supports native effects, per-part parameters, animation presets and custom keys. Its built-in assistant can draft a sequence with a name during placement. An assistant relight replaces that part’s lighting settings, so inspect any keys it would remove. You can compare the original with one draft on the same recording. Independent saved custom effects, arbitrary simultaneous layers, moving crossfades and three-way comparisons are proposed capabilities. See [current effects and controls](STUDIO-CAPABILITIES.md#effect-reference--l03l04-l10l11).
 
 ## First volunteer trial
 

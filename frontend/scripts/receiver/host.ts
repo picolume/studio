@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const picolume = resolve(here, '../../../..');
+const receiver = process.env.PICOLUME_RECEIVER_DIR ?? join(picolume, 'firmware/picolume_receiver');
+const historical =
+  process.env.PICOLUME_2026_SKETCH ??
+  join(picolume, '../Band Show/Updated Show 2026/prop_receiver_show_2026/prop_receiver_show_2026.ino');
+
+// Compile only the known playback sections. Never include board setup, radio or USB.
+function pinned(path: string, digest: string) {
+  const text = readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
+  assert.equal(createHash('sha256').update(text).digest('hex'), digest, 'Different receiver source: ' + path);
+  return text;
+}
+
+function sections(text: string) {
+  return (begin: string, end: string) => {
+    const i = text.indexOf(begin);
+    const j = text.indexOf(end, i);
+    assert(i >= 0 && j > i, 'Missing section ' + begin);
+    return text.slice(i, j);
+  };
+}
+
+export function buildHost(dir: string) {
+  const fw = sections(
+    pinned(
+      join(receiver, 'picolume_receiver.ino'),
+      'eea8b14e7c3f518c91cf75700013ca5710fdc0391d2886ebcbc2e38617e23c83',
+    ),
+  );
+  const keys = pinned(
+    join(receiver, 'Keyframes.h'),
+    '1b51b80cf97345f40330afa66b5d6fc71427099c095100fe2872f804a3184e5f',
+  );
+  const ref = sections(pinned(historical, '03969bd312a82d18309b5044f8d4a8bfe807275da75bc5f179246302da838c82'));
+  writeFileSync(join(dir, 'Keyframes.h'), keys);
+  writeFileSync(
+    join(dir, 'receiver.inc'),
+    [
+      fw('#define DEFAULT_NUM_LEDS', '// ===='),
+      fw('#define MASK_ARRAY_SIZE', '// ===='),
+      fw('enum EffectType', '// ====================== NEOPIXEL TYPE HELPER'),
+      fw('struct __attribute__((packed)) ShowEvent', '// ===='),
+      fw('ShowEvent showSchedule[MAX_EVENTS]', '// Button state'),
+      fw('uint32_t dimColor(', '// ===='),
+      fw('bool loadShowFromFlash()', '// Retry wrapper'),
+      fw('void selectEffect(', '// ====================== SETUP '),
+    ].join('\n'),
+  );
+  writeFileSync(
+    join(dir, 'historical.inc'),
+    [
+      ref('// BEGIN Configuration', '// Recording time'),
+      ref('inline bool isActivePixel(', 'inline uint32_t clampShow('),
+      '}',
+      ref('// BEGIN Timeline', '// END Effects'),
+    ].join('\n'),
+  );
+  const exe = join(dir, process.platform === 'win32' ? 'receiver.exe' : 'receiver');
+  execFileSync('g++', ['-std=c++17', '-O2', '-I', dir, join(here, 'host.cpp'), '-o', exe], { cwd: dir });
+  return (bytes: Uint8Array, times: number[]) => {
+    writeFileSync(join(dir, 'sample.bin'), bytes);
+    const [status, ...rows] = execFileSync(exe, times.map(String), { cwd: dir, encoding: 'utf8' })
+      .trim()
+      .split(/\r?\n/);
+    if (status === 'rejected') return null;
+    assert.equal(status, 'accepted');
+    assert.equal(rows.length, times.length);
+    return rows.map((row) => {
+      const [head, ...rgb] = row.trim().split(' ').map(Number);
+      assert.equal(rgb.length, 3 * 164);
+      return { head, actual: rgb.slice(0, 164), reference: rgb.slice(164, 328), incoming: rgb.slice(328) };
+    });
+  };
+}

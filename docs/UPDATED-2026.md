@@ -89,9 +89,11 @@ Use the [scene-by-scene score](UPDATED-2026-SCENES.md) as the order of work. Eac
 | 25–30 | Restore quiet, then progress to the last ordinary Drive. Preserve that Drive as the source of the two frozen shield patterns. | Does the finale have room to intensify? Does scene 19 keep its original bands after a finale edit? |
 | 31–33 and tail | Stage two intensities of moving bands, switch the eye to red, then keep the pulse alive while the shield and leg become still. | Is the escalation visible? Is the last-second change confined to the intended parts? Does blackout occur ten minutes after music ends? |
 
-A useful instruction at every pass is “List what you preserved, what you approximated, which addresses changed, and what I must listen to or inspect.” The current assistant can propose named sequences, parts, keys, placements and marks. It has limited show context, no general interpretation of these historical sketches and no synchronized soundtrack in its draft preview. Provide the relevant score excerpt, compare the proposal, and use main-editor playback on a practice copy to judge music. Prefer short revisions with one clear comparison.
+A useful instruction at every pass is “List what you preserved, what you approximated, which addresses changed, and what I must listen to or inspect.” The current assistant can propose named sequences, parts, keys, placements and marks. It has limited show context and no general interpretation of these historical sketches. Provide the relevant score excerpt, then switch between Original and Draft on the same recording. Prefer short revisions with one clear comparison.
 
 ### Why ordinary clips reach a limit
+
+The [receiver study](RECEIVER-FEASIBILITY.md) checks the 5:10 hit, moving alternatives, crossfade and accent against receiver 0.3.0. Its full timeline reserves six ranges for each unimplemented scene and the post-show hold. The planning estimates below omit those extra details.
 
 | Planning calculation | Interpretation |
 |---|---|

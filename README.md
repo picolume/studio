@@ -138,6 +138,8 @@ For development planning, see the [architecture review and baseline checks](docs
 
 For an independent conversion comparison, run `npm run check:migration -- "path/to/old.lum" "path/to/show.bin"` in frontend. Use a binary exported by the original Studio from that project. This checks an in-memory save and reopen, audio entry preservation and the complete receiver output.
 
+The [Milestone 1E receiver study](docs/RECEIVER-FEASIBILITY.md) compares the 2026 lighting reference with v5 playback. Run `npm run check:receiver` in `frontend` with the two source checkouts and toolchain listed there. The experiment uses simulated LEDs and leaves devices untouched.
+
 From a clean Studio Git checkout, run `./release-local.ps1 -Install` to build and test the Windows package, then collect it alongside the matching source ZIP, revision, guide, field checklist, samples and SHA-256 checksums under `build/bin/release`. This command does not publish anything. To rebuild from the source ZIP, extract it and run `./build-windows.ps1 -Install -Package` followed by `./test-package.ps1` with the tools below.
 
 From this directory, use PowerShell with Node 24, npm, Go with toolchain selection enabled, and the Wails v2 CLI. After packaging, run `./test-package.ps1` to verify the archive and run the embedded app with an isolated hidden WebView2 profile. Sample rehearsal ZIPs are in `build/bin/rehearsal`.
