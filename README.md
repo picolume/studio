@@ -36,6 +36,12 @@ Open **Project → Rehearsal briefing** or choose **Rehearsal briefing** in **Re
 
 **View export checks** lists issues with the receiver file. Muting and soloing tracks affect the preview only. Check the actual lights and receivers separately.
 
+### Preview a finale
+
+In the briefing, select **D → Draft a finale from cue D → Preview finale**. Field Lights defaults to Trio 1. In Strips view, watch props 1–3 chase blue from 0:24 and turn gold at 0:30. The other 15 props keep Energy through the end of the show. The preview runs silently on its own clock.
+
+Use **Adjust finale** to change the group, colors, names or counts. The preview shows what a new top track and a reusable sequence would add to the project. **Discard draft** returns to the briefing. This local workflow is preview only and works without an AI account.
+
 ## Pack for rehearsal
 
 Open **player.html** in a modern browser for a standalone, offline rehearsal view. Use Open show for a rehearsal ZIP or a current .lum, then select a mark and press Play. The player follows the audio clock and includes half and three-quarter speed, section looping, labels, three camera views and the Field Lights example. Switching away pauses playback. Music changes pitch at reduced speed. The player previews all tracks as exported and does not edit projects or connect to receivers.

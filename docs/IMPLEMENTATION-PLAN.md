@@ -4,7 +4,7 @@
 
 **First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
 
-**1A is implemented locally. 1B is next.** The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+**1A and 1B are implemented locally. 1C is next.** The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
 
 ## Delivery sequence
 
@@ -117,8 +117,12 @@ Run this experiment early, alongside 1B–1D. Use the [updated minute](CUSTOM-PR
 3. **Physical output.** For playback changes, record the build, file, firmware, hardware profile, operator and result. Start with one identified receiver, then a small group and the full rig. Compare cues, brightness, intended darkness, late rejoin and stop. Retain the previous working application, project, firmware and binary as a matched rollback set.
 4. **Volunteer evidence.** Record the prompt, behavior, interventions and remaining mismatches. An automated pass establishes software behavior. Approval for rehearsal requires a supervised run on the intended equipment.
 
-## Verify the first milestone
+## Verify the first two milestones
 
 Open **Project → Rehearsal briefing** on Field Lights. Select D and verify Energy on 18 props at 0:24. Close the briefing, move the Finale mark four beats later and reopen without saving. D should read 0:26. Undo and reopen to verify 0:24. The briefing also opens from **Rehearse**.
 
 The [inspection tests](../frontend/src/state/inspection.test.ts) cover Field Lights, an empty project, Afterglow, unsaved edits, stale requests, drag previews, timing and privacy. The [editor query](../frontend/src/state/inspection.ts) reads the last committed edit and flags an active drag preview. The [summary](../frontend/src/core/inspection.ts) omits project labels, selected IDs and diagnostic prose by default. The local dialog uses the detailed view. [Export readiness](../frontend/src/core/compile.ts) is shared with export and rehearsal packaging. Provider prompts, file formats, firmware and MCP transport are unchanged.
+
+From cue D at 0:24 choose **Draft a finale from cue D → Preview finale**. Play the silent Strips preview. Props 1–3 should chase blue, turn gold at 0:30 and go dark with the rest of the show at 0:32. Check the increase from 21 to 23 events and 2,932 to 3,036 bytes. Choose **Adjust finale**, increase the chase to 13 counts and verify that the 17-count draft exceeds the 16 available. Restore 12 counts, preview again and discard. The briefing should still show the original track and five clips, unchanged cues and Energy on all 18 props.
+
+The [manual finale](../frontend/src/core/finale.ts) resolves the chosen cue and group from the committed show. It sends the same two operations as the [structured example](AI-ACCESS.md#worked-draft-for-field-lights) to the [shared planner](../frontend/src/core/proposals.ts). The [planner tests](../frontend/src/core/proposals.test.ts) compare those routes and the built-in reply parser, including exported bytes and preview priority. A local draft is temporary. Applying a reviewed candidate through a shared commit path belongs to 1C.

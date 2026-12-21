@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { CircleCheck, CircleAlert } from 'lucide-react';
 import type { CueSlot } from '../core/model';
 import { formatPosition, formatTime } from '../core/tempo';
 import { inspectProject } from '../state/inspection';
 import { useEditor } from '../state/store';
 import { dialog, useSpace } from './session';
+
+const FinaleDraft = lazy(() => import('./FinaleDraft'));
 
 function count(n: number, noun: string) {
   return `${n} ${noun}${n === 1 ? '' : 's'}`;
@@ -18,12 +20,29 @@ export function RehearsalBriefing() {
   const selectedPerformerIds = useSpace((s) => s.selected);
   const [request, setRequest] = useState<{ cue?: CueSlot }>({});
   const { cue } = request;
+  const [draft, setDraft] = useState<{ session: string; revision: number }>();
   // Keep the snapshot readable during playback. Each click takes a fresh sample.
   const report = useMemo(
     () => inspectProject({ ...request, selectedPerformerIds }, 'local'),
     [session, revision, dirty, pending, request, selectedPerformerIds],
   );
   const { readiness, focus } = report;
+  if (draft && cue) {
+    const close = () => setDraft(undefined);
+    if (pending || session !== draft.session || revision !== draft.revision) {
+      return (
+        <>
+          <p>The project changed. Return to the briefing to start a fresh draft.</p>
+          <button onClick={close}>Back to briefing</button>
+        </>
+      );
+    }
+    return (
+      <Suspense fallback={<p>Loading preview…</p>}>
+        <FinaleDraft cue={cue} before={readiness} close={close} />
+      </Suspense>
+    );
+  }
   const warnings = readiness.issues.some((issue) => issue.severity === 'warning');
   return (
     <section className="briefing">
@@ -74,7 +93,17 @@ export function RehearsalBriefing() {
           'This cue has no assigned mark.'
         )}
       </div>
-      <p>Choose a cue to inspect its preview without moving the playhead.</p>
+      {cue && focus ? (
+        <button
+          className="soft wide"
+          disabled={pending || !report.groups}
+          onClick={() => setDraft({ session, revision })}
+        >
+          Draft a finale from cue {cue}
+        </button>
+      ) : (
+        <p>Choose a cue to inspect it or draft a finale without moving the playhead.</p>
+      )}
       <hr />
       <div className="between">
         <strong className={`inline ${!readiness.canExport ? 'error' : warnings ? 'warning' : 'ready'}`}>
