@@ -291,6 +291,7 @@ function moveClip(e: PointerEvent<HTMLButtonElement>, clip: Clip, width: number,
       if (cancel) gesture.cancel();
       else if (apply) gesture.commit(edge ? 'Trim' : 'Move', apply);
       else {
+        gesture.cancel();
         select([clip.id]);
         const b = tm.msToBeat(get().playheadMs);
         if (!get().playing && (b < clip.start || b >= clip.start + clip.length))

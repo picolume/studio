@@ -9,6 +9,9 @@ import { compileShow } from '../core/compile';
 import { showBinary } from '../core/binary';
 import { rehearsal, rehearsalArchive } from '../core/rehearsal';
 import { createHash } from 'node:crypto';
+import { initialFinale } from '../core/finale';
+import { createReview } from '../state/review';
+import { loadDocument, useEditor } from '../state/store';
 
 afterEach(async () => {
   await webFiles.resetAudio();
@@ -29,9 +32,18 @@ it.each(
   expect(wire).toEqual(fx.show);
   expect(createHash('sha256').update(showBinary(wire)).digest('hex')).toBe(fx.browserSHA256);
 });
-it.each([afterglow(), openingShow()])(
-  'saves and reopens $name with audio and retains it on an invalid open',
-  async (demo) => {
+function acceptedFinale() {
+  loadDocument(openingShow(), null, 'sample');
+  const review = createReview({ kind: 'finale', cue: 'D' }, () => false);
+  const draft = review.finale(initialFinale(review.base));
+  review.apply(draft);
+  return useEditor.getState().committedShow;
+}
+
+it.each(Object.entries({ afterglow, openingShow, acceptedFinale }))(
+  'saves and reopens %s with audio and retains it on an invalid open',
+  async (_name, make) => {
+    const demo = make();
     vi.useFakeTimers();
     const demoFile = demo.audio!.file;
     const filename = demoFile.split('/').pop()!;

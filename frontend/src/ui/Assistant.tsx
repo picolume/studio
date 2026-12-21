@@ -1,14 +1,14 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Check, Settings2, Sparkles, X } from 'lucide-react';
-import { interpretReply } from '../core/assistant';
+import { useReview } from './useReview';
 import type { Proposal } from '../core/proposals';
 import type { NewSetTiming } from '../core/drillEdit';
 import { describeShow, studioInstructions, type ContextScope } from '../core/aiContext';
 import { ProposalPreview } from './ProposalPreview';
 import type { Assistant } from '../platform/backend';
 import { useAudio } from '../state/audio';
-import { edit, toast } from '../state/store';
+import { toast } from '../state/store';
 import { setPlaying, targetTrackId } from '../state/commands';
 import { beat, get, seek, useSpace } from './session';
 import { Btn } from './kit';
@@ -63,7 +63,8 @@ export function AssistantDialog({
   const [config, configure] = useState<Config | null>(activeConfig);
   const [settings, setup] = useState(!config);
   const [scope, changeScope] = useState<ContextScope>('Overview');
-  const [base] = useState(() => get().committedShow);
+  const session = useReview(newSet ? { kind: 'newSet', timing: newSet } : { kind: 'assistant' }, ref);
+  const { base } = session;
   const seed = newSet
     ? 'Design a new formation called “' +
       newSet.label +
@@ -79,12 +80,10 @@ export function AssistantDialog({
   const [previous, markPrevious] = useState(false);
   const [error, fail] = useState('');
   const [busy, wait] = useState(false);
-  const generation = useRef(0);
   useEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
     return () => {
-      generation.current++;
       dialog.close();
       void api.AICancel().catch(() => {});
     };
@@ -94,17 +93,24 @@ export function AssistantDialog({
   }, [turns, busy, settings, error]);
   function clear() {
     history([]);
+    session.discard();
     review(null);
     fail('');
     write(seed);
   }
   async function ask() {
     if (!config || busy || !prompt.trim()) return;
-    const request = ++generation.current;
+    let request: symbol;
+    try {
+      request = session.beginRequest();
+    } catch (e) {
+      return fail((e as Error).message);
+    }
     const question = prompt.trim();
     markPrevious(!!proposal);
     wait(true);
     fail('');
+    let result: Awaited<ReturnType<Assistant['AIRequest']>>;
     try {
       const { selection } = get();
       const context = describeShow(
@@ -128,9 +134,19 @@ export function AssistantDialog({
           newSet.beat +
           ', optionally followed by position actions at the same beat. The editor sets the name, duration and show length. Never include other actions.'
         : studioInstructions;
-      const result = await api.AIRequest(config.provider, config.model, instructions, input, false);
-      if (request !== generation.current) return;
-      const { message, proposal: next } = interpretReply(base, result.text, newSet);
+      result = await api.AIRequest(config.provider, config.model, instructions, input, false);
+    } catch (e) {
+      if (!session.isPending(request)) return;
+      session.cancelRequest();
+      wait(false);
+      return fail((e as Error).message);
+    }
+    if (!session.isPending(request)) return;
+    wait(false);
+    try {
+      const reply = session.receive(request, result.text);
+      if (!reply) return;
+      const { message, proposal: next } = reply;
       const estimate = (result.input * config.inputRate + result.output * config.outputRate) / 1000000;
       const usage =
         result.input + result.output
@@ -143,31 +159,16 @@ export function AssistantDialog({
         markPrevious(false);
       }
     } catch (e) {
-      if (request === generation.current) fail((e as Error).message);
-    } finally {
-      if (request === generation.current) wait(false);
+      fail((e as Error).message);
     }
   }
   function apply() {
     if (!proposal) return;
-    if (get().show !== base) return fail('The project changed. Reopen the assistant to refresh the preview.');
-    edit('AI show edits', (d) => {
-      for (const key of [
-        'clips',
-        'tracks',
-        'groups',
-        'profiles',
-        'drill',
-        'marks',
-        'cues',
-        'tempo',
-        'sequences',
-        'lengthBeats',
-      ] as const) {
-        if (JSON.stringify(base[key]) !== JSON.stringify(proposal.show[key]))
-          Object.assign(d, { [key]: proposal.show[key] });
-      }
-    });
+    try {
+      if (!session.apply(proposal)) return;
+    } catch (e) {
+      return fail((e as Error).message);
+    }
     seek(newSet?.beat ?? proposal.start);
     toast('Applied AI edits · Ctrl+Z to undo');
     (applied ?? close)();
@@ -306,7 +307,7 @@ export function AssistantDialog({
                   <button
                     className="soft"
                     onClick={() => {
-                      generation.current++;
+                      session.cancelRequest();
                       wait(false);
                       void api.AICancel().catch(() => {});
                     }}
@@ -338,7 +339,13 @@ export function AssistantDialog({
                 ))}
               </div>
               <div className="between">
-                <button disabled={busy} onClick={() => review(null)}>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    session.discard();
+                    review(null);
+                  }}
+                >
                   Discard
                 </button>
                 <button className="primary" disabled={busy} onClick={apply}>

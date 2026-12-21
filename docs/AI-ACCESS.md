@@ -76,7 +76,7 @@ For the first release, bundle a helper with Studio so volunteers need no develop
 | [`describeShow`](../frontend/src/core/aiContext.ts) | Reuse tempo, selection and movement calculations. Add a smaller summary and filtered detail queries. Overview already includes performers, groups and clips. Selection omits marks and diagnostics. Neither is an access policy. |
 | [`interpretReply`](../frontend/src/core/assistant.ts) and [`planProposal`](../frontend/src/core/proposals.ts) | The chat parser, manual finale and structured callers share ordered action validation, a cloned show, the `showSchema` check and compilation. New Drill Set restricts the batch to one arrival. |
 | [`compileShow`](../frontend/src/core/compile.ts) and [Export](../frontend/src/ui/Dialogs.tsx) | Share the export readiness check. Preserve diagnostic codes, severity and relevant IDs. Include the zero-event case, byte size, event and key budgets. |
-| [Review dialog](../frontend/src/ui/Assistant.tsx) and [editor store](../frontend/src/state/store.ts) | Share the preview and guarded Apply path. Today the dialog checks show identity and copies selected fields. Extend that list and its tests before allowing new fields such as performers or audio. |
+| [Local reviews](../frontend/src/state/review.ts) and [editor store](../frontend/src/state/store.ts) | Both dialogs commit a frozen candidate after checking the session, revision, scope, active draft and pending edits. Extend the permitted fields and tests before allowing changes to performers or audio. |
 | [Desktop adapter](../frontend/src/platform/backend.ts) and [Go app](../main.go) | Add a narrow request channel with request IDs, cancellation and timeouts. Route reads to the live editor. Never forward arbitrary Wails method names, script, file paths or state patches. |
 
 The current planner supports **12 operations**. Keep these as ordered actions inside one draft so related changes succeed or fail together.
@@ -127,7 +127,7 @@ Resolve cue D to beat 48 and Trio 1 to `trio1` from the current show. The follow
 
 **Expected review** — Props 1–3 cover the underlying Energy effect from 24 to 32 seconds. They turn gold at 30 seconds. Props 4–18 keep Energy. The original clips stay intact and the candidate gains a reusable sequence. Events rise from 21 to 23, bytes from 2,932 to 3,036 and all four cue times stay the same. No file or receiver changes.
 
-**Local check in 1B** — In the rehearsal briefing choose D, draft a finale and preview the defaults. The manual route supports adjustment and discard. The existing desktop assistant retains its own Apply control. Sharing the guarded Apply and Undo path is planned for 1C.
+**Local check through 1C** — In the rehearsal briefing choose D, draft a finale and preview the defaults. Apply, undo once and redo. The built-in assistant and manual finale use the same local review code. Request tickets are local to the open dialog. An external protocol will need its own request identifiers and pairing checks.
 
 ## Rules for sharing a live editor
 

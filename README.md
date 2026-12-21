@@ -40,7 +40,7 @@ Open **Project → Rehearsal briefing** or choose **Rehearsal briefing** in **Re
 
 In the briefing, select **D → Draft a finale from cue D → Preview finale**. Field Lights defaults to Trio 1. In Strips view, watch props 1–3 chase blue from 0:24 and turn gold at 0:30. The other 15 props keep Energy through the end of the show. The preview runs silently on its own clock.
 
-Use **Adjust finale** to change the group, colors, names or counts. The preview shows what a new top track and a reusable sequence would add to the project. **Discard draft** returns to the briefing. This local workflow is preview only and works without an AI account.
+Use **Adjust finale** to change the group, colors, names or counts. **Discard draft** returns to the briefing with the show unchanged. **Apply changes** adds the reviewed top track, its clips and a reusable project sequence in one edit. It pauses playback at the cue. Press **Ctrl+Z** to undo the entire finale. Save the project separately to keep it. This workflow works without an AI account.
 
 ## Pack for rehearsal
 

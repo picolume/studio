@@ -1,10 +1,13 @@
-import { useState } from 'react';
-import { initialFinale, planFinale } from '../core/finale';
+import { useRef, useState } from 'react';
+import { initialFinale } from '../core/finale';
 import { formatIdRange } from '../core/ids';
 import type { CueSlot } from '../core/model';
 import type { Proposal } from '../core/proposals';
 import { formatTime, tempoMapOf } from '../core/tempo';
-import { useEditor } from '../state/store';
+import { toast } from '../state/store';
+import { setPlaying } from '../state/commands';
+import { dialog, seek } from './session';
+import { useReview } from './useReview';
 import { ProposalPreview } from './ProposalPreview';
 
 interface Props {
@@ -14,7 +17,9 @@ interface Props {
 }
 
 export default function FinaleDraft({ cue, before, close }: Props) {
-  const show = useEditor((s) => s.committedShow);
+  const ref = useRef<HTMLElement>(null);
+  const session = useReview({ kind: 'finale', cue }, ref);
+  const show = session.base;
   const [options, setOptions] = useState(() => initialFinale(show));
   const [proposal, review] = useState<Proposal>();
   const [error, fail] = useState('');
@@ -31,11 +36,24 @@ export default function FinaleDraft({ cue, before, close }: Props) {
 
   function preview() {
     try {
-      review(planFinale(show, cue, options));
+      review(session.finale(options));
       fail('');
     } catch (e) {
       fail((e as Error).message);
     }
+  }
+
+  function apply() {
+    if (!proposal) return;
+    try {
+      if (!session.apply(proposal)) return;
+    } catch (e) {
+      return fail((e as Error).message);
+    }
+    setPlaying(false);
+    seek(proposal.start);
+    dialog(null);
+    toast('Applied finale · Ctrl+Z to undo');
   }
 
   if (proposal) {
@@ -43,7 +61,7 @@ export default function FinaleDraft({ cue, before, close }: Props) {
     const end = finish + options.finishCounts;
     const after = proposal.readiness;
     return (
-      <section className="briefing finale">
+      <section className="briefing finale" ref={ref}>
         <h3>
           {group?.name} · Props {props}
         </h3>
@@ -68,18 +86,39 @@ export default function FinaleDraft({ cue, before, close }: Props) {
             {warning}
           </p>
         ))}
-        <p>Preview only. Your show and sequence library are unchanged.</p>
+        <p>Apply adds the track and sequence together. Undo removes both.</p>
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
         <div className="between">
-          <button onClick={close}>Discard draft</button>
-          <button className="primary" onClick={() => review(undefined)}>
+          <button
+            onClick={() => {
+              session.discard();
+              close();
+            }}
+          >
+            Discard draft
+          </button>
+          <button
+            onClick={() => {
+              session.discard();
+              review(undefined);
+              fail('');
+            }}
+          >
             Adjust finale
+          </button>
+          <button className="primary" onClick={apply}>
+            Apply changes
           </button>
         </div>
       </section>
     );
   }
   return (
-    <section className="briefing finale">
+    <section className="briefing finale" ref={ref}>
       <h3>
         Draft a finale · Cue {cue} at {time(start)}
       </h3>
