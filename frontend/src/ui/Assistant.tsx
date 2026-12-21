@@ -324,7 +324,7 @@ export function AssistantDialog({
           </div>
           {proposal && (
             <div className="aiDraft">
-              <ProposalPreview key={turns.length} proposal={proposal} />
+              <ProposalPreview key={turns.length} base={base} proposal={proposal} />
               <h4>{previous ? 'Previous draft · unchanged' : 'Proposed changes'}</h4>
               <div className="aiDiff">
                 <ul>

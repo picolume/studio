@@ -116,29 +116,71 @@ export interface Clock {
   stop(): void;
 }
 
+export interface PlaybackRange {
+  startMs: number;
+  endMs: number;
+  loop: boolean;
+}
+
 /**
  * Starts playback at a show time. Uses the audio clock when music is loaded,
- * otherwise the performance clock.
+ * otherwise the performance clock. An optional excerpt is in show time.
  */
-export function startClock(showMs: number): Clock {
+export function startClock(showMs: number, range?: PlaybackRange): Clock {
+  if (range && !(range.startMs <= showMs && showMs < range.endMs))
+    throw Error('Start playback inside the selected interval.');
   const offsetMs = useEditor.getState().show.audio?.offsetMs ?? 0;
-  if (buffer && useAudio.getState().status === 'ready') {
-    const c = context();
+  const music = useAudio.getState().status === 'ready' ? buffer : null;
+  const c = music ? context() : null;
+  const time = () => (c ? c.currentTime * 1000 : performance.now());
+  if (c) {
     void c.resume();
     stopSource();
-    const start = audioStartFor(showMs, offsetMs, buffer.duration * 1000);
-    const t0 = c.currentTime;
-    if (start) {
-      const s = c.createBufferSource();
-      s.buffer = buffer;
-      s.connect(gain!);
-      s.start(t0 + start.delaySec, start.offsetSec);
-      source = s;
-    }
-    return { now: () => showMs + (c.currentTime - t0) * 1000, stop: stopSource };
   }
-  const p0 = performance.now();
-  return { now: () => showMs + (performance.now() - p0), stop: () => undefined };
+  const t0 = time();
+  // Web Audio can repeat a complete excerpt without waiting for a paint.
+  // If the excerpt includes silence beyond the file, schedule each pass separately.
+  const nativeLoop =
+    range?.loop && music && range.startMs + offsetMs >= 0 && range.endMs + offsetMs <= music.duration * 1000;
+  let owned: AudioBufferSourceNode | null = null;
+  let stopped = false;
+  function stop() {
+    stopped = true;
+    if (source === owned) stopSource();
+  }
+  function schedule(ms: number, now: number) {
+    if (!music || !c || stopped || source !== owned) return;
+    stopSource();
+    owned = null;
+    const start = audioStartFor(ms, offsetMs, music.duration * 1000);
+    if (!start || (range && range.endMs + offsetMs <= 0)) return;
+    const s = c.createBufferSource();
+    s.buffer = music;
+    s.connect(gain!);
+    if (nativeLoop && range) {
+      s.loop = true;
+      s.loopStart = (range.startMs + offsetMs) / 1000;
+      s.loopEnd = (range.endMs + offsetMs) / 1000;
+    }
+    s.start(now + start.delaySec, start.offsetSec);
+    if (range && !nativeLoop) s.stop(now + (range.endMs - ms) / 1000);
+    source = owned = s;
+  }
+  schedule(showMs, t0 / 1000);
+  let pass = 0;
+  function now() {
+    const sample = time();
+    const ms = showMs + (sample - t0);
+    if (!range || ms < range.endMs) return ms;
+    if (!range.loop) return range.endMs;
+    const length = range.endMs - range.startMs;
+    const next = Math.floor((ms - range.startMs) / length);
+    const position = range.startMs + ((ms - range.startMs) % length);
+    if (!nativeLoop && next !== pass) schedule(position, sample / 1000);
+    pass = next;
+    return position;
+  }
+  return { now, stop };
 }
 
 /** Keeps the loaded music in step with the show's audio reference. Returns a stop function. */

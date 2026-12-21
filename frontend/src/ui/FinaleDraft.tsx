@@ -68,7 +68,7 @@ export default function FinaleDraft({ cue, before, close }: Props) {
         <p>
           Cue {cue} · Chase at {time(proposal.start)} · Solid at {time(finish)} · End at {time(end)}
         </p>
-        <ProposalPreview proposal={proposal} endBeat={end} initialCamera="Strips" />
+        <ProposalPreview base={show} proposal={proposal} endBeat={end} finishBeat={finish} />
         <div className="briefingFocus">
           <b>
             {before.events} → {after.events} events · {before.bytes.toLocaleString()} →{' '}

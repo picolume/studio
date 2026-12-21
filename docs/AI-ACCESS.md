@@ -127,7 +127,7 @@ Resolve cue D to beat 48 and Trio 1 to `trio1` from the current show. The follow
 
 **Expected review** — Props 1–3 cover the underlying Energy effect from 24 to 32 seconds. They turn gold at 30 seconds. Props 4–18 keep Energy. The original clips stay intact and the candidate gains a reusable sequence. Events rise from 21 to 23, bytes from 2,932 to 3,036 and all four cue times stay the same. No file or receiver changes.
 
-**Local check through 1C** — In the rehearsal briefing choose D, draft a finale and preview the defaults. Apply, undo once and redo. The built-in assistant and manual finale use the same local review code. Request tickets are local to the open dialog. An external protocol will need its own request identifiers and pairing checks.
+**Local comparison** — In the rehearsal briefing choose D, draft a finale and preview the defaults. Loop 22–32 seconds, switch between Original and Draft, then pause at 0:30. Apply, undo once and redo. The built-in assistant and manual finale share the local review and playback controls. Request tickets are local to the open dialog. An external protocol will need its own request identifiers and pairing checks.
 
 ## Rules for sharing a live editor
 

@@ -38,7 +38,9 @@ Open **Project → Rehearsal briefing** or choose **Rehearsal briefing** in **Re
 
 ### Preview a finale
 
-In the briefing, select **D → Draft a finale from cue D → Preview finale**. Field Lights defaults to Trio 1. In Strips view, watch props 1–3 chase blue from 0:24 and turn gold at 0:30. The other 15 props keep Energy through the end of the show. The preview runs silently on its own clock.
+In the briefing, select **D → Draft a finale from cue D → Preview finale**. Field Lights defaults to Trio 1. Choose **Strips** and press **Play**. Switch between **Original** and **Draft** while the music plays. In the draft, props 1–3 chase blue from 0:24. Choose **Pause at 0:30.00** to see them turn gold. The other 15 props keep Energy.
+
+The finale and assistant previews start with your selected camera and active timeline loop. Without a loop, playback starts up to two seconds before the change. For Field Lights, set **From** to 22 and **To** to 32 seconds. Toggle **Loop** to play once. Previewing pauses editor playback and leaves the timeline position and loop intact. If the soundtrack is missing or muted, you can still compare both versions in **Silent preview**.
 
 Use **Adjust finale** to change the group, colors, names or counts. **Discard draft** returns to the briefing with the show unchanged. **Apply changes** adds the reviewed top track, its clips and a reusable project sequence in one edit. It pauses playback at the cue. Press **Ctrl+Z** to undo the entire finale. Save the project separately to keep it. This workflow works without an AI account.
 

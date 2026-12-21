@@ -1,3 +1,6 @@
+.dialogBody .briefing.finale {
+  padding: 0;
+}
 .proposalCanvas {
   display: block;
   width: 100%;
@@ -12,8 +15,25 @@
     max-height: 24vh;
   }
 }
+.proposalPreview {
+  margin-bottom: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.proposalPreview .between,
+.proposalPreview .proposalRange {
+  flex-wrap: wrap;
+}
+.proposalPreview .seg {
+  background: var(--base);
+  border-radius: 6px;
+  gap: 0;
+}
+.proposalPreview .between select {
+  width: auto;
+  height: 31px;
+}
 .proposalTransport {
-  margin-bottom: 15px;
+  margin: 5px 0 8px;
 }
 .proposalTransport input {
   flex: 1;
@@ -23,8 +43,33 @@
   min-width: 72px;
   text-align: right;
 }
-.finale .between select {
-  width: auto;
+.proposalRange {
+  gap: 12px;
+}
+.proposalPreview .proposalRange label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--fg-2);
+  font-size: 12px;
+}
+.proposalRange input[type='number'] {
+  margin: 0;
+  height: 30px;
+  width: 78px;
+  padding: 0 6px;
+}
+.proposalRange button {
+  margin-left: auto;
+  height: 30px;
+  font-size: 12px;
+}
+.aiReview .aiDraft {
+  overflow: auto;
+}
+.aiDraft .aiDiff {
+  min-height: 72px;
 }
 .dialogBody .finale form label {
   margin: 0 0 12px;

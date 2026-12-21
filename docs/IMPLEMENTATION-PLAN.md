@@ -4,7 +4,7 @@
 
 **First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
 
-**1A through 1C are implemented locally. 1D is next.** The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+**1A through 1C are implemented locally. 1D comparison playback is in place and the volunteer trial is pending.** The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
 
 ## Delivery sequence
 
@@ -117,13 +117,15 @@ Run this experiment early, alongside 1B–1D. Use the [updated minute](CUSTOM-PR
 3. **Physical output.** For playback changes, record the build, file, firmware, hardware profile, operator and result. Start with one identified receiver, then a small group and the full rig. Compare cues, brightness, intended darkness, late rejoin and stop. Retain the previous working application, project, firmware and binary as a matched rollback set.
 4. **Volunteer evidence.** Record the prompt, behavior, interventions and remaining mismatches. An automated pass establishes software behavior. Approval for rehearsal requires a supervised run on the intended equipment.
 
-## Verify the first three milestones
+## Verify milestones 1A–1D
 
 Open **Project → Rehearsal briefing** on Field Lights. Select D and verify Energy on 18 props at 0:24. Close the briefing, move the Finale mark four beats later and reopen without saving. D should read 0:26. Undo and reopen to verify 0:24. The briefing also opens from **Rehearse**.
 
 The [inspection tests](../frontend/src/state/inspection.test.ts) cover Field Lights, an empty project, Afterglow, unsaved edits, stale requests, drag previews, timing and privacy. The [editor query](../frontend/src/state/inspection.ts) reads the last committed edit and flags an active drag preview. The [summary](../frontend/src/core/inspection.ts) omits project labels, selected IDs and diagnostic prose by default. The local dialog uses the detailed view. [Export readiness](../frontend/src/core/compile.ts) is shared with export and rehearsal packaging. Provider prompts, file formats, firmware and MCP transport are unchanged.
 
-From cue D at 0:24 choose **Draft a finale from cue D → Preview finale**. Play the silent Strips preview. Props 1–3 should chase blue, turn gold at 0:30 and go dark with the rest of the show at 0:32. Check the increase from 21 to 23 events and 2,932 to 3,036 bytes. Choose **Adjust finale**, increase the chase to 13 counts and verify that the 17-count draft exceeds the 16 available. Restore 12 counts, preview again and discard. The briefing should still show the original track and five clips, unchanged cues and Energy on all 18 props.
+From cue D at 0:24 choose **Draft a finale from cue D → Preview finale**. Select **Strips**, loop 22–32 seconds and press Play. Switch between **Original** and **Draft** during the blue chase. Check that the music continues through each switch and wraps at 0:32. Choose **Pause at 0:30.00**. The draft should show gold on props 1–3. Switch back to see Energy on all 18 at the same time. Turn off Loop and play to the end to check that all lights go dark.
+
+Check the increase from 21 to 23 events and 2,932 to 3,036 bytes. Choose **Adjust finale**, increase the chase to 13 counts and verify that the 17-count draft exceeds the 16 available. Restore 12 counts, preview again and discard. The briefing should still show the original track and five clips, unchanged cues and Energy on all 18 props.
 
 The [manual finale](../frontend/src/core/finale.ts) resolves the chosen cue and group from the committed show. It sends the same two operations as the [structured example](AI-ACCESS.md#worked-draft-for-field-lights) to the [shared planner](../frontend/src/core/proposals.ts). The [planner tests](../frontend/src/core/proposals.test.ts) compare those routes and the built-in reply parser, including exported bytes and preview priority.
 
@@ -131,4 +133,6 @@ Preview the defaults again and choose **Apply changes**. Verify the new top trac
 
 The [review handler](../frontend/src/state/review.ts) binds the frozen candidate to its document, revision and editing scope. Only the active preview can apply. A successful replacement supersedes the previous draft. Canceling a follow-up, receiving advice or encountering a planning error preserves the previous draft. Discard, Clear and closing the review invalidate pending work. Duplicate replies and repeat clicks cannot apply a second edit. The [review tests](../frontend/src/state/review.test.ts) exercise the same handler as both dialogs. The [archive tests](../frontend/src/platform/webFiles.test.ts) cover the accepted finale with audio.
 
-The [dialog tests](../frontend/src/ui/review.test.ts) click the real controls in a simulated browser document. They cover discard, a conflicting dialog, application at cue D and an assistant response arriving after a project switch. They use a simulated provider and omit canvas rendering. A volunteer rehearsal remains part of 1D.
+The [comparison](../frontend/src/ui/ProposalPreview.tsx) copies an active editor loop or starts up to two seconds before the change. Both versions use one [local clock](../frontend/src/state/audio.ts) and the recording’s offset. Each show resolves its own tempo at that same elapsed time, including when an assistant draft changes tempo. A missing recording gives a labeled silent preview.
+
+The [dialog tests](../frontend/src/ui/review.test.ts) click the real controls in a simulated browser document. They cover discard, a conflicting dialog, application at cue D and an assistant response arriving after a project switch. They compare the strip renderer’s LED samples with each isolated show and check audio source reuse, looping, silent playback and cleanup. They simulate the provider, Web Audio and canvas drawing calls. The first volunteer trial above remains open.
