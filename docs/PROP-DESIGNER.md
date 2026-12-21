@@ -13,13 +13,15 @@ This is a proposed walkthrough for a first volunteer session. Only the next sect
 3. Use **Split strip**, then **Split part**. Name each range and adjust **Last LED** at the interior boundaries. For the 2026 example, make six ranges ending at 33, 50, 77, 139, 144 and 164. **Test chase** shows the simulated order.
 4. Review **Assign on save** and the number already assigned. **Save profile** updates the project profile for everyone linked to it. Save the show to keep it in the `.lum` file. **Save a library copy** keeps a separate local copy. New sequences can take the profile layout. Existing sequences and clips keep their own copies.
 
+**Before installation**, choose **New plan** instead of **New**. The LED count, type and color order stay **Unknown** until you enter them. A saved plan is never assigned or exported. **Create profile from plan** becomes available once every value is known.
+
 This gives an approximate drawing and an address list. Studio distributes LEDs by distance along one path. A bend cannot hold a specific address when other lines change length. Naming a range “Keep dark” does not enforce a blackout. The current designer has no reference image layer, dimension entry or separate rear view. The built-in assistant can edit named ranges on an existing profile and optionally use a preset route.
 
 ## Proposed first session
 
 The designer usually knows the shape and dimensions before installation. Put **Measurements** first for that workflow. The [geometry walkthrough](PROP-GEOMETRY.md) follows a volunteer from a blank drawing through a dimension change and a check against the installed strip.
 
-Choose **New prop → Whole strip** if everything lights together and shape is unimportant. For a custom build, choose **Design layout** and name the build. Let the count stay unknown. A starter count such as 164 should never count as builder evidence.
+Choose **New prop → Whole strip** if everything lights together and shape is unimportant. For a custom build, choose **Design layout** and name the build. Let the count stay unknown, as **New plan** already does. A starter count such as 164 should never count as builder evidence.
 
 | On the screen | What the volunteer does | What AI can help with |
 |---|---|---|

@@ -1,5 +1,5 @@
 /**
- * Show model, schema version 2.
+ * Show model, schema version 3.
  *
  * Time is stored in beats (counts), not milliseconds. One beat is one count of
  * the tempo map; beat 0 is the downbeat of measure 1. Converting to time goes
@@ -10,7 +10,11 @@
  * future tools (CLI compiler, firmware simulator).
  */
 
-export const SCHEMA_VERSION = 2 as const;
+/**
+ * The version held in memory. Shows without plans are still written as format 2
+ * so older Studio builds can open them. See serializeShow.
+ */
+export const SCHEMA_VERSION = 3 as const;
 
 /** Counts from the start of the show. Fractions are allowed (half counts). */
 export type Beat = number;
@@ -53,6 +57,20 @@ export interface HardwareProfile {
   colorOrder: number;
   /** 0-255. */
   brightnessCap: number;
+}
+
+/** A prop drawn before installation. Null means nobody has confirmed the value. */
+export interface PropPlan {
+  id: Id;
+  name: string;
+  /** Same canvas coordinates as PropDesign. May be empty while planning. */
+  points: RoutePoint[];
+  ledCount: number | null;
+  ledType: number | null;
+  colorOrder: number | null;
+  brightnessCap: number;
+  /** Ordered from the data input. Empty until the count is known. */
+  parts: PropDesign['parts'];
 }
 
 export interface Section {
@@ -165,6 +183,8 @@ export interface Show {
   /** Remote cue buttons, each pointing at a rehearsal mark ID. */
   cues: Record<CueSlot, Id | null>;
   profiles: HardwareProfile[];
+  /** Never assigned to performers or compiled. */
+  plans: PropPlan[];
   /** Original Studio applied a profile even to addresses absent from the roster. */
   legacyDefaultProfileId?: Id;
   sections: Section[];

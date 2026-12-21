@@ -5,6 +5,7 @@ import { EFFECTS } from './effects';
 import { positionAt } from './drill';
 import { isSweepDirection, bandOf, bandColor, FIELD_WIPE_BANDS } from './spatial';
 import { tempoMapOf, type TempoMap } from './tempo';
+import { unresolvedPlan } from './plans';
 
 /**
  * Compiles a Show into the flat event list that internal/showbin writes.
@@ -359,6 +360,21 @@ export function compileShow(show: Show): CompileResult {
       code: 'unpatched',
       message: 'Some performers have no prop ID and will not receive lighting.',
       performerIds: show.performers.filter((p) => p.propId == null).map((p) => p.id),
+    });
+  if (show.plans.length)
+    diagnostics.push({
+      severity: 'info',
+      code: 'prop-plan',
+      message:
+        'Prop plans are not in show.bin. ' +
+        show.plans
+          .map((p) => {
+            const missing = unresolvedPlan(p);
+            return (
+              p.name + (missing.length ? ' still needs: ' + missing.join(', ') : ' is ready for a profile') + '.'
+            );
+          })
+          .join(' '),
     });
   // --- profiles
   const spareIds = show.legacyDefaultProfileId

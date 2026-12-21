@@ -29,22 +29,17 @@ export const animationKeys = z
     (k) => k[0]?.at === 0 && k.at(-1)?.at === 100 && k.every((v, i) => !i || v.at > k[i - 1]!.at),
     'invalid animation timing',
   );
+const routePoint = z.object({ x: z.number().min(0).max(480), y: z.number().min(0).max(320) });
+const part = z.object({ name: z.string().trim().min(1).max(32), leds: z.number().int().min(1).max(4096) });
+const uniqueNames = (parts: { name: string }[]) =>
+  new Set(parts.map((p) => p.name.toLowerCase())).size === parts.length;
 const design = z
   .object({
-    points: z
-      .array(z.object({ x: z.number().min(0).max(480), y: z.number().min(0).max(320) }))
-      .min(2)
-      .max(128),
-    parts: z
-      .array(z.object({ name: z.string().trim().min(1).max(32), leds: z.number().int().min(1).max(4096) }))
-      .min(1)
-      .max(512),
+    points: z.array(routePoint).min(2).max(128),
+    parts: z.array(part).min(1).max(512),
   })
   .refine((d) => d.points.some((p) => p.x !== d.points[0]?.x || p.y !== d.points[0]?.y), 'empty LED route')
-  .refine(
-    (d) => new Set(d.parts.map((p) => p.name.toLowerCase())).size === d.parts.length,
-    'duplicate part names',
-  );
+  .refine((d) => uniqueNames(d.parts), 'duplicate part names');
 export const profileSchema = z
   .object({
     id,
@@ -58,6 +53,25 @@ export const profileSchema = z
   .refine(
     (p) => !p.design || p.design.parts.reduce((n, v) => n + v.leds, 0) === p.ledCount,
     'part lengths must cover the strip',
+  );
+// Strict, unlike the rest of the show. A field this build cannot keep must block
+// opening instead of disappearing on the next save.
+export const planSchema = z
+  .object({
+    id,
+    name: z.string().trim().min(1).max(80),
+    points: z.array(routePoint.strict()).max(128),
+    ledCount: z.number().int().min(1).max(4096).nullable(),
+    ledType: z.number().int().min(0).max(255).nullable(),
+    colorOrder: z.number().int().min(0).max(255).nullable(),
+    brightnessCap: z.number().int().min(0).max(255),
+    parts: z.array(part.strict()).max(512),
+  })
+  .strict()
+  .refine((p) => uniqueNames(p.parts), 'duplicate part names')
+  .refine(
+    (p) => (p.ledCount === null ? !p.parts.length : p.parts.reduce((n, v) => n + v.leds, 0) === p.ledCount),
+    'part lengths must cover the planned strip',
   );
 const stripEffect = {
   keys: animationKeys.optional(),
@@ -120,6 +134,7 @@ export const showSchema = z
       >,
     ),
     profiles: z.array(profileSchema),
+    plans: z.array(planSchema),
     legacyDefaultProfileId: id.optional(),
     sections: z.array(z.object({ id, name: z.string(), color: hex })),
     performers: z.array(
@@ -195,6 +210,7 @@ export const showSchema = z
       'marks',
       'performers',
       'profiles',
+      'plans',
       'groups',
       'sections',
       'drill',
@@ -204,6 +220,9 @@ export const showSchema = z
       if (new Set(ids).size !== ids.length)
         ctx.addIssue({ code: 'custom', path: [key], message: 'duplicate IDs' });
     }
+    const profiles = new Set(s.profiles.map((p) => p.id));
+    if (s.plans.some((p) => profiles.has(p.id)))
+      ctx.addIssue({ code: 'custom', path: ['plans'], message: 'a plan shares an ID with a hardware profile' });
     const groups = new Set(s.groups.map((g) => g.id));
     const tracks = new Set(s.tracks.map((t) => t.id));
     const marks = new Set(s.marks.map((m) => m.id));
@@ -230,6 +249,15 @@ export const showSchema = z
     }
   });
 
+/** Upgrades older documents in memory. The source file changes only when someone saves. */
+function migrate(data: unknown): unknown {
+  if ((data as { schemaVersion?: unknown } | null)?.schemaVersion !== 2) return data;
+  // Format 2 has no plans. Dropping them here would hide a mislabeled file.
+  if (Object.hasOwn(data as object, 'plans'))
+    throw new Error('The show file is damaged: format 2 cannot contain prop plans.');
+  return { ...(data as object), schemaVersion: SCHEMA_VERSION, plans: [] };
+}
+
 /** Parses and validates a Studio Next show.json. Throws an Error with a readable message. */
 export function parseShow(json: string): Show {
   let data: unknown;
@@ -242,14 +270,22 @@ export function parseShow(json: string): Show {
   if (typeof v === 'number' && v > SCHEMA_VERSION) {
     throw new Error(`This show was made by a newer Studio (format ${v}). Update Studio to open it.`);
   }
-  const r = showSchema.safeParse(data);
+  const r = showSchema.safeParse(migrate(data));
   if (!r.success) {
+    if (r.error.issues.some((i) => i.code === 'unrecognized_keys' && i.path[0] === 'plans'))
+      throw new Error('This show has prop plan details from a newer Studio. Update Studio to open it.');
     const first = r.error.issues.slice(0, 3).map((i) => `${i.path.join('.') || 'show'}: ${i.message}`);
     throw new Error(`The show file is damaged: ${first.join('; ')}`);
   }
   return r.data as Show;
 }
 
+/**
+ * Writes the oldest format that keeps everything. Format 2 builds discard fields
+ * they do not know, so any plan requires format 3, which those builds refuse.
+ */
 export function serializeShow(show: Show): string {
-  return JSON.stringify(show, null, 2);
+  if (show.plans.length) return JSON.stringify(show, null, 2);
+  const { plans: _, ...rest } = show;
+  return JSON.stringify({ ...rest, schemaVersion: 2 }, null, 2);
 }

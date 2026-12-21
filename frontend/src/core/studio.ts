@@ -1,4 +1,4 @@
-import type { Show, FieldPoint } from './model';
+import { SCHEMA_VERSION, type Show, type FieldPoint } from './model';
 import { paramsFor } from './effects';
 import { newId } from './ids';
 import { positionAt } from './drill';
@@ -128,12 +128,13 @@ export function starter(name: string, count: number, sections: number, bpm: numb
   const show: Show = {
     name,
     subtitle: '',
-    schemaVersion: 2,
+    schemaVersion: SCHEMA_VERSION,
     lengthBeats: beats,
     tempo: [{ startBeat: 0, bpm, beatsPerMeasure: 4 }],
     profiles: [
       { id: 'std', name: 'Standard strip', ledCount: 164, brightnessCap: 255, ledType: 0, colorOrder: 0 },
     ],
+    plans: [],
     sections: [],
     performers: [],
     groups: [],

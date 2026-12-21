@@ -4,7 +4,7 @@
 
 **First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
 
-**1A through 1D are implemented locally. The 1D volunteer trial is pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+**1A through 1D and 2A are implemented locally. The 1D volunteer trial is pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
 
 ## Delivery sequence
 
@@ -80,6 +80,8 @@
 | 2C · Map the installation | Ordered runs, offsets, measured pins, face, protected addresses and discrepancy review | Predict 48 positions at two-inch spacing and one-inch end clearances. Widen Top by two inches. Preview 49 possible positions and the fixed 48-light case. Flag light 31. Reconcile all 164 historical addresses as 132 active and 32 protected. |
 | 2D · Direct motion | Select named parts, disconnected spans and paths. Default an unspecified upward request to a level sweep. | The arch’s top lights together during a sweep and sequentially along the path. Select Uprights and Tips with 36 unique lights. On the 2026 leg, pair 1/50, 17/42 and 33/34. Confirm the first, middle and last positions on the real build before labeling it observed. |
 
+**2A project format.** Format 3 adds prop plans. Studio writes it only while a show contains a plan and otherwise keeps writing format 2. Format 2 builds discard fields they do not recognize, so they must refuse a show with a plan. Plan fields are checked strictly for the same reason. Later milestones that add plan fields will be refused by a 2A build instead of being dropped. See [how to verify 2A](#verify-milestone-2a).
+
 **Failure drill.** Assign a shorter or reversed build. Show the affected sequences and unresolved targets. Keep the other builds and prior assignments intact on cancel. Verify the light map in the designer, sequence and detailed test views.
 
 ## Phase 3 · Custom effects and comparison
@@ -146,3 +148,13 @@ The [review handler](../frontend/src/state/review.ts) binds the frozen candidate
 The [comparison](../frontend/src/ui/ProposalPreview.tsx) copies an active editor loop or starts up to two seconds before the change. Both versions use one [local clock](../frontend/src/state/audio.ts) and the recording’s offset. Each show resolves its own tempo at that same elapsed time, including when an assistant draft changes tempo. A missing recording gives a labeled silent preview.
 
 The [dialog tests](../frontend/src/ui/review.test.ts) click the real controls in a simulated browser document. They cover discard, a conflicting dialog, application at cue D and an assistant response arriving after a project switch. They compare the strip renderer’s LED samples with each isolated show and check audio source reuse, looping, silent playback and cleanup. They simulate the provider, Web Audio and canvas drawing calls. The first volunteer trial above remains open.
+
+## Verify milestone 2A
+
+Open **Project → Prop designer → New plan**. Draw a route, leave the count, type and color order at **Unknown** and choose **Save plan**. Save the show under a new name and reopen it. The plan should still list all three as needed. **Export** should still report 21 events and 2,932 bytes for Field Lights and note that the plan is not in show.bin.
+
+Enter 48 LEDs, a type and a color order, then choose **Create profile from plan**. Save the profile. The plan remains and existing prop assignments are unchanged. Delete the plan and save again to return the file to format 2.
+
+The [plan tests](../frontend/src/core/plans.test.ts) cover the format 2 upgrade, identical receiver bytes, refused files and unresolved values. The [designer tests](../frontend/src/ui/propDesigner.test.ts) click the real controls. The [archive tests](../frontend/src/platform/webFiles.test.ts) save, reopen and pack a planned show with its music. The [desktop tests](../app_recovery_test.go) check saving, recovery, the backup of the format 2 original and a refused file.
+
+Plans are drawn on the existing canvas and have no physical dimensions yet. Units, locked lengths and reference images belong to 2B.

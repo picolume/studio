@@ -94,6 +94,8 @@ Open **Effects → Custom → Prop designer**. Start with a preset or draw the r
 
 **Save profile** updates the show and all performers already using this profile. Choose a group under **Assign on save** to apply it to more performers. **Save a library copy** stores an independent snapshot on this device. Open it in another show, assign it, then save the show. Project profiles travel in the .lum file. Library copies stay local to the current Studio or browser installation.
 
+Choose **New plan** to draw a prop before its strip is installed. Leave the LED count, type and color order at **Unknown** until someone confirms them. **Save plan** keeps the drawing in the show without assigning or exporting it. Once every value is filled in, **Create profile from plan** makes a separate hardware profile and keeps the plan. Earlier Studio versions refuse to open a show that contains a plan. Delete its plans and save again to share it with them.
+
 Choose **New sequence → Use prop profile** to copy the selected track’s part names and boundaries. Studio selects this layout automatically when the profile has multiple parts. Otherwise it starts with **Entire strip**. Existing sequences and clips keep their own layout. When a track has several profiles, Studio previews the first assigned prop. For different strip lengths, use separate tracks.
 
 ### Animate an effect

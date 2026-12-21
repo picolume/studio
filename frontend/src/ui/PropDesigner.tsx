@@ -13,8 +13,9 @@ import {
   routeLength,
   resizeParts,
 } from '../core/props';
-import type { HardwareProfile, PropDesign, RoutePoint } from '../core/model';
-import { profileSchema } from '../core/schema';
+import type { HardwareProfile, PropDesign, PropPlan, RoutePoint } from '../core/model';
+import { planProfile, savePlan, unresolvedPlan } from '../core/plans';
+import { planSchema, profileSchema } from '../core/schema';
 import { edit, toast, useEditor } from '../state/store';
 import { setPlaying } from '../state/commands';
 import { Btn, Num, drag } from './kit';
@@ -26,7 +27,25 @@ export function openDesigner(id = '') {
   setPlaying(false);
   useDesigner.setState({ id });
 }
-type DraftProp = HardwareProfile & { design: PropDesign };
+// Both kinds share one canvas. Only a plan may leave its hardware unknown.
+type DraftProp = Omit<HardwareProfile, 'ledCount' | 'ledType' | 'colorOrder' | 'design'> &
+  Pick<PropPlan, 'ledCount' | 'ledType' | 'colorOrder'> & { kind: 'profile' | 'plan'; design: PropDesign };
+function planDraft({ points, parts, ...plan }: PropPlan): DraftProp {
+  return { ...plan, kind: 'plan', design: { points, parts } };
+}
+function toPlan({ kind: _, design, ...plan }: DraftProp): PropPlan {
+  return { ...plan, name: plan.name.trim(), points: design.points, parts: design.parts };
+}
+const emptyPlan = (): PropPlan => ({
+  id: newId('plan'),
+  name: 'New plan',
+  points: [],
+  ledCount: null,
+  ledType: null,
+  colorOrder: null,
+  brightnessCap: 255,
+  parts: [],
+});
 function makeDraft(profile?: HardwareProfile): DraftProp {
   const base = profile ?? {
     id: newId('profile'),
@@ -38,16 +57,18 @@ function makeDraft(profile?: HardwareProfile): DraftProp {
   };
   return {
     ...base,
+    kind: 'profile',
     design: base.design ?? { points: routes.Staff, parts: [{ name: 'Strip', leds: base.ledCount }] },
   };
 }
 export function PropDesigner() {
   const id = useDesigner((s) => s.id);
-  const profiles = useEditor((s) => s.show.profiles);
+  const { profiles, plans } = useEditor((s) => s.show);
   if (id === undefined) return null;
+  const plan = plans.find((p) => p.id === id);
   return (
     <Designer
-      initial={makeDraft(profiles.find((p) => p.id === id) ?? profiles[0])}
+      initial={plan ? planDraft(plan) : makeDraft(profiles.find((p) => p.id === id) ?? profiles[0])}
       close={() => useDesigner.setState({ id: undefined })}
     />
   );
@@ -85,20 +106,23 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
     parts = p.design.parts;
   const selected = Math.min(point, Math.max(0, points.length - 1));
   const partIndex = Math.min(part, parts.length - 1);
+  const planning = p.kind === 'plan';
+  const saved: { id: string; name: string }[] = planning ? show.plans : show.profiles;
+  const missing = planning ? unresolvedPlan(toPlan(p)) : [];
   const linked = show.performers.filter((person) => person.profileId === p.id).length;
-  const existing = show.profiles.some((h) => h.id === p.id);
+  const existing = saved.some((h) => h.id === p.id);
   const modified = p !== base || !!group || !existing;
   const layout = useMemo(() => profileSteps(parts).slice(0, 1), [parts]);
   const partNames = parts.map((s) => s.name.trim().toLowerCase());
   const issue = !p.name.trim()
-    ? 'Name the profile.'
-    : show.profiles.some((h) => h.id !== p.id && h.name.toLowerCase() === p.name.trim().toLowerCase())
-      ? 'Choose a unique profile name.'
-      : !routeLength(points).at(-1)
+    ? 'Name the ' + p.kind + '.'
+    : saved.some((h) => h.id !== p.id && h.name.toLowerCase() === p.name.trim().toLowerCase())
+      ? 'Choose a unique ' + p.kind + ' name.'
+      : !planning && !routeLength(points).at(-1)
         ? 'Draw at least two distinct points.'
         : partNames.includes('') || new Set(partNames).size !== parts.length
           ? 'Give each part a unique name.'
-          : !profileSchema.safeParse(p).success
+          : !(planning ? planSchema.safeParse(toPlan(p)) : profileSchema.safeParse(p)).success
             ? 'Check the hardware settings and path.'
             : '';
   function reset(next: DraftProp) {
@@ -126,13 +150,27 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
   function path(next: RoutePoint[]) {
     change({ ...p, design: { ...p.design, points: next } });
   }
-  function copy(source: HardwareProfile) {
+  function copy(source: DraftProp) {
     const name = source.name;
+    const names = source.kind === 'plan' ? show.plans : show.profiles;
     let candidate = name,
       n = 2;
-    while (show.profiles.some((h) => h.name.toLowerCase() === candidate.toLowerCase()))
-      candidate = name + ' ' + n++;
-    reset(makeDraft({ ...source, id: newId('profile'), name: candidate }));
+    while (names.some((h) => h.name.toLowerCase() === candidate.toLowerCase())) candidate = name + ' ' + n++;
+    reset({ ...source, id: newId(source.kind), name: candidate });
+  }
+  function createProfile() {
+    if (issue || missing.length) return;
+    const plan = planSchema.parse(toPlan(p));
+    if (p !== base || !existing) edit('Save prop plan', (d) => savePlan(d, plan));
+    copy(makeDraft(planProfile(plan, plan.id)));
+    notify('The plan is saved. Choose who uses this new profile, then save it.');
+  }
+  function deletePlan() {
+    edit('Delete prop plan', (d) => {
+      d.plans = d.plans.filter((plan) => plan.id !== p.id);
+    });
+    close();
+    toast('Deleted ' + base.name + '. Ctrl+Z to undo.');
   }
   function libraryEdit(save: boolean) {
     try {
@@ -148,8 +186,24 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
       notify('Could not update this device’s profile library. You can still save to the project.');
     }
   }
+  function resize(ledCount: number | null) {
+    const parts =
+      ledCount === null
+        ? []
+        : p.design.parts.length
+          ? resizeParts(p.design.parts, ledCount)
+          : [{ name: 'Strip', leds: ledCount }];
+    change({ ...p, ledCount, design: { points, parts } });
+  }
   function apply() {
     if (issue) return;
+    if (planning) {
+      const plan = planSchema.parse(toPlan(p));
+      edit('Save prop plan', (d) => savePlan(d, plan));
+      close();
+      toast('Saved ' + plan.name + ' as a plan. Ctrl+Z to undo.');
+      return;
+    }
     const saved = { ...profileSchema.parse(p), name: p.name.trim() };
     edit('Save prop design', (d) => {
       const i = d.profiles.findIndex((h) => h.id === saved.id);
@@ -161,7 +215,6 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
     close();
     toast('Saved ' + saved.name + ' to this show. Ctrl+Z to undo.');
   }
-  const selectedProfile = existing ? p.id : '';
   return (
     <dialog
       className="propDesigner"
@@ -176,23 +229,49 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
       <div className="title between">
         <h2>Prop designer</h2>
         <select
-          aria-label="Project profile"
-          value={selectedProfile}
+          aria-label="Project profile or plan"
+          value={existing ? p.id : ''}
           onChange={(e) => {
+            const plan = show.plans.find((h) => h.id === e.target.value);
             const next = show.profiles.find((h) => h.id === e.target.value);
-            if (next) guard(() => reset(makeDraft(next)));
+            if (plan) guard(() => reset(planDraft(plan)));
+            else if (next) guard(() => reset(makeDraft(next)));
           }}
         >
-          {!existing && <option value="">Unsaved profile</option>}
-          {show.profiles.map((h) => (
-            <option key={h.id} value={h.id}>
-              {h.name} · {h.ledCount} LEDs
-            </option>
-          ))}
+          {!existing && <option value="">Unsaved {p.kind}</option>}
+          <optgroup label="Hardware profiles">
+            {show.profiles.map((h) => (
+              <option key={h.id} value={h.id}>
+                {h.name} · {h.ledCount} LEDs
+              </option>
+            ))}
+          </optgroup>
+          {!!show.plans.length && (
+            <optgroup label="Plans">
+              {show.plans.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name} · {h.ledCount === null ? 'LED count unknown' : h.ledCount + ' LEDs planned'}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
         <button className="soft" onClick={() => guard(() => copy(makeDraft()))}>
           <Plus />
           New
+        </button>
+        <button
+          className="soft"
+          title="Draw a prop before its strip is installed"
+          onClick={() =>
+            guard(() => {
+              copy(planDraft(emptyPlan()));
+              pen(true);
+            })
+          }
+        >
+          <Plus />
+          New plan
         </button>
         <button className="soft" onClick={() => copy(p)}>
           <Copy />
@@ -234,7 +313,12 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
               <label>
                 <input type="checkbox" checked={snap} onChange={(e) => grid(e.target.checked)} /> Snap
               </label>
-              <button className={testing ? 'active' : 'soft'} onClick={() => test(!testing)}>
+              <button
+                className={testing ? 'active' : 'soft'}
+                disabled={p.ledCount === null}
+                title={p.ledCount === null ? 'Enter an LED count to test the chase' : undefined}
+                onClick={() => test(!testing)}
+              >
                 {testing ? 'Stop test' : 'Test chase'}
               </button>
             </div>
@@ -277,7 +361,7 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
           />
           <div className="between">
             <span>
-              {points.length} points · {p.ledCount} LEDs
+              {points.length} points · {p.ledCount === null ? 'LED count unknown' : p.ledCount + ' LEDs'}
             </span>
             <div className="inline">
               <Btn title="Mirror route" onClick={() => path(points.map((v) => ({ ...v, x: 480 - v.x })))}>
@@ -305,38 +389,42 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
               ? 'Click to draw the LED path in wiring order. Choose Finish when done.'
               : 'Drag a point to move it. Click a line to add a bend. LED 1 marks the data input.'}
           </p>
-          <StripLayout
-            steps={layout}
-            selected={0}
-            part={partIndex}
-            focus={focus}
-            leds={p.ledCount}
-            change={(next) => {
-              const parts = next[0]!.segments?.map(({ name, leds }) => ({ name, leds })) ?? [
-                { name: 'Strip', leds: p.ledCount },
-              ];
-              change({ ...p, design: { ...p.design, parts } });
-            }}
-          />
+          {p.ledCount !== null && (
+            <StripLayout
+              steps={layout}
+              selected={0}
+              part={partIndex}
+              focus={focus}
+              leds={p.ledCount}
+              change={(next) => {
+                const parts = next[0]!.segments?.map(({ name, leds }) => ({ name, leds })) ?? [
+                  { name: 'Strip', leds: p.ledCount! },
+                ];
+                change({ ...p, design: { ...p.design, parts } });
+              }}
+            />
+          )}
         </div>
         <div className="designOptions">
-          <h4>Profile · {linked} assigned</h4>
+          <h4>{planning ? 'Plan · not installed' : `Profile · ${linked} assigned`}</h4>
           <label>
-            Profile name
+            {planning ? 'Plan' : 'Profile'} name
             <input value={p.name} maxLength={80} onChange={(e) => change({ ...p, name: e.target.value })} />
           </label>
           <div className="two">
             <div>
               LED count
-              <Num
-                label="Profile LED count"
-                min={parts.length}
-                max={4096}
-                value={p.ledCount}
-                onValue={(ledCount) =>
-                  change({ ...p, ledCount, design: { points, parts: resizeParts(parts, ledCount) } })
-                }
-              />
+              {planning ? (
+                <PlannedCount value={p.ledCount} min={Math.max(1, parts.length)} change={resize} />
+              ) : (
+                <Num
+                  label="Profile LED count"
+                  min={parts.length}
+                  max={4096}
+                  value={p.ledCount!}
+                  onValue={resize}
+                />
+              )}
             </div>
             <div>
               Brightness cap
@@ -352,7 +440,11 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
           <div className="two">
             <label>
               LED type
-              <select value={p.ledType} onChange={(e) => change({ ...p, ledType: +e.target.value })}>
+              <select
+                value={p.ledType ?? ''}
+                onChange={(e) => change({ ...p, ledType: e.target.value ? +e.target.value : null })}
+              >
+                {planning && <option value="">Unknown</option>}
                 {LED_TYPES.map((t) => (
                   <option key={t.value} value={t.value}>
                     {t.label}
@@ -362,7 +454,11 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
             </label>
             <label>
               Color order
-              <select value={p.colorOrder} onChange={(e) => change({ ...p, colorOrder: +e.target.value })}>
+              <select
+                value={p.colorOrder ?? ''}
+                onChange={(e) => change({ ...p, colorOrder: e.target.value ? +e.target.value : null })}
+              >
+                {planning && <option value="">Unknown</option>}
                 {COLOR_ORDERS.map((c, i) => (
                   <option key={c} value={i}>
                     {c}
@@ -371,41 +467,62 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
               </select>
             </label>
           </div>
-          <label>
-            Assign on save
-            <select value={group} onChange={(e) => assign(e.target.value)}>
-              <option value="">Keep existing assignments</option>
-              {show.groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name} · {g.performerIds.length} performers
-                </option>
+          {planning ? (
+            <>
+              <p>
+                {missing.length
+                  ? 'Still needed: ' + missing.join(', ') + '. You can save the plan now and fill these in later.'
+                  : 'Everything needed for a profile is filled in. Check it against the build first.'}
+              </p>
+              <button className="wide soft" disabled={!!issue || !!missing.length} onClick={createProfile}>
+                Create profile from plan
+              </button>
+              <p>Plans stay out of show.bin. Earlier Studio versions cannot open a show that contains one.</p>
+              {existing && (
+                <button className="wide danger" onClick={deletePlan}>
+                  Delete plan
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <label>
+                Assign on save
+                <select value={group} onChange={(e) => assign(e.target.value)}>
+                  <option value="">Keep existing assignments</option>
+                  {show.groups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name} · {g.performerIds.length} performers
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {group && <p className="warning">Replaces the selected group’s hardware assignment.</p>}
+              <hr />
+              <h4>My profiles · this device</h4>
+              <button disabled={!!issue} className="wide soft" onClick={() => libraryEdit(true)}>
+                Save a library copy
+              </button>
+              <p>Open a copy in any show. Changes stay separate.</p>
+              {library.map((h) => (
+                <div key={h.id} className="between savedProp">
+                  <button title={'Use ' + h.name} onClick={() => guard(() => copy(makeDraft(h)))}>
+                    {h.name} · {h.ledCount}
+                  </button>
+                  <Btn title={'Remove ' + h.name} onClick={() => removing(h.id)}>
+                    <Trash2 />
+                  </Btn>
+                </div>
               ))}
-            </select>
-          </label>
-          {group && <p className="warning">Replaces the selected group’s hardware assignment.</p>}
-          <hr />
-          <h4>My profiles · this device</h4>
-          <button disabled={!!issue} className="wide soft" onClick={() => libraryEdit(true)}>
-            Save a library copy
-          </button>
-          <p>Open a copy in any show. Changes stay separate.</p>
-          {library.map((h) => (
-            <div key={h.id} className="between savedProp">
-              <button title={'Use ' + h.name} onClick={() => guard(() => copy(h))}>
-                {h.name} · {h.ledCount}
-              </button>
-              <Btn title={'Remove ' + h.name} onClick={() => removing(h.id)}>
-                <Trash2 />
-              </Btn>
-            </div>
-          ))}
-          {remove && (
-            <div className="between">
-              <button onClick={() => removing('')}>Cancel</button>
-              <button className="danger" onClick={() => libraryEdit(false)}>
-                Remove library copy
-              </button>
-            </div>
+              {remove && (
+                <div className="between">
+                  <button onClick={() => removing('')}>Cancel</button>
+                  <button className="danger" onClick={() => libraryEdit(false)}>
+                    Remove library copy
+                  </button>
+                </div>
+              )}
+            </>
           )}
           {note && <p role="status">{note}</p>}
         </div>
@@ -421,14 +538,56 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
           </>
         ) : (
           <>
-            <span>{issue || 'Shape and named parts are saved with the hardware profile.'}</span>
+            <span>
+              {issue ||
+                (planning
+                  ? 'Plans are kept in the show file. No receiver output until you create a profile.'
+                  : 'Shape and named parts are saved with the hardware profile.')}
+            </span>
             <button className="primary" disabled={!!issue} onClick={apply}>
-              Save profile
+              Save {p.kind}
             </button>
           </>
         )}
       </div>
     </dialog>
+  );
+}
+
+/** Blank means unknown. A number box would have to show a count nobody confirmed. */
+function PlannedCount({
+  value,
+  min,
+  change,
+}: {
+  value: number | null;
+  min: number;
+  change: (count: number | null) => void;
+}) {
+  const [text, input] = useState<string | null>(null);
+  return (
+    <label className="numBox">
+      <input
+        aria-label="Planned LED count"
+        type="number"
+        placeholder="Unknown"
+        min={min}
+        max={4096}
+        value={text ?? value ?? ''}
+        onChange={(e) => input(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+        onBlur={(e) => {
+          // Invalid text also reads as blank. Keep the last count in that case.
+          if (text !== null && !e.target.validity?.badInput) {
+            const next = text === '' ? null : Math.max(min, Math.min(4096, Math.round(+text)));
+            if (next !== value) change(next);
+          }
+          input(null);
+        }}
+      />
+    </label>
   );
 }
 
@@ -460,7 +619,7 @@ function RouteCanvas({
     const id = setInterval(() => advance((t) => (t + 0.014) % 1), 32);
     return () => clearInterval(id);
   }, [testing]);
-  const leds = useMemo(() => ledPositions(points, p.ledCount), [points, p.ledCount]);
+  const leds = useMemo(() => ledPositions(points, p.ledCount ?? 0), [points, p.ledCount]);
   const ends = useMemo(() => {
     let n = 0;
     return p.design.parts.map((a) => (n += a.leds));
@@ -497,7 +656,7 @@ function RouteCanvas({
           y1={points[i]!.y}
           x2={v.x}
           y2={v.y}
-          stroke="#243143"
+          stroke={p.ledCount === null ? '#4c6687' : '#243143'}
           strokeWidth="8"
           strokeLinecap="round"
           onPointerDown={(e) => {
