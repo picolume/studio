@@ -11,6 +11,7 @@ import { rehearsal, rehearsalArchive } from '../core/rehearsal';
 import { createHash } from 'node:crypto';
 import { initialFinale } from '../core/finale';
 import { savePlan } from '../core/plans';
+import { sketchDrawing } from '../core/drawing';
 import { createReview } from '../state/review';
 import { loadDocument, useEditor } from '../state/store';
 
@@ -46,10 +47,13 @@ function plannedShow() {
   savePlan(show, {
     id: 'arch',
     name: 'Arch',
-    points: [
-      { x: 100, y: 280 },
-      { x: 100, y: 100 },
-    ],
+    drawing: sketchDrawing(
+      [
+        { x: 100, y: 280 },
+        { x: 100, y: 100 },
+      ],
+      'sketch',
+    ),
     ledCount: null,
     ledType: null,
     colorOrder: null,

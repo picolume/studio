@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { EFFECTS } from './effects';
 import { RECEIVER_MAX_EVENTS } from './compile';
-import { CUE_SLOTS, MAX_PROP_ID, SCHEMA_VERSION, curves, type Show } from './model';
+import { CUE_SLOTS, LENGTH_UNITS, MAX_PROP_ID, SCHEMA_VERSION, curves, type Show } from './model';
+import { MAX_CORNERS, MAX_CURVE, MAX_POSITION, MIN_LENGTH, sketchDrawing, straightLength } from './drawing';
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a #RRGGBB color');
 const id = z.string().min(1);
@@ -54,13 +55,64 @@ export const profileSchema = z
     (p) => !p.design || p.design.parts.reduce((n, v) => n + v.leds, 0) === p.ledCount,
     'part lengths must cover the strip',
   );
+const position = z.number().min(-MAX_POSITION).max(MAX_POSITION);
+const sectionName = z.string().trim().min(1).max(32);
+const size = z.number().min(MIN_LENGTH).max(MAX_POSITION);
+const angle = z.number().min(-360).max(360);
+const planPiece = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('line'),
+      id,
+      closed: z.boolean(),
+      corners: z
+        .array(z.object({ x: position, y: position, fixed: z.boolean() }).strict())
+        .min(1)
+        .max(MAX_CORNERS - 1),
+      sections: z.array(
+        z
+          .object({ name: sectionName, curve: z.number().min(-MAX_CURVE).max(MAX_CURVE), locked: z.boolean() })
+          .strict(),
+      ),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('oval'),
+      id,
+      name: sectionName,
+      x: position,
+      y: position,
+      width: size,
+      height: size,
+      rotation: angle,
+      start: angle,
+      clockwise: z.boolean(),
+    })
+    .strict(),
+]);
+const drawing = z
+  .object({ unit: z.enum(LENGTH_UNITS), pieces: z.array(planPiece).max(32) })
+  .strict()
+  .superRefine(({ pieces }, ctx) => {
+    if (new Set(pieces.map((p) => p.id)).size !== pieces.length)
+      ctx.addIssue({ code: 'custom', message: 'duplicate piece IDs' });
+    pieces.forEach((p, i) => {
+      if (p.kind !== 'line') return;
+      const count = p.corners.length - (p.closed ? 0 : 1);
+      if (p.sections.length !== count || (p.closed && count < 3))
+        ctx.addIssue({ code: 'custom', path: ['pieces', i], message: 'sections do not match the corners' });
+      else if (p.sections.some((_, k) => straightLength(p, k) < MIN_LENGTH / 2))
+        ctx.addIssue({ code: 'custom', path: ['pieces', i], message: 'a section has no length' });
+    });
+  });
 // Strict, unlike the rest of the show. A field this build cannot keep must block
 // opening instead of disappearing on the next save.
 export const planSchema = z
   .object({
     id,
     name: z.string().trim().min(1).max(80),
-    points: z.array(routePoint.strict()).max(128),
+    drawing,
     ledCount: z.number().int().min(1).max(4096).nullable(),
     ledType: z.number().int().min(0).max(255).nullable(),
     colorOrder: z.number().int().min(0).max(255).nullable(),
@@ -249,9 +301,28 @@ export const showSchema = z
     }
   });
 
+/** Development builds of format 3 kept a plan's canvas points. Later ones measure the drawing. */
+function measurePlans(data: { plans?: unknown }) {
+  if (!Array.isArray(data.plans)) return data;
+  return {
+    ...data,
+    plans: data.plans.map((plan: unknown) => {
+      const old = z
+        .object({ points: z.array(routePoint.strict()).max(128), drawing: z.undefined() })
+        .passthrough()
+        .safeParse(plan);
+      if (!old.success) return plan;
+      const { points, drawing: _, ...rest } = old.data;
+      return { ...rest, drawing: sketchDrawing(points, 'sketch') };
+    }),
+  };
+}
+
 /** Upgrades older documents in memory. The source file changes only when someone saves. */
 function migrate(data: unknown): unknown {
-  if ((data as { schemaVersion?: unknown } | null)?.schemaVersion !== 2) return data;
+  const version = (data as { schemaVersion?: unknown } | null)?.schemaVersion;
+  if (version === 3) return measurePlans(data as { plans?: unknown });
+  if (version !== 2) return data;
   // Format 2 has no plans. Dropping them here would hide a mislabeled file.
   if (Object.hasOwn(data as object, 'plans'))
     throw new Error('The show file is damaged: format 2 cannot contain prop plans.');
@@ -272,7 +343,12 @@ export function parseShow(json: string): Show {
   }
   const r = showSchema.safeParse(migrate(data));
   if (!r.success) {
-    if (r.error.issues.some((i) => i.code === 'unrecognized_keys' && i.path[0] === 'plans'))
+    if (
+      r.error.issues.some(
+        (i) =>
+          (i.code === 'unrecognized_keys' || i.code === 'invalid_union_discriminator') && i.path[0] === 'plans',
+      )
+    )
       throw new Error('This show has prop plan details from a newer Studio. Update Studio to open it.');
     const first = r.error.issues.slice(0, 3).map((i) => `${i.path.join('.') || 'show'}: ${i.message}`);
     throw new Error(`The show file is damaged: ${first.join('; ')}`);

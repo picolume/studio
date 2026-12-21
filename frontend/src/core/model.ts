@@ -59,12 +59,54 @@ export interface HardwareProfile {
   brightnessCap: number;
 }
 
+export const LENGTH_UNITS = ['in', 'ft', 'cm', 'mm'] as const;
+export type LengthUnit = (typeof LENGTH_UNITS)[number];
+
+/** Millimeters as the audience sees the prop. x grows to the right and y grows up. */
+export interface PlanCorner extends RoutePoint {
+  /** Stays in place while other dimensions change. */
+  fixed: boolean;
+}
+export interface PlanSection {
+  name: string;
+  /** Degrees turned along the section. Zero is straight. Positive turns left in travel order. */
+  curve: number;
+  /** The length along the section was entered or confirmed. Otherwise it is only drawn. */
+  locked: boolean;
+}
+/** Section i runs from corner i to the next. A closed line has one more, back to the start. */
+export interface PlanLine {
+  kind: 'line';
+  id: Id;
+  closed: boolean;
+  corners: PlanCorner[];
+  sections: PlanSection[];
+}
+export interface PlanOval extends RoutePoint {
+  kind: 'oval';
+  id: Id;
+  name: string;
+  width: number;
+  height: number;
+  /** Degrees, counterclockwise from the audience. */
+  rotation: number;
+  /** Where the path starts, in degrees counterclockwise from the right side. */
+  start: number;
+  clockwise: boolean;
+}
+export type PlanPiece = PlanLine | PlanOval;
+export interface PlanDrawing {
+  /** Display only. Changing it never resizes the drawing. */
+  unit: LengthUnit;
+  pieces: PlanPiece[];
+}
+
 /** A prop drawn before installation. Null means nobody has confirmed the value. */
 export interface PropPlan {
   id: Id;
   name: string;
-  /** Same canvas coordinates as PropDesign. May be empty while planning. */
-  points: RoutePoint[];
+  /** May be empty while planning. */
+  drawing: PlanDrawing;
   ledCount: number | null;
   ledType: number | null;
   colorOrder: number | null;

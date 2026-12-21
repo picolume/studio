@@ -15,7 +15,17 @@ This is a proposed walkthrough for a first volunteer session. Only the next sect
 
 **Before installation**, choose **New plan** instead of **New**. The LED count, type and color order stay **Unknown** until you enter them. A saved plan is never assigned or exported. **Create profile from plan** becomes available once every value is known.
 
-This gives an approximate drawing and an address list. Studio distributes LEDs by distance along one path. A bend cannot hold a specific address when other lines change length. Naming a range “Keep dark” does not enforce a blackout. The current designer has no reference image layer, dimension entry or separate rear view. The built-in assistant can edit named ranges on an existing profile and optionally use a preset route.
+A plan is drawn to size:
+
+- **Draw** by clicking, or enter a length in **Next section** and choose a direction. Lengths such as `36`, `3 ft 2 in` and `914 mm` all work.
+- Select a section to change its name, length, direction or curve. Entering a length locks it. **≈** marks a length that is only drawn.
+- Select a corner to enter its position or fix it in place. If a change would break a lock, Studio leaves the drawing alone and offers the locks you can release.
+- **Close shape** makes a loop. **Add oval** makes a ring. **Mirror and join** continues one path down the other side. **Mirror copy** makes a separate piece.
+- **Trace a photo or drawing** places a picture under the drawing. **Set scale** sizes it from one known distance. The picture stays in the open window and is not saved or sent. Add it again after reopening Studio.
+
+A plan with separate pieces can be saved, but it cannot become a profile yet. Studio does not record how the pieces connect.
+
+A hardware profile gives an approximate drawing and an address list. Studio distributes LEDs by distance along one path. A bend cannot hold a specific address when other lines change length. Naming a range “Keep dark” does not enforce a blackout. Profiles have no reference picture or dimension entry, and neither profiles nor plans have a separate rear view. The built-in assistant can edit named ranges on an existing profile and optionally use a preset route.
 
 ## Proposed first session
 

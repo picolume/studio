@@ -52,7 +52,7 @@ it('recovers an unfinished plan and returns to format 2 once no plans remain', a
       savePlan(d, {
         id: 'plan',
         name: 'Arch',
-        points: [],
+        drawing: { unit: 'in', pieces: [] },
         ledCount: null,
         ledType: null,
         colorOrder: null,

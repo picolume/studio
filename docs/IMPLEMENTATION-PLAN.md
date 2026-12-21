@@ -4,7 +4,7 @@
 
 **First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
 
-**1A through 1D and 2A are implemented locally. The 1D volunteer trial is pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+**1A through 1D, 2A and 2B are implemented locally. The 1D volunteer trial is pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
 
 ## Delivery sequence
 
@@ -82,6 +82,8 @@
 
 **2A project format.** Format 3 adds prop plans. Studio writes it only while a show contains a plan and otherwise keeps writing format 2. Format 2 builds discard fields they do not recognize, so they must refuse a show with a plan. Plan fields are checked strictly for the same reason. Later milestones that add plan fields will be refused by a 2A build instead of being dropped. See [how to verify 2A](#verify-milestone-2a).
 
+**2B measured drawings.** A plan stores corners in millimeters from an audience-view origin, with y upward. The unit setting changes only what is displayed. Entering a length locks it. Later corners then move as one unit, and a closed shape changes an unlocked side to stay closed. An edit that would break a lock or move a fixed corner is refused and names what to release. Reference pictures stay in memory and are never written to the show. Plans saved by a 2A build open at an assumed 0.1 inch per canvas unit with every length marked as drawn. The format number stays 3, and a 2A build refuses a 2B plan. A plan with several pieces cannot become a profile until 2C records how they connect. See [how to verify 2B](#verify-milestone-2b).
+
 **Failure drill.** Assign a shorter or reversed build. Show the affected sequences and unresolved targets. Keep the other builds and prior assignments intact on cancel. Verify the light map in the designer, sequence and detailed test views.
 
 ## Phase 3 · Custom effects and comparison
@@ -157,4 +159,12 @@ Enter 48 LEDs, a type and a color order, then choose **Create profile from plan*
 
 The [plan tests](../frontend/src/core/plans.test.ts) cover the format 2 upgrade, identical receiver bytes, refused files and unresolved values. The [designer tests](../frontend/src/ui/propDesigner.test.ts) click the real controls. The [archive tests](../frontend/src/platform/webFiles.test.ts) save, reopen and pack a planned show with its music. The [desktop tests](../app_recovery_test.go) check saving, recovery, the backup of the format 2 original and a refused file.
 
-Plans are drawn on the existing canvas and have no physical dimensions yet. Units, locked lengths and reference images belong to 2B.
+## Verify milestone 2B
+
+1. Choose **New plan**. Enter 36 in **Next section** and choose **Up**. Enter 24 and choose **Right**, then 36 and **Down**. Choose **Finish**. The path should read 96 in with an unknown LED count.
+2. Select the 24 inch section and enter 26 for **Length**. The right leg should move over and stay 36 inches.
+3. Select the last corner and choose **Fix in place**. Change the 26 inch section again. Studio should refuse, keep the drawing and offer to release corner 4.
+4. Drag the purple handle to curve the top. Its locked length should not change. Undo should restore each step.
+5. Choose **Trace a photo or drawing**, then **Set scale**. Click two points and enter the distance between them. Trace over the picture, then choose **Remove picture**. Save the plan and the show, then reopen it. The drawing should be unchanged and the file should contain no picture.
+
+The [geometry tests](../frontend/src/core/drawing.test.ts) cover typed lengths, locks, curves, closed shapes, mirroring and a long run of random edits that must never break a lock. The [plan tests](../frontend/src/core/plans.test.ts) cover the upgrade from 2A and refused files. The [designer tests](../frontend/src/ui/propDesigner.test.ts) click the real controls and check that a picture never reaches the saved show.

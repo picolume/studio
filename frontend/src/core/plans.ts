@@ -1,3 +1,4 @@
+import { canvasRoute, drawnPieces } from './drawing';
 import type { HardwareProfile, PropPlan, Show } from './model';
 
 /**
@@ -6,9 +7,11 @@ import type { HardwareProfile, PropPlan, Show } from './model';
  * cannot reach a receiver as a guess.
  */
 export function unresolvedPlan(plan: Omit<PropPlan, 'id' | 'name'>): string[] {
-  const [first, ...rest] = plan.points;
+  const pieces = drawnPieces(plan.drawing);
   const missing: string[] = [];
-  if (!first || !rest.some((p) => p.x !== first.x || p.y !== first.y)) missing.push('route');
+  if (!pieces.length) missing.push('route');
+  // Order, gaps and dark runs between pieces belong to the installation map.
+  else if (pieces.length > 1) missing.push('connection between pieces');
   if (plan.ledCount === null) missing.push('LED count');
   if (plan.ledType === null) missing.push('LED type');
   if (plan.colorOrder === null) missing.push('color order');
@@ -28,7 +31,7 @@ export function planProfile(plan: PropPlan, id: string, name = plan.name): Hardw
     ledType,
     colorOrder,
     brightnessCap,
-    design: structuredClone({ points: plan.points, parts: plan.parts }),
+    design: { points: canvasRoute(plan.drawing), parts: structuredClone(plan.parts) },
   };
 }
 

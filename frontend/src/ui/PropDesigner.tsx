@@ -13,12 +13,15 @@ import {
   routeLength,
   resizeParts,
 } from '../core/props';
-import type { HardwareProfile, PropDesign, PropPlan, RoutePoint } from '../core/model';
+import type { HardwareProfile, PlanDrawing, PropDesign, PropPlan, RoutePoint } from '../core/model';
 import { planProfile, savePlan, unresolvedPlan } from '../core/plans';
 import { planSchema, profileSchema } from '../core/schema';
 import { edit, toast, useEditor } from '../state/store';
 import { setPlaying } from '../state/commands';
 import { Btn, Num, drag } from './kit';
+import { drawnPieces } from '../core/drawing';
+import { PlanEditor } from './PlanEditor';
+import { setReference } from './planReference';
 import { StripLayout } from './StripLayout';
 import './designer.css';
 
@@ -29,17 +32,22 @@ export function openDesigner(id = '') {
 }
 // Both kinds share one canvas. Only a plan may leave its hardware unknown.
 type DraftProp = Omit<HardwareProfile, 'ledCount' | 'ledType' | 'colorOrder' | 'design'> &
-  Pick<PropPlan, 'ledCount' | 'ledType' | 'colorOrder'> & { kind: 'profile' | 'plan'; design: PropDesign };
-function planDraft({ points, parts, ...plan }: PropPlan): DraftProp {
-  return { ...plan, kind: 'plan', design: { points, parts } };
+  Pick<PropPlan, 'ledCount' | 'ledType' | 'colorOrder'> & {
+    kind: 'profile' | 'plan';
+    /** A plan leaves these points empty and measures its drawing instead. */
+    design: PropDesign;
+    drawing: PlanDrawing;
+  };
+function planDraft({ parts, ...plan }: PropPlan): DraftProp {
+  return { ...plan, kind: 'plan', design: { points: [], parts } };
 }
 function toPlan({ kind: _, design, ...plan }: DraftProp): PropPlan {
-  return { ...plan, name: plan.name.trim(), points: design.points, parts: design.parts };
+  return { ...plan, name: plan.name.trim(), parts: design.parts };
 }
 const emptyPlan = (): PropPlan => ({
   id: newId('plan'),
   name: 'New plan',
-  points: [],
+  drawing: { unit: 'in', pieces: [] },
   ledCount: null,
   ledType: null,
   colorOrder: null,
@@ -58,6 +66,7 @@ function makeDraft(profile?: HardwareProfile): DraftProp {
   return {
     ...base,
     kind: 'profile',
+    drawing: { unit: 'in', pieces: [] },
     design: base.design ?? { points: routes.Staff, parts: [{ name: 'Strip', leds: base.ledCount }] },
   };
 }
@@ -169,6 +178,7 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
     edit('Delete prop plan', (d) => {
       d.plans = d.plans.filter((plan) => plan.id !== p.id);
     });
+    setReference(p.id, undefined);
     close();
     toast('Deleted ' + base.name + '. Ctrl+Z to undo.');
   }
@@ -263,12 +273,7 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
         <button
           className="soft"
           title="Draw a prop before its strip is installed"
-          onClick={() =>
-            guard(() => {
-              copy(planDraft(emptyPlan()));
-              pen(true);
-            })
-          }
+          onClick={() => guard(() => copy(planDraft(emptyPlan())))}
         >
           <Plus />
           New plan
@@ -284,7 +289,7 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
       <div className="designerBody">
         <div className="designCanvas">
           <div className="between">
-            <h4>LED route</h4>
+            <h4>{planning ? 'Audience view' : 'LED route'}</h4>
             <div className="inline">
               <Btn
                 title="Undo design"
@@ -315,7 +320,7 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
               </label>
               <button
                 className={testing ? 'active' : 'soft'}
-                disabled={p.ledCount === null}
+                disabled={p.ledCount === null || (planning && drawnPieces(p.drawing).length !== 1)}
                 title={p.ledCount === null ? 'Enter an LED count to test the chase' : undefined}
                 onClick={() => test(!testing)}
               >
@@ -323,72 +328,88 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
               </button>
             </div>
           </div>
-          <div className="routePresets">
-            {Object.entries(routes).map(([name, route]) => (
-              <button
-                key={name}
-                onClick={() => {
-                  path(route);
-                  pick(0);
-                  pen(false);
-                }}
-              >
-                {name}
-              </button>
-            ))}
-            <button
-              className={draw ? 'active' : 'soft'}
-              onClick={() => {
-                if (!draw) {
-                  path([]);
-                  pick(0);
-                }
-                pen(!draw);
-              }}
-            >
-              {draw ? 'Finish' : 'Draw'}
-            </button>
-          </div>
-          <RouteCanvas
-            p={p}
-            selected={selected}
-            pick={pick}
-            snap={snap}
-            draw={draw}
-            testing={testing}
-            part={partIndex}
-            update={path}
-          />
-          <div className="between">
-            <span>
-              {points.length} points · {p.ledCount === null ? 'LED count unknown' : p.ledCount + ' LEDs'}
-            </span>
-            <div className="inline">
-              <Btn title="Mirror route" onClick={() => path(points.map((v) => ({ ...v, x: 480 - v.x })))}>
-                <FlipHorizontal />
-              </Btn>
-              <button
-                onClick={() => {
-                  path([...points].reverse());
-                  pick(Math.max(0, points.length - 1 - selected));
-                }}
-              >
-                Reverse path
-              </button>
-              <Btn
-                title="Delete selected point"
-                disabled={!points.length}
-                onClick={() => path(points.filter((_, i) => i !== selected))}
-              >
-                <Trash2 />
-              </Btn>
-            </div>
-          </div>
-          <p>
-            {draw
-              ? 'Click to draw the LED path in wiring order. Choose Finish when done.'
-              : 'Drag a point to move it. Click a line to add a bend. LED 1 marks the data input.'}
-          </p>
+          {planning ? (
+            <PlanEditor
+              key={p.id}
+              planId={p.id}
+              drawing={p.drawing}
+              change={(drawing) => change({ ...p, drawing })}
+              leds={p.ledCount}
+              parts={parts}
+              part={partIndex}
+              snap={snap}
+              testing={testing && p.ledCount !== null}
+            />
+          ) : (
+            <>
+              <div className="routePresets">
+                {Object.entries(routes).map(([name, route]) => (
+                  <button
+                    key={name}
+                    onClick={() => {
+                      path(route);
+                      pick(0);
+                      pen(false);
+                    }}
+                  >
+                    {name}
+                  </button>
+                ))}
+                <button
+                  className={draw ? 'active' : 'soft'}
+                  onClick={() => {
+                    if (!draw) {
+                      path([]);
+                      pick(0);
+                    }
+                    pen(!draw);
+                  }}
+                >
+                  {draw ? 'Finish' : 'Draw'}
+                </button>
+              </div>
+              <RouteCanvas
+                p={p}
+                selected={selected}
+                pick={pick}
+                snap={snap}
+                draw={draw}
+                testing={testing}
+                part={partIndex}
+                update={path}
+              />
+              <div className="between">
+                <span>
+                  {points.length} points · {p.ledCount} LEDs
+                </span>
+                <div className="inline">
+                  <Btn title="Mirror route" onClick={() => path(points.map((v) => ({ ...v, x: 480 - v.x })))}>
+                    <FlipHorizontal />
+                  </Btn>
+                  <button
+                    onClick={() => {
+                      path([...points].reverse());
+                      pick(Math.max(0, points.length - 1 - selected));
+                    }}
+                  >
+                    Reverse path
+                  </button>
+                  <Btn
+                    title="Delete selected point"
+                    disabled={!points.length}
+                    onClick={() => path(points.filter((_, i) => i !== selected))}
+                  >
+                    <Trash2 />
+                  </Btn>
+                </div>
+              </div>
+              <p>
+                {draw
+                  ? 'Click to draw the LED path in wiring order. Choose Finish when done.'
+                  : 'Drag a point to move it. Click a line to add a bend. LED 1 marks the data input.'}
+              </p>
+            </>
+          )}
           {p.ledCount !== null && (
             <StripLayout
               steps={layout}
@@ -656,7 +677,7 @@ function RouteCanvas({
           y1={points[i]!.y}
           x2={v.x}
           y2={v.y}
-          stroke={p.ledCount === null ? '#4c6687' : '#243143'}
+          stroke="#243143"
           strokeWidth="8"
           strokeLinecap="round"
           onPointerDown={(e) => {

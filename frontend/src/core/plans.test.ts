@@ -1,21 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { showBinary } from './binary';
 import { compileShow, exportReadiness } from './compile';
-import type { PropPlan, Show } from './model';
+import { sketchDrawing } from './drawing';
+import type { PropPlan, RoutePoint, Show } from './model';
 import { planProfile, savePlan, unresolvedPlan } from './plans';
 import { planProposal } from './proposals';
 import { parseShow, serializeShow } from './schema';
 import { afterglow, designerShow, lightCheck, openingShow, staffShow } from './studio';
 
+const points: RoutePoint[] = [
+  { x: 100, y: 280 },
+  { x: 100, y: 100 },
+  { x: 220, y: 100 },
+  { x: 220, y: 280 },
+];
 const sketch = (): PropPlan => ({
   id: 'arch',
   name: 'Arch',
-  points: [
-    { x: 100, y: 280 },
-    { x: 100, y: 100 },
-    { x: 220, y: 100 },
-    { x: 220, y: 280 },
-  ],
+  drawing: sketchDrawing(points, 'sketch'),
   ledCount: null,
   ledType: null,
   colorOrder: null,
@@ -69,8 +71,28 @@ describe('project format', () => {
     expect(() => parseShow(JSON.stringify({ ...data, schemaVersion: 4 }))).toThrow(/newer Studio \(format 4\)/);
     expect(() => parseShow(JSON.stringify({ ...data, schemaVersion: 2 }))).toThrow(/format 2 cannot contain/);
     expect(() => parseShow(JSON.stringify({ ...data, schemaVersion: 1 }))).toThrow(/damaged/);
-    data.plans[0].unit = 'in';
-    expect(() => parseShow(JSON.stringify(data))).toThrow(/plan details from a newer Studio/);
+    for (const change of [
+      (plan: any) => (plan.spacing = 50),
+      (plan: any) => (plan.drawing.pieces[0].face = 'back'),
+      (plan: any) => (plan.drawing.pieces[0].kind = 'freehand'),
+    ]) {
+      const next = structuredClone(data);
+      change(next.plans[0]);
+      expect(() => parseShow(JSON.stringify(next))).toThrow(/plan details from a newer Studio/);
+    }
+  });
+
+  it('measures a plan saved on the milestone 2A canvas and marks every length as drawn', () => {
+    const data = JSON.parse(serializeShow(planned()));
+    const { drawing: _, ...old } = data.plans[0];
+    data.plans[0] = { ...old, points };
+    const opened = parseShow(JSON.stringify(data));
+    expect(opened.plans).toEqual([sketch()]);
+    const [piece] = opened.plans[0]!.drawing.pieces;
+    expect(piece).toMatchObject({ kind: 'line', closed: false });
+    expect(piece!.kind === 'line' && piece!.sections.every((s) => !s.locked)).toBe(true);
+    data.plans[0].points = [];
+    expect(parseShow(JSON.stringify(data)).plans[0]!.drawing.pieces).toEqual([]);
   });
 
   it.each<[string, Partial<PropPlan>]>([
@@ -79,6 +101,26 @@ describe('project format', () => {
     ['parts that miss lights', { ledCount: 48, parts: [{ name: 'Left', leds: 47 }] }],
     ['an ID shared with a profile', { id: 'std' }],
     ['a zero count', { ledCount: 0 }],
+    [
+      'a line missing a section',
+      {
+        drawing: {
+          unit: 'in',
+          pieces: [
+            {
+              kind: 'line',
+              id: 'a',
+              closed: false,
+              corners: [
+                { x: 0, y: 0, fixed: false },
+                { x: 9, y: 0, fixed: false },
+              ],
+              sections: [],
+            },
+          ],
+        },
+      },
+    ],
   ])('rejects %s', (_, change) => {
     expect(() => parseShow(serializeShow(planned({ ...sketch(), ...change })))).toThrow(/damaged.*plans/);
   });
@@ -86,9 +128,17 @@ describe('project format', () => {
 
 describe('unresolved plans', () => {
   it('lists every open question and never fills one in', () => {
-    expect(unresolvedPlan({ ...sketch(), points: [] })).toEqual(['route', 'LED count', 'LED type', 'color order']);
+    expect(unresolvedPlan({ ...sketch(), drawing: { unit: 'in', pieces: [] } })).toEqual([
+      'route',
+      'LED count',
+      'LED type',
+      'color order',
+    ]);
     expect(unresolvedPlan(sketch())).toEqual(['LED count', 'LED type', 'color order']);
     expect(unresolvedPlan(resolved())).toEqual([]);
+    const { drawing } = resolved();
+    const apart = { ...drawing, pieces: [drawing.pieces[0]!, { ...drawing.pieces[0]!, id: 'other' }] };
+    expect(unresolvedPlan({ ...resolved(), drawing: apart })).toEqual(['connection between pieces']);
     for (const key of ['ledCount', 'ledType', 'colorOrder'] as const)
       expect(() => planProfile({ ...resolved(), [key]: null }, 'new')).toThrow(/Resolve/);
   });
