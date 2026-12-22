@@ -47,10 +47,10 @@ func main() {
 func studioOptions(app *App) *options.App {
 	return &options.App{
 		Title:            "PicoLume Studio",
-		Width:            1440,
-		Height:           900,
-		MinWidth:         1024,
-		MinHeight:        640,
+		Width:            windowWidth,
+		Height:           windowHeight,
+		MinWidth:         windowMinWidth,
+		MinHeight:        windowMinHeight,
 		AssetServer:      &assetserver.Options{Assets: assets, Middleware: app.audio.Middleware},
 		BackgroundColour: &options.RGBA{R: 18, G: 23, B: 32, A: 1},
 		OnBeforeClose:    app.beforeClose,

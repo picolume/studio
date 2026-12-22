@@ -118,6 +118,7 @@ func (a *App) AcceptProject(token uint64) error {
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	hideWindowCaption()
+	fitWindow(ctx)
 }
 
 // SetDirty tracks the editor's last save point for the desktop close guard.
