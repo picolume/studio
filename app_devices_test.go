@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -225,7 +226,11 @@ func TestEighteenPropUpload(t *testing.T) {
 }
 
 func TestMixedFormatsBlockTheEntireUpload(t *testing.T) {
-	for _, format := range []string{"", "format=6", "format=5,6", "format=6\nformat=5"} {
+	for _, format := range []string{
+		"", "format=6", "format=5,6", "format=6\nformat=5", "formats=5", "format=5\nformats=6",
+		"format=5\nformats=5,5", "format=5\nformats=5,", "format=5\nformats=5\nformats=5,6",
+		"format=6\nformats=6,7\nfeatures=L1", "format=5\nfeatures=L1,L1", "format=5\nfeatures=no spaces",
+	} {
 		t.Run(format, func(t *testing.T) {
 			rig := newRig(t, 2)
 			app := testApp(t, rig)
@@ -249,6 +254,29 @@ func TestMixedFormatsBlockTheEntireUpload(t *testing.T) {
 				t.Fatal("unexpected reset")
 			}
 		})
+	}
+}
+
+// A receiver that plays more than v5 takes today's shows beside one that does not.
+func TestNewerReceiversStillTakeTodaysShow(t *testing.T) {
+	rig := newRig(t, 2)
+	app := testApp(t, rig)
+	info := "source=device\nfirmware=0.4.0\nprop=2\nboard=0000000000000002\nformat=5\nformats=5, 6\nfeatures=L1\n"
+	if err := os.WriteFile(filepath.Join(rig.drives[1], device.InfoFile), []byte(info), 0644); err != nil {
+		t.Fatal(err)
+	}
+	// The window sends back what it was given, as JSON.
+	sent, err := json.Marshal(app.ScanReceivers().Receivers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var review []device.Receiver
+	if err := json.Unmarshal(sent, &review); err != nil {
+		t.Fatal(err)
+	}
+	res, err := app.UploadShow(testShow, review)
+	if err != nil || len(res.Drives) != 2 || !res.Drives[0].OK || !res.Drives[1].OK {
+		t.Fatal(res, err)
 	}
 }
 

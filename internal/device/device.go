@@ -54,8 +54,11 @@ type Receiver struct {
 	IDSource string `json:"idSource"`
 	Firmware string `json:"firmware"`
 	Format   int    `json:"format"`
-	Board    string `json:"board"`
-	TestPort string `json:"testPort"`
+	// Formats and Features are what firmware declares it plays. See support.go.
+	Formats  []int    `json:"formats"`
+	Features []string `json:"features"`
+	Board    string   `json:"board"`
+	TestPort string   `json:"testPort"`
 	// ShowHash identifies the show.bin on the drive; "" when it is empty or missing.
 	ShowHash string `json:"showHash"`
 	ShowSize int    `json:"showSize"`
@@ -188,7 +191,7 @@ func inspectDrive(root string) (Receiver, bool) {
 	if info, err := ReadInfo(root); err == nil {
 		r.PropID, r.IDSource, r.Firmware = info.PropID, info.Source, info.Firmware
 		if info.Source == "device" {
-			r.Format = info.Format
+			r.Format, r.Formats, r.Features = info.Format, info.Formats, info.Features
 			r.Board = info.Board
 		}
 	} else if !os.IsNotExist(err) {
@@ -211,6 +214,8 @@ type Info struct {
 	Source   string // "device" or "studio"
 	Firmware string
 	Format   int
+	Formats  []int
+	Features []string
 	Board    string
 }
 
@@ -221,7 +226,7 @@ func ReadInfo(root string) (Info, error) {
 		return Info{}, err
 	}
 	var info Info
-	formatSeen := false
+	var plays declaration
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	for sc.Scan() {
 		k, v, ok := strings.Cut(strings.TrimSpace(sc.Text()), "=")
@@ -236,15 +241,8 @@ func ReadInfo(root string) (Info, error) {
 			}
 		case "source":
 			info.Source = v
-		case "format":
-			// Firmware advertises one exact version. Repeated declarations
-			// are ambiguous, even when the last one happens to be v5.
-			if n, err := strconv.ParseUint(v, 10, 16); !formatSeen && err == nil {
-				info.Format = int(n)
-			} else {
-				info.Format = 0
-			}
-			formatSeen = true
+		case "format", "formats", "features":
+			plays.line(k, v)
 		case "board":
 			if id, err := hex.DecodeString(v); err == nil && len(id) == 8 {
 				info.Board = v
@@ -253,6 +251,7 @@ func ReadInfo(root string) (Info, error) {
 			info.Firmware = v
 		}
 	}
+	info.Format, info.Formats, info.Features = plays.result()
 	if info.Source == "" && info.PropID != nil {
 		info.Source = "studio"
 	}

@@ -61,7 +61,7 @@
 
 ### 1F · Receiver compatibility for layered effects
 
-**In progress, separate from the 1A–1D release.** The [host prototype and measurements](RECEIVER-COMPATIBILITY.md) cover v5 replay and the layered minute. Live receivers still report one format. Feature negotiation, board timing and rollback remain open. Keep unsupported looks available for design review only.
+**In progress, separate from the 1A–1D release.** The [host prototype and measurements](RECEIVER-COMPATIBILITY.md) cover v5 replay and the layered minute. Studio now reads the versions and features a receiver declares and checks them before every upload. Receiver 0.3.0 still declares only v5. [A trial image](RECEIVER-COMPATIBILITY.md#time-the-layered-player-on-a-board) compiles and fits in memory, but nobody has run it on a board. Board timing, rollback and layered export remain open. Keep unsupported looks available for design review only.
 
 1. **Compatibility.** Play existing v5 shows unchanged on the new target, including ranges, keys and A–D cues. Keep existing v5 output for compatible shows. Verify the current receiver rejects any new format before playback.
 2. **Negotiation.** Identify the receiver firmware, accepted file versions and supported features. Block an unsupported export or upload for an unknown or mixed fleet. Show the affected props and require explicit review of any alternative.

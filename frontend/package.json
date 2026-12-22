@@ -10,6 +10,7 @@
     "samples": "vite-node scripts/rehearsal-samples.ts",
     "check:migration": "vite-node scripts/check-migration.ts",
     "check:receiver": "vite-node scripts/receiver/study.ts",
+    "check:board": "vite-node scripts/receiver/checkBoard.ts --",
     "dev": "vite",
     "build": "tsc --noEmit -p . && vite build && node scripts/player.mjs",
     "preview": "vite preview",

@@ -8,6 +8,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -64,7 +66,7 @@ func (m *Manager) Install(target Receiver, image []byte) error {
 			continue
 		}
 		count++
-		if r != target {
+		if !reflect.DeepEqual(r, target) {
 			return errors.New("bootloader drives changed. Connect just one RP2040 receiver and review again")
 		}
 	}
@@ -93,7 +95,7 @@ func (m *Manager) Install(target Receiver, image []byte) error {
 // The Arduino Pico core uses the flash ID as its USB serial. Never try
 // candidate ports by sending commands to them.
 func matchPort(r Receiver, ports []*enumerator.PortDetails) string {
-	if r.Mode != ModeUpload || r.Board == "" || r.IDSource != "device" || r.PropID == nil || r.Format != 5 {
+	if r.Mode != ModeUpload || r.Board == "" || r.IDSource != "device" || r.PropID == nil || !slices.Contains(r.Formats, 5) {
 		return ""
 	}
 	found := ""

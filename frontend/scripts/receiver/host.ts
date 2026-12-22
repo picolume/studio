@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 export const here = fileURLToPath(new URL('.', import.meta.url));
 const picolume = resolve(here, '../../../..');
-const receiver = process.env.PICOLUME_RECEIVER_DIR ?? join(picolume, 'firmware/picolume_receiver');
+export const receiverDir = process.env.PICOLUME_RECEIVER_DIR ?? join(picolume, 'firmware/picolume_receiver');
 const historical =
   process.env.PICOLUME_2026_SKETCH ??
   join(picolume, '../Band Show/Updated Show 2026/prop_receiver_show_2026/prop_receiver_show_2026.ino');
@@ -29,25 +29,25 @@ function sections(text: string) {
   };
 }
 
-export const receiverSketch = () =>
-  sections(
-    pinned(
-      join(receiver, 'picolume_receiver.ino'),
-      'eea8b14e7c3f518c91cf75700013ca5710fdc0391d2886ebcbc2e38617e23c83',
-    ),
+export const receiverText = () =>
+  pinned(
+    join(receiverDir, 'picolume_receiver.ino'),
+    'eea8b14e7c3f518c91cf75700013ca5710fdc0391d2886ebcbc2e38617e23c83',
   );
+export const receiverSketch = () => sections(receiverText());
 export const remoteSketch = () =>
   sections(
     pinned(
-      join(receiver, '../picolume_remote/picolume_remote.ino'),
+      join(receiverDir, '../picolume_remote/picolume_remote.ino'),
       '018a6b88cd40116103791e3b58b681db1ef9e4fb36147b4d99c6f0b4919a8f44',
     ),
   );
 
-export function buildHost(dir: string) {
-  const fw = receiverSketch();
+/** Builds the released receiver, or the sketch meant for a timing trial. */
+export function buildHost(dir: string, trial?: string) {
+  const fw = trial ? sections(trial) : receiverSketch();
   const keys = pinned(
-    join(receiver, 'Keyframes.h'),
+    join(receiverDir, 'Keyframes.h'),
     '1b51b80cf97345f40330afa66b5d6fc71427099c095100fe2872f804a3184e5f',
   );
   const ref = sections(pinned(historical, '03969bd312a82d18309b5044f8d4a8bfe807275da75bc5f179246302da838c82'));
@@ -75,7 +75,10 @@ export function buildHost(dir: string) {
     ].join('\n'),
   );
   const exe = join(dir, process.platform === 'win32' ? 'receiver.exe' : 'receiver');
-  execFileSync('g++', ['-std=c++17', '-O2', '-I', dir, join(here, 'host.cpp'), '-o', exe], { cwd: dir });
+  const define = trial ? ['-DBOARD_TRIAL'] : [];
+  execFileSync('g++', ['-std=c++17', '-O2', ...define, '-I', dir, join(here, 'host.cpp'), '-o', exe], {
+    cwd: dir,
+  });
   return (bytes: Uint8Array, times: (number | 'A' | 'B' | 'C' | 'D' | 'sweep')[], candidate = false) => {
     writeFileSync(join(dir, 'sample.bin'), bytes);
     const args = times.map(String);

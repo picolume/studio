@@ -111,7 +111,21 @@ struct Candidate {
     }
 };
 
+#ifdef BOARD_TRIAL
+// The sketch meant for a board chooses the player itself, in its own loader.
+struct Trial {
+    uint32_t cues[4]{};
+    bool legacy = false;
+    bool load() { return loadShowFromFlash(); }
+    void render(uint32_t t) const {
+        currentShowTime = t;
+        drawShow();
+    }
+};
+static Trial candidate;
+#else
 static Candidate candidate;
+#endif
 
 int main(int argc, char **argv) {
     using namespace Show2026;
