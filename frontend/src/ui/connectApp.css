@@ -16,7 +16,7 @@
 .accessAsk h3 {
   overflow-wrap: anywhere;
 }
-.connectApp .accessChoice {
+.connectApp label.accessChoice {
   display: flex;
   flex-direction: row;
   align-items: flex-start;
