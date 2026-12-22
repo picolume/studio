@@ -39,7 +39,21 @@ export interface Assistant {
   ): Promise<{ text: string; input: number; output: number }>;
   AICancel(): Promise<void>;
 }
+/** Lets an AI app on this computer ask to read the open show. Desktop only. */
+export interface Access {
+  start(): Promise<void>;
+  stop(): Promise<void>;
+  allow(connection: number, yes: boolean): Promise<void>;
+  /** Give a result, or a failure the app can act on. Both are JSON. */
+  reply(call: number, result: string, failure: string): Promise<void>;
+  /** The program an AI app launches, and its arguments. */
+  command(): Promise<string[]>;
+  onAsking(cb: (e: { connection: number; name: string; version: string }) => void): () => void;
+  onCall(cb: (e: { connection: number; call: number; tool: string; args: string }) => void): () => void;
+  onGone(cb: (e: { connection: number }) => void): () => void;
+}
 export interface Backend {
+  readonly access?: Access;
   readonly assistant?: Assistant;
   listRecent(): Promise<RecentFile[]>;
   clearRecent(): Promise<void>;
@@ -122,6 +136,11 @@ interface WailsApp extends Assistant {
   TagReceiver(drive: string, propId: number): Promise<void>;
   UploadShow(show: WireShow, reviewed: ReceiverInfo[]): Promise<UploadResult>;
   ImportAudio(): Promise<{ file: string; name: string } | null>;
+  AccessStart(): Promise<void>;
+  AccessStop(): Promise<void>;
+  AccessAllow(connection: number, yes: boolean): Promise<void>;
+  AccessReply(call: number, result: string, failure: string): Promise<void>;
+  AccessCommand(): Promise<string[]>;
 }
 
 interface WailsRuntime {
@@ -150,8 +169,26 @@ async function call<T>(p: Promise<T>): Promise<T> {
   }
 }
 
+const listen =
+  <T>(name: string) =>
+  (cb: (data: T) => void) =>
+    wailsRuntime()?.EventsOn(name, (d) => cb(d as T)) ?? (() => undefined);
+
 const desktop = (app: WailsApp): Backend => ({
   kind: 'desktop',
+  access:
+    typeof app.AccessStart === 'function'
+      ? {
+          start: () => call(app.AccessStart()),
+          stop: () => call(app.AccessStop()),
+          allow: (connection, yes) => call(app.AccessAllow(connection, yes)),
+          reply: (id, result, failure) => call(app.AccessReply(id, result, failure)),
+          command: () => call(app.AccessCommand()),
+          onAsking: listen('access:asking'),
+          onCall: listen('access:call'),
+          onGone: listen('access:gone'),
+        }
+      : undefined,
   assistant:
     typeof app.AIRequest === 'function'
       ? {

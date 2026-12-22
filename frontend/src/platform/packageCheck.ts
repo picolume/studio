@@ -1,7 +1,8 @@
 import { getBackend } from './backend';
 import { serializeShow, parseShow } from '../core/schema';
 import { useAudio } from '../state/audio';
-import { useEditor, compiled } from '../state/store';
+import { compiled, edit, loadDocument, useEditor } from '../state/store';
+import { openAccess } from '../state/access';
 import { rehearsal, projectArchive, rehearsalArchive, type Rehearsal } from '../core/rehearsal';
 import { lightCheck } from '../core/studio';
 
@@ -55,9 +56,51 @@ type Probe = {
   ProjectPath(): Promise<string>;
   Finish(error: string): Promise<void>;
   CheckRehearsal(bundle: Rehearsal): Promise<void>;
+  /** Sends one line to the helper as an AI app would, and waits for its reply. */
+  AskHelper(line: string): Promise<string>;
 };
 export const packageProbe = (window as unknown as { go?: { main?: { PackageProbe?: Probe } } }).go?.main
   ?.PackageProbe;
+
+// Runs the helper from the same executable and reads the open show through it.
+async function checkAccess(probe: Probe) {
+  let id = 0;
+  const ask = async (method: string, params: object) =>
+    JSON.parse(await probe.AskHelper(JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }))).result;
+  const read = async (name: string, args = {}) =>
+    (await ask('tools/call', { name, arguments: args })).structuredContent;
+  await ask('initialize', {
+    protocolVersion: '2025-11-25',
+    capabilities: {},
+    clientInfo: { name: 'Package check' },
+  });
+  if ((await read('studio_overview')).error?.code !== 'access_off') throw Error('AI access was not off');
+  await openAccess();
+  const first = read('studio_overview');
+  const button = (name: string) =>
+    [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === name);
+  for (let i = 0; i < 50 && !button('Allow'); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+  if (!button('Allow')) throw Error('Studio did not ask before sharing');
+  button('Allow')!.click();
+  const before = await first;
+  if (before.cues?.[3]?.timeMs !== 24000 || JSON.stringify(before).includes(useEditor.getState().show.name))
+    throw Error('AI overview is wrong');
+  edit('Move finale', (d) => {
+    d.marks.find((m) => m.id === d.cues.D)!.beat = 50;
+  });
+  const args = { document: before.document, revision: before.revision };
+  if ((await read('studio_check_show', args)).error?.code !== 'stale_revision')
+    throw Error('AI access used an old revision');
+  const after = await read('studio_overview');
+  if (after.cues[3].timeMs !== 25000 || !after.unsavedChanges) throw Error('AI access missed an unsaved edit');
+  const next = { ...args, revision: after.revision };
+  if (!(await read('studio_check_show', next)).canExport) throw Error('AI show check is wrong');
+  if ((await read('studio_inspect', { ...next, topic: 'clips' })).total !== useEditor.getState().show.clips.length)
+    throw Error('AI details are incomplete');
+  loadDocument(lightCheck(), null, 'sample');
+  const gone = [(await read('studio_overview')).error?.code, (await read('studio_overview')).error?.code];
+  if (gone.includes(undefined) || gone[1] !== 'access_off') throw Error('Opening another show kept AI access');
+}
 
 // Runs in WebView2 against the extracted executable, using the regular Wails bindings.
 export async function checkPackage(probe: Probe) {
@@ -114,6 +157,7 @@ export async function checkPackage(probe: Probe) {
     if (!document.querySelector('button[aria-label="AI assistant"]'))
       throw Error('Desktop assistant failed to load');
     await backend.assistant.AICancel();
+    await checkAccess(probe);
     await probe.Finish('');
   } catch (e) {
     await probe.Finish(String(e));

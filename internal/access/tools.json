@@ -1,0 +1,48 @@
+[
+  {
+    "name": "studio_overview",
+    "title": "Show overview",
+    "description": "Start here. Returns the document and revision that other tools need, plus the length, counts, remote cues with the lighting at each one, and what Studio is not sharing. Includes unsaved edits.",
+    "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+    "annotations": { "title": "Show overview", "readOnlyHint": true, "openWorldHint": false }
+  },
+  {
+    "name": "studio_inspect",
+    "title": "Show details",
+    "description": "Reads one topic, a page at a time. 'total' always gives the full count, and 'nextCursor' is present while more items remain. Beats start at 0 and a range includes its start but not its end. Refs such as clip3 only hold for the revision they came from. 'lit' explains what each prop shows at 'beat', what is covered and why a prop is dark. 'positions' needs the ref of one drill set.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "document": { "type": "string", "description": "From studio_overview" },
+        "revision": { "type": "integer", "description": "From studio_overview" },
+        "topic": {
+          "type": "string",
+          "enum": ["tracks", "clips", "groups", "performers", "props", "drill", "positions", "timing", "lit", "effects"]
+        },
+        "refs": { "type": "array", "items": { "type": "string" }, "maxItems": 100, "description": "Only these items" },
+        "beat": { "type": "number", "minimum": 0, "description": "Required for lit" },
+        "from": { "type": "number", "minimum": 0, "description": "First beat, for clips, drill and timing" },
+        "to": { "type": "number", "minimum": 0, "description": "Stop before this beat" },
+        "cursor": { "type": "string", "description": "From the previous page, with the same other arguments" }
+      },
+      "required": ["document", "revision", "topic"],
+      "additionalProperties": false
+    },
+    "annotations": { "title": "Show details", "readOnlyHint": true, "openWorldHint": false }
+  },
+  {
+    "name": "studio_check_show",
+    "title": "Check the show",
+    "description": "Tells whether the show can be exported, what blocks it, warnings, receiver limits, stretches where props have no lighting, and what nobody has verified. A clean check does not mean that any prop was loaded or tested.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "document": { "type": "string", "description": "From studio_overview" },
+        "revision": { "type": "integer", "description": "From studio_overview" }
+      },
+      "required": ["document", "revision"],
+      "additionalProperties": false
+    },
+    "annotations": { "title": "Check the show", "readOnlyHint": true, "openWorldHint": false }
+  }
+]

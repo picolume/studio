@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/picolume/studio/internal/access"
 	"github.com/picolume/studio/internal/audiostore"
 	"github.com/picolume/studio/internal/device"
 	"github.com/picolume/studio/internal/lumfile"
@@ -31,11 +32,14 @@ const Version = "0.3.0-beta.15"
 // Show semantics (tempo, drill, effects, compiling to events) live in the
 // TypeScript core so the desktop app and the web build behave identically.
 type App struct {
-	assistant   assistantSession
-	ctx         context.Context
-	recoveryDir string
-	devices     *device.Manager
-	ledger      *device.Ledger
+	assistant    assistantSession
+	accessOnce   sync.Once
+	accessLink   *access.Host
+	accessSuffix string // keeps the package check apart from a running Studio
+	ctx          context.Context
+	recoveryDir  string
+	devices      *device.Manager
+	ledger       *device.Ledger
 	// audio holds the open show's audio files and serves them at audiostore.URLPrefix.
 	audio      *audiostore.Store
 	filesMu    sync.Mutex

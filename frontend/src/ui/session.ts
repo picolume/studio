@@ -27,6 +27,7 @@ export type Dialog =
   | 'review'
   | 'remote'
   | 'handoff'
+  | 'access'
   | null;
 interface Workspace {
   mode: Mode;

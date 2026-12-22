@@ -2,10 +2,13 @@ package main
 
 import (
 	"archive/zip"
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"time"
 
@@ -18,6 +21,53 @@ type PackageProbe struct {
 	app      *App
 	project  string
 	finished chan string
+	helper   *exec.Cmd
+	ask      io.WriteCloser
+	answers  *bufio.Reader
+}
+
+// AskHelper launches the helper the way an AI app does and exchanges one line with it.
+func (p *PackageProbe) AskHelper(line string) (string, error) {
+	if p.helper == nil {
+		command, err := p.app.AccessCommand()
+		if err != nil {
+			return "", err
+		}
+		cmd := exec.Command(command[0], command[1:]...)
+		in, err := cmd.StdinPipe()
+		if err != nil {
+			return "", err
+		}
+		out, err := cmd.StdoutPipe()
+		if err != nil {
+			return "", err
+		}
+		if err := cmd.Start(); err != nil {
+			return "", err
+		}
+		p.helper, p.ask, p.answers = cmd, in, bufio.NewReader(out)
+	}
+	if _, err := io.WriteString(p.ask, line+"\n"); err != nil {
+		return "", err
+	}
+	return p.answers.ReadString('\n')
+}
+
+// closeHelper ends its input, as a closing AI app does, and expects it to leave by itself.
+func (p *PackageProbe) closeHelper() error {
+	if p.helper == nil {
+		return nil
+	}
+	p.ask.Close()
+	left := make(chan error, 1)
+	go func() { left <- p.helper.Wait() }()
+	select {
+	case err := <-left:
+		return err
+	case <-time.After(5 * time.Second):
+		_ = p.helper.Process.Kill()
+		return errors.New("the AI helper did not close")
+	}
 }
 
 func (p *PackageProbe) ProjectPath() string { return p.project }
@@ -60,7 +110,8 @@ func checkPackage() error {
 	}
 	defer os.RemoveAll(dir)
 	app := newAppAt(dir)
-	probe := &PackageProbe{app, filepath.Join(dir, "Test show.lum"), make(chan string, 1)}
+	app.accessSuffix = fmt.Sprintf("check-%d", os.Getpid())
+	probe := &PackageProbe{app: app, project: filepath.Join(dir, "Test show.lum"), finished: make(chan string, 1)}
 	opts := studioOptions(app)
 	opts.StartHidden = true
 	opts.OnBeforeClose = nil
@@ -80,6 +131,9 @@ func checkPackage() error {
 		}()
 	}
 	err = wails.Run(opts)
+	if closeErr := probe.closeHelper(); err == nil {
+		err = closeErr
+	}
 	if err == nil {
 		select {
 		case msg := <-result:

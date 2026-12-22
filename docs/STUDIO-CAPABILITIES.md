@@ -4,7 +4,7 @@
 
 Baseline **0.3.0-beta.15** at `7d776b7`. The designer is the only Studio user so far. These are capabilities identified from the application and source, with no volunteer or field validation. The [season workflow](DISCOVERY.md) separates expectations from current behavior.
 
-**Reading the tables.** The middle column describes the built-in Windows assistant today. Operation names such as `lighting` identify edits it can propose for review. “Context” means information the assistant can receive, depending on scope. “Manual” means a person uses Studio for the action. The right column proposes how to support an external assistant. No row implies a live MCP tool.
+**Reading the tables.** The middle column describes the built-in Windows assistant today. Operation names such as `lighting` identify edits it can propose for review. “Context” means information the assistant can receive, depending on scope. “Manual” means a person uses Studio for the action. The right column proposes how to support an external assistant. Three read tools exist since 5A. [AI-ACCESS.md](AI-ACCESS.md#what-5a-does) lists what they return.
 
 | Access | What the external assistant could do |
 |---|---|
@@ -271,7 +271,7 @@ See [diagnostics](../frontend/src/core/compile.ts), [export controls](../fronten
 | Full show | Adds set positions, route points, detailed clips and sequences | Even this projection omits some model fields such as profile brightness cap and audio offset. |
 | Proposal | Up to 96 ordered actions. Lighting can specify 128 steps, 64 plays and up to 64 parts per segmented step. One proposal is checked as a whole. | Editor and assistant limits differ. A 120-person custom formation can exceed the action count. An unrelated compiler error can block a draft. |
 
-The [context builder](../frontend/src/core/aiContext.ts) reduces the music envelope to at most 128 samples. The [dialog](../frontend/src/ui/Assistant.tsx) includes up to three recent turns and a pending proposal when revising. The [planner](../frontend/src/core/assistant.ts) validates the cloned show and compiler output. These are properties of the built-in assistant. External permissions remain a design question.
+The [context builder](../frontend/src/core/aiContext.ts) reduces the music envelope to at most 128 samples. The [dialog](../frontend/src/ui/Assistant.tsx) includes up to three recent turns and a pending proposal when revising. The [planner](../frontend/src/core/assistant.ts) validates the cloned show and compiler output. These are properties of the built-in assistant. An outside app has [separate permissions](AI-ACCESS.md#what-5a-does) and does not use this context.
 
 ## Keeping the map current
 

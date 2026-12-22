@@ -22,6 +22,12 @@ Try “Give the next 16 counts a blue chase and a gold finish, then save it as O
 
 Cloud requests including connection tests may incur charges. Enter optional USD rates per million tokens for an estimate based on reported usage. Keys are stored in Windows Credential Manager. **Disable assistant** leaves saved keys available for later. Choose **Remove key** for each provider to delete its local credential.
 
+## Let another AI app read the show
+
+**Project → Connect an AI app** lets an AI app on the same Windows computer answer questions about the open show, including unsaved edits. The app must support local MCP servers. The window shows the settings to copy into it.
+
+Access is off until you turn it on, and Studio asks before it answers. The app can only read. Names and positions stay private unless you turn them on. Your AI app may send what it reads to its own provider. Opening another show ends the connection. See [what is shared](docs/AI-ACCESS.md#what-5a-does).
+
 ## Start with 18 props
 
 The editor opens on **Field Lights**, a 32-second sequence with one **All props** track and an original 120 BPM soundtrack. Press **Space** to play. The six trios move into a line, a chevron and a wave, then return home on the final chord. Open **Formation** to adjust each move or **Soundtrack → Replace** to choose your own music.
