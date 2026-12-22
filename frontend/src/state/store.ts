@@ -24,6 +24,10 @@ export interface Toast {
 
 export interface EditorState {
   sessionId: string;
+  /** Monotonic within a document, including undo and redo. */
+  revision: number;
+  /** Same reference as show except during uncommitted gesture previews. */
+  committedShow: Show;
   importNotes: string[];
   show: Show;
   filePath: string | null;
@@ -47,6 +51,8 @@ const MAX_HISTORY = 300;
 const initialShow = openingShow();
 export const useEditor = create<EditorState>()(() => ({
   sessionId: newId('draft'),
+  revision: 0,
+  committedShow: initialShow,
   importNotes: [],
   show: initialShow,
   filePath: null,
@@ -65,17 +71,25 @@ export const useEditor = create<EditorState>()(() => ({
 
 const get = useEditor.getState;
 const set = useEditor.setState;
+// Pointer-down precedes the first changed frame, and a drag may return to its origin.
+let activeGesture: symbol | undefined;
+export function gestureInProgress() {
+  return activeGesture !== undefined;
+}
 let saved = JSON.stringify(get().show);
 export function markSaved() {
-  saved = JSON.stringify(get().show);
+  saved = JSON.stringify(get().committedShow);
 }
 
 /** Applies an undoable change to the show. */
 export function edit(label: string, recipe: (draft: Draft<Show>) => void): void {
-  const [next, patches, inverse] = produceWithPatches(get().show, recipe);
+  const [next, patches, inverse] = produceWithPatches(get().committedShow, recipe);
   if (patches.length === 0) return;
+  activeGesture = undefined;
   set((s) => ({
     show: next,
+    committedShow: next,
+    revision: s.revision + 1,
     dirty: true,
     past: [...s.past, { label, patches, inverse }].slice(-MAX_HISTORY),
     future: [],
@@ -89,25 +103,23 @@ export function edit(label: string, recipe: (draft: Draft<Show>) => void): void 
  * once. Only the commit lands in history.
  */
 export function beginGesture() {
-  const base = get().show;
+  const base = get().committedShow;
+  const token = Symbol();
+  activeGesture = token;
   return {
     preview(recipe: (draft: Draft<Show>) => void) {
-      set({ show: produce(base, recipe) });
+      if (activeGesture === token) set({ show: produce(base, recipe) });
     },
     commit(label: string, recipe: (draft: Draft<Show>) => void) {
-      const [next, patches, inverse] = produceWithPatches(base, recipe);
-      if (patches.length === 0) {
-        set({ show: base });
-        return;
-      }
-      set((s) => ({
-        show: next,
-        dirty: true,
-        past: [...s.past, { label, patches, inverse }].slice(-MAX_HISTORY),
-        future: [],
-      }));
+      if (activeGesture !== token) return;
+      activeGesture = undefined;
+      edit(label, recipe);
+      // A no-op commit still needs to clear the last preview.
+      if (get().committedShow === base && get().show !== base) set({ show: base });
     },
     cancel() {
+      if (activeGesture !== token) return;
+      activeGesture = undefined;
       set({ show: base });
     },
   };
@@ -117,8 +129,16 @@ export function undo(): string | null {
   const s = get();
   const e = s.past[s.past.length - 1];
   if (!e) return null;
-  const show = applyPatches(s.show, e.inverse);
-  set({ show, past: s.past.slice(0, -1), future: [...s.future, e], dirty: JSON.stringify(show) !== saved });
+  const show = applyPatches(s.committedShow, e.inverse);
+  activeGesture = undefined;
+  set({
+    show,
+    committedShow: show,
+    revision: s.revision + 1,
+    past: s.past.slice(0, -1),
+    future: [...s.future, e],
+    dirty: JSON.stringify(show) !== saved,
+  });
   pruneSelection();
   return e.label;
 }
@@ -127,17 +147,28 @@ export function redo(): string | null {
   const s = get();
   const e = s.future[s.future.length - 1];
   if (!e) return null;
-  const show = applyPatches(s.show, e.patches);
-  set({ show, future: s.future.slice(0, -1), past: [...s.past, e], dirty: JSON.stringify(show) !== saved });
+  const show = applyPatches(s.committedShow, e.patches);
+  activeGesture = undefined;
+  set({
+    show,
+    committedShow: show,
+    revision: s.revision + 1,
+    future: s.future.slice(0, -1),
+    past: [...s.past, e],
+    dirty: JSON.stringify(show) !== saved,
+  });
   pruneSelection();
   return e.label;
 }
 
 /** Replaces the whole document (open, new). Clears history. */
 export function loadDocument(show: Show, filePath: string | null, sourceKind: SourceKind, recovered = false) {
+  activeGesture = undefined;
   saved = recovered ? '' : JSON.stringify(show);
   set({
     sessionId: newId('draft'),
+    revision: 0,
+    committedShow: show,
     importNotes: [],
     show,
     ui: { ...get().ui, pps: 1 },

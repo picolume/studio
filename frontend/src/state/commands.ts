@@ -1,4 +1,5 @@
 import type { Id } from '../core/model';
+import { exportReadiness } from '../core/compile';
 import { effectDef, paramsFor } from '../core/effects';
 import { newId } from '../core/ids';
 import { importLegacyProject } from '../core/legacy';
@@ -281,11 +282,11 @@ export async function openProject(source?: string | { startup: true }) {
 }
 
 export async function saveProject(saveAs = false) {
-  const { show, filePath, sourceKind } = get();
+  const { committedShow: show, filePath, sourceKind } = get();
   try {
     const p = await backend.saveProject(saveAs ? null : filePath, serializeShow(show), sourceKind === 'legacy');
     if (!p) return;
-    if (get().show !== show) return toast('Saved earlier version. Save again for latest changes.');
+    if (get().committedShow !== show) return toast('Saved earlier version. Save again for latest changes.');
     markSaved();
     set({ filePath: p, sourceKind: 'next', dirty: false });
     toast(`Saved ${p.split(/[\\/]/).pop()}`);
@@ -295,12 +296,11 @@ export async function saveProject(saveAs = false) {
 }
 
 export async function exportShowBin() {
-  const result = compiled(get().show);
-  if (!result.eventCount) return toast('Add a playable clip before exporting.', 'error');
-  const blocking = result.diagnostics.filter((d) => d.severity === 'error');
-  if (blocking.length) {
+  const result = compiled(get().committedShow);
+  const blocking = exportReadiness(result).issues.find((d) => d.severity === 'error');
+  if (blocking) {
     set((s) => ({ ui: { ...s.ui, checkOpen: true } }));
-    return toast(blocking[0]!.message, 'error');
+    return toast(blocking.message, 'error');
   }
   try {
     const p = await backend.exportShowBin(result.wire);

@@ -4,7 +4,8 @@ import type { Draft, RecentFile } from '../platform/backend';
 import { parseShow } from '../core/schema';
 import { rehearsal, lightingHash, type Rehearsal } from '../core/rehearsal';
 import { lightingDifferences, maxLightingBytes } from '../core/binary';
-import { RECEIVER_FORMAT, type WireShow } from '../core/compile';
+import { exportReadiness, type WireShow } from '../core/compile';
+import { RehearsalBriefing } from './RehearsalBriefing';
 import { guard } from './session';
 import { Download, Usb, X, Plus, Trash2, Music, CheckCircle2, Flag, Timer, Users } from 'lucide-react';
 import { compiled, edit, loadDocument, useEditor, toast } from '../state/store';
@@ -364,7 +365,7 @@ function Project() {
   );
 }
 function RehearsalPack() {
-  const show = useEditor((s) => s.show);
+  const show = useEditor((s) => s.committedShow);
   const [bundle, setBundle] = useState<Rehearsal | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -480,25 +481,25 @@ function CheckLighting({ wire }: { wire: WireShow }) {
   );
 }
 function Export() {
-  const s = useEditor((s) => s.show),
+  const s = useEditor((s) => s.committedShow),
     r = compiled(s),
-    empty = !r.eventCount;
-  const blocked = empty || r.diagnostics.some((d) => d.severity === 'error');
+    check = exportReadiness(r);
+  const blocked = !check.canExport;
   return (
     <>
       <h3>{s.name}</h3>
       <p>
-        Receiver format v{RECEIVER_FORMAT} · {r.byteSize.toLocaleString()} bytes · {r.eventCount} of 512 events
+        Receiver format v{check.format} · {check.bytes.toLocaleString()} bytes · {check.events} of{' '}
+        {check.maxEvents} events
       </p>
-      <progress max="512" value={r.eventCount} />
-      {empty && <p className="warning">The show has no playable events. Add a clip to a patched track first.</p>}
-      {!empty && !r.diagnostics.length && (
+      <progress max={check.maxEvents} value={check.events} />
+      {!check.issues.length && (
         <p className="ready inline">
           <CheckCircle2 />
           All show checks passed
         </p>
       )}
-      {r.diagnostics.map((d, i) => (
+      {check.issues.map((d, i) => (
         <div key={i} className="issue">
           <span className={'sev ' + (d.severity === 'error' ? 'bad' : d.severity === 'warning' ? 'warn' : 'info')}>
             {d.severity}
@@ -702,6 +703,7 @@ function Recovery() {
   );
 }
 const titles = {
+  briefing: 'Rehearsal briefing',
   rehearsal: 'Rehearsal ZIP',
   importReport: 'Original Studio import',
   recovery: 'Recent & recovery',
@@ -742,7 +744,9 @@ export function Dialogs() {
           </Btn>
         </div>
         <div className="dialogBody">
-          {d === 'rehearsal' ? (
+          {d === 'briefing' ? (
+            <RehearsalBriefing />
+          ) : d === 'rehearsal' ? (
             <RehearsalPack />
           ) : d === 'importReport' ? (
             <>

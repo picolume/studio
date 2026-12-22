@@ -224,6 +224,34 @@ func TestEighteenPropUpload(t *testing.T) {
 	}
 }
 
+func TestMixedFormatsBlockTheEntireUpload(t *testing.T) {
+	for _, format := range []string{"", "format=6", "format=5,6", "format=6\nformat=5"} {
+		t.Run(format, func(t *testing.T) {
+			rig := newRig(t, 2)
+			app := testApp(t, rig)
+			info := "source=device\nfirmware=0.3.0\nprop=2\nboard=0000000000000002\n" + format + "\n"
+			if err := os.WriteFile(filepath.Join(rig.drives[1], device.InfoFile), []byte(info), 0644); err != nil {
+				t.Fatal(err)
+			}
+			review := app.ScanReceivers().Receivers
+			if len(review) != 2 {
+				t.Fatal(review)
+			}
+			if _, err := app.UploadShow(testShow, review); err == nil {
+				t.Fatal("accepted unconfirmed v5 support")
+			}
+			for _, drive := range rig.drives {
+				if data, err := os.ReadFile(filepath.Join(drive, "show.bin")); err != nil || len(data) != 0 {
+					t.Fatal("unexpected write", drive, err)
+				}
+			}
+			if len(rig.captured) != 0 {
+				t.Fatal("unexpected reset")
+			}
+		})
+	}
+}
+
 func TestRefuseChangesBeforeWriting(t *testing.T) {
 	rig := newRig(t, 2)
 	app := testApp(t, rig)

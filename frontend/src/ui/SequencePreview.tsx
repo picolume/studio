@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import type { HardwareProfile, SequenceStep, TempoSegment } from '../core/model';
-import { ledPositions } from '../core/props';
+import { profileLights } from '../core/props';
 import { sequenceClips, totalBeats } from '../core/sequences';
 import { tempoMapOf } from '../core/tempo';
 import { evalClip } from '../core/render';
@@ -31,8 +31,10 @@ export function SequencePreview({
   const canvas = useRef<HTMLCanvasElement>(null);
   const shape = useRef<HTMLCanvasElement>(null);
   const [showShape, display] = useState(true);
-  const route = profile?.design?.points;
-  const points = useMemo(() => route && ledPositions(route, leds), [route, leds]);
+  const design = profile?.design;
+  // A sequence made for another count has no true position on this build.
+  const fits = profile?.ledCount === leds;
+  const points = useMemo(() => (design && fits ? profileLights(design, leds) : undefined), [design, fits, leds]);
   const [playing, play] = useState(false);
   const tm = tempoMapOf(tempo);
   const clips = useMemo(() => sequenceClips(steps, '', start), [steps, start]);
@@ -83,8 +85,8 @@ export function SequencePreview({
     for (let i = 0; i < leds; i++) {
       const rgb = evalClip(clip, timing, tm, now, i, leds, 1, { x: 0, y: 0 });
       ctx.fillStyle = 'rgb(' + rgb.map((v) => (v * (profile?.brightnessCap ?? 255)) / 255).join(',') + ')';
-      if (prop && points) {
-        const p = points[i]!;
+      const p = points?.[i];
+      if (prop && p) {
         prop.fillStyle = ctx.fillStyle;
         prop.strokeStyle = '#3d465c';
         prop.lineWidth = 1;
@@ -115,6 +117,11 @@ export function SequencePreview({
           </span>
         </span>
       </div>
+      {design && !fits && (
+        <p className="warning">
+          Made for {leds} LEDs. {profile!.name} has {profile!.ledCount}, so its shape is hidden.
+        </p>
+      )}
       {points && showShape && (
         <canvas ref={shape} className="propPreview" width="960" height="640" aria-label="Animated prop preview" />
       )}

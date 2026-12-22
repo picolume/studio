@@ -1,6 +1,6 @@
 import { strToU8, zipSync, unzipSync } from 'fflate';
 import { showBinary, lightingDifferences, maxLightingBytes } from './binary';
-import { compileShow, type CompileResult, type WireShow } from './compile';
+import { compileShow, exportReadiness, type CompileResult, type WireShow } from './compile';
 import type { Show } from './model';
 import { serializeShow } from './schema';
 import { runSheet } from './runSheet';
@@ -33,8 +33,7 @@ export function verifyRehearsal(show: Show, audioNames: string[], lighting: Uint
   )
     throw Error('Missing music in the rehearsal ZIP. Extract Project.lum to replace it.');
   const result = compileShow(show);
-  if (!result.eventCount || result.diagnostics.some((d) => d.severity === 'error'))
-    throw Error('Extract Project.lum to resolve show errors.');
+  if (!exportReadiness(result).canExport) throw Error('Extract Project.lum to resolve show errors.');
   const changes = lightingDifferences(result.wire, lighting);
   if (changes.length)
     throw Error(
@@ -56,8 +55,7 @@ export async function lightingHash(bytes: Uint8Array) {
 }
 
 export async function rehearsal(show: Show, result: CompileResult): Promise<Rehearsal> {
-  if (!result.eventCount || result.diagnostics.some((d) => d.severity === 'error'))
-    throw Error('Resolve the show checks before packing.');
+  if (!exportReadiness(result).canExport) throw Error('Resolve the show checks before packing.');
   const hash = await lightingHash(showBinary(result.wire));
   const sheet = runSheet(show, result, hash);
   const title =

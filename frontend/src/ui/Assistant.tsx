@@ -1,82 +1,19 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, Check, Pause, Play, Settings2, Sparkles, X } from 'lucide-react';
-import { interpretReply, type Proposal } from '../core/assistant';
+import { ArrowUp, Check, Settings2, Sparkles, X } from 'lucide-react';
+import { useReview } from './useReview';
+import type { Proposal } from '../core/proposals';
 import type { NewSetTiming } from '../core/drillEdit';
 import { describeShow, studioInstructions, type ContextScope } from '../core/aiContext';
-import { tempoMapOf } from '../core/tempo';
+import { ProposalPreview } from './ProposalPreview';
 import type { Assistant } from '../platform/backend';
 import { useAudio } from '../state/audio';
-import { edit, toast } from '../state/store';
+import { toast } from '../state/store';
 import { setPlaying, targetTrackId } from '../state/commands';
 import { beat, get, seek, useSpace } from './session';
 import { Btn } from './kit';
-import { render, scenery, type Camera } from './stadium';
 import { activeConfig, AISettings, providers, type Config } from './AISettings';
 import './assistant.css';
-
-function Preview({ proposal }: { proposal: Proposal }) {
-  const { show } = proposal;
-  const tempo = tempoMapOf(show.tempo);
-  const cv = useRef<HTMLCanvasElement>(null);
-  const [ms, setMs] = useState(() => tempo.beatToMs(proposal.start));
-  const [camera, view] = useState<Camera>('Overhead');
-  const [playing, play] = useState(false);
-  const end = tempo.beatToMs(show.lengthBeats);
-  useEffect(() => {
-    const canvas = cv.current!;
-    const ctx = canvas.getContext('2d')!;
-    const lens = { camera, w: canvas.width, h: canvas.height, zoom: 1, dx: 0, dy: 0, grid: true };
-    scenery(ctx, lens);
-    render(ctx, lens, show, ms, false, [], false, true);
-  }, [ms, show, camera]);
-  useEffect(() => {
-    if (!playing) return;
-    let last = performance.now();
-    let frame = 0;
-    let pos = ms >= end ? 0 : ms;
-    function tick(now: number) {
-      pos += now - last;
-      last = now;
-      setMs(Math.min(pos, end));
-      if (pos >= end) play(false);
-      else frame = requestAnimationFrame(tick);
-    }
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [playing, end]);
-  return (
-    <>
-      <div className="between">
-        <h4>Preview</h4>
-        <select aria-label="Preview camera" value={camera} onChange={(e) => view(e.target.value as Camera)}>
-          {['Overhead', 'Stadium', 'Strips'].map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-      </div>
-      <canvas ref={cv} width="780" height="380" aria-label="Proposed show" />
-      <div className="inline aiTransport">
-        <Btn title={playing ? 'Pause preview' : 'Play preview'} onClick={() => play(!playing)}>
-          {playing ? <Pause /> : <Play />}
-        </Btn>
-        <input
-          aria-label="Preview time"
-          type="range"
-          min="0"
-          max={end}
-          value={ms}
-          step="1"
-          onChange={(e) => {
-            play(false);
-            setMs(+e.target.value);
-          }}
-        />
-        <small>Beat {+tempo.msToBeat(ms).toFixed(2)}</small>
-      </div>
-    </>
-  );
-}
 
 const prompts = [
   [
@@ -126,7 +63,8 @@ export function AssistantDialog({
   const [config, configure] = useState<Config | null>(activeConfig);
   const [settings, setup] = useState(!config);
   const [scope, changeScope] = useState<ContextScope>('Overview');
-  const [base] = useState(() => get().show);
+  const session = useReview(newSet ? { kind: 'newSet', timing: newSet } : { kind: 'assistant' }, ref);
+  const { base } = session;
   const seed = newSet
     ? 'Design a new formation called “' +
       newSet.label +
@@ -142,12 +80,10 @@ export function AssistantDialog({
   const [previous, markPrevious] = useState(false);
   const [error, fail] = useState('');
   const [busy, wait] = useState(false);
-  const generation = useRef(0);
   useEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
     return () => {
-      generation.current++;
       dialog.close();
       void api.AICancel().catch(() => {});
     };
@@ -157,17 +93,24 @@ export function AssistantDialog({
   }, [turns, busy, settings, error]);
   function clear() {
     history([]);
+    session.discard();
     review(null);
     fail('');
     write(seed);
   }
   async function ask() {
     if (!config || busy || !prompt.trim()) return;
-    const request = ++generation.current;
+    let request: symbol;
+    try {
+      request = session.beginRequest();
+    } catch (e) {
+      return fail((e as Error).message);
+    }
     const question = prompt.trim();
     markPrevious(!!proposal);
     wait(true);
     fail('');
+    let result: Awaited<ReturnType<Assistant['AIRequest']>>;
     try {
       const { selection } = get();
       const context = describeShow(
@@ -191,9 +134,19 @@ export function AssistantDialog({
           newSet.beat +
           ', optionally followed by position actions at the same beat. The editor sets the name, duration and show length. Never include other actions.'
         : studioInstructions;
-      const result = await api.AIRequest(config.provider, config.model, instructions, input, false);
-      if (request !== generation.current) return;
-      const { message, proposal: next } = interpretReply(base, result.text, newSet);
+      result = await api.AIRequest(config.provider, config.model, instructions, input, false);
+    } catch (e) {
+      if (!session.isPending(request)) return;
+      session.cancelRequest();
+      wait(false);
+      return fail((e as Error).message);
+    }
+    if (!session.isPending(request)) return;
+    wait(false);
+    try {
+      const reply = session.receive(request, result.text);
+      if (!reply) return;
+      const { message, proposal: next } = reply;
       const estimate = (result.input * config.inputRate + result.output * config.outputRate) / 1000000;
       const usage =
         result.input + result.output
@@ -206,31 +159,16 @@ export function AssistantDialog({
         markPrevious(false);
       }
     } catch (e) {
-      if (request === generation.current) fail((e as Error).message);
-    } finally {
-      if (request === generation.current) wait(false);
+      fail((e as Error).message);
     }
   }
   function apply() {
     if (!proposal) return;
-    if (get().show !== base) return fail('The project changed. Reopen the assistant to refresh the preview.');
-    edit('AI show edits', (d) => {
-      for (const key of [
-        'clips',
-        'tracks',
-        'groups',
-        'profiles',
-        'drill',
-        'marks',
-        'cues',
-        'tempo',
-        'sequences',
-        'lengthBeats',
-      ] as const) {
-        if (JSON.stringify(base[key]) !== JSON.stringify(proposal.show[key]))
-          Object.assign(d, { [key]: proposal.show[key] });
-      }
-    });
+    try {
+      if (!session.apply(proposal)) return;
+    } catch (e) {
+      return fail((e as Error).message);
+    }
     seek(newSet?.beat ?? proposal.start);
     toast('Applied AI edits · Ctrl+Z to undo');
     (applied ?? close)();
@@ -369,7 +307,7 @@ export function AssistantDialog({
                   <button
                     className="soft"
                     onClick={() => {
-                      generation.current++;
+                      session.cancelRequest();
                       wait(false);
                       void api.AICancel().catch(() => {});
                     }}
@@ -386,7 +324,7 @@ export function AssistantDialog({
           </div>
           {proposal && (
             <div className="aiDraft">
-              <Preview key={turns.length} proposal={proposal} />
+              <ProposalPreview key={turns.length} base={base} proposal={proposal} />
               <h4>{previous ? 'Previous draft · unchanged' : 'Proposed changes'}</h4>
               <div className="aiDiff">
                 <ul>
@@ -401,7 +339,13 @@ export function AssistantDialog({
                 ))}
               </div>
               <div className="between">
-                <button disabled={busy} onClick={() => review(null)}>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    session.discard();
+                    review(null);
+                  }}
+                >
                   Discard
                 </button>
                 <button className="primary" disabled={busy} onClick={apply}>

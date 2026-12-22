@@ -2,6 +2,8 @@ import { it, expect, vi, afterEach } from 'vitest';
 import { edit, beginGesture, loadDocument, useEditor, undo } from './store';
 import { startRecovery, useRecovery } from './recovery';
 import { openingShow } from '../core/studio';
+import { savePlan } from '../core/plans';
+import { parseShow } from '../core/schema';
 
 afterEach(() => vi.useRealTimers());
 it('captures committed edits, skips drag previews and cancels a stale timer on project switch', async () => {
@@ -36,6 +38,40 @@ it('captures committed edits, skips drag previews and cancels a stale timer on p
     undo();
     expect(useEditor.getState().dirty).toBe(true);
     expect(useEditor.getState().filePath).toBeNull();
+  } finally {
+    stop();
+  }
+});
+it('recovers an unfinished plan and returns to format 2 once no plans remain', async () => {
+  vi.useFakeTimers();
+  loadDocument(openingShow(), null, 'next');
+  const saveDraft = vi.fn(async (_id: string, _json: string) => {});
+  const stop = startRecovery({ saveDraft });
+  try {
+    edit('Save prop plan', (d) =>
+      savePlan(d, {
+        id: 'plan',
+        name: 'Arch',
+        drawing: { unit: 'in', pieces: [] },
+        installation: { runs: [], pins: [] },
+        selections: [],
+        ledCount: null,
+        ledType: null,
+        colorOrder: null,
+        brightnessCap: 255,
+        parts: [],
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(2600);
+    const json = saveDraft.mock.calls[0]![1];
+    expect(JSON.parse(json).schemaVersion).toBe(3);
+    loadDocument(parseShow(json), null, 'next', true);
+    expect(useEditor.getState().show.plans[0]).toMatchObject({ name: 'Arch', ledCount: null });
+    edit('Delete prop plan', (d) => {
+      d.plans = [];
+    });
+    await vi.advanceTimersByTimeAsync(2600);
+    expect(JSON.parse(saveDraft.mock.calls[1]![1])).toMatchObject({ schemaVersion: 2 });
   } finally {
     stop();
   }

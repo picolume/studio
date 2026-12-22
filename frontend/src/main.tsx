@@ -27,6 +27,7 @@ import {
   History,
   BookOpen,
   Lightbulb,
+  ClipboardList,
 } from 'lucide-react';
 import '@fontsource/jetbrains-mono/latin-400.css';
 import './ui/utility.css';
@@ -38,6 +39,7 @@ import { startAudioWatch } from './state/audio';
 import { Stage } from './ui/Stage';
 import { Inspector } from './ui/Inspector';
 import { PropDesigner, openDesigner } from './ui/PropDesigner';
+import { AssignmentReview } from './ui/AssignmentReview';
 import { Timeline, Transport } from './ui/Timeline';
 import { FormationPanel, Rehearsal } from './ui/Modes';
 import { Dialogs } from './ui/Dialogs';
@@ -62,6 +64,7 @@ import { RosterEditor, openRoster } from './ui/RosterEditor';
 import { DrillImport, openDrillImport } from './ui/DrillImport';
 import { PropsPanel } from './ui/PropsPanel';
 import { tempoMapOf } from './core/tempo';
+import { exportReadiness } from './core/compile';
 
 const AssistantButton = lazy(() => import('./ui/Assistant'));
 
@@ -114,6 +117,10 @@ function Header() {
           <button onClick={() => dialog('recovery')}>
             <History />
             Recent &amp; recovery
+          </button>
+          <button onClick={() => dialog('briefing')}>
+            <ClipboardList />
+            Rehearsal briefing
           </button>
           {hasReport && (
             <button onClick={() => dialog('importReport')}>
@@ -217,10 +224,10 @@ function Header() {
 }
 function Footer() {
   const recovery = useRecovery();
-  const show = useEditor((s) => s.show);
+  const show = useEditor((s) => s.committedShow);
   const scan = useDevices((s) => s.scan);
-  const r = compiled(show),
-    issues = r.diagnostics.filter((d) => d.severity !== 'info');
+  const r = exportReadiness(compiled(show)),
+    issues = r.issues.filter((d) => d.severity !== 'info');
   return (
     <footer>
       <button className={issues.length ? 'warning' : 'ready'} onClick={() => dialog('export')}>
@@ -232,7 +239,7 @@ function Footer() {
         ) : (
           <>
             <CheckCircle2 />
-            {r.eventCount ? 'Show ready' : 'No events'}
+            Export ready
           </>
         )}
       </button>
@@ -243,7 +250,7 @@ function Footer() {
       </button>
       <button onClick={() => dialog('export')}>
         <AudioLines />
-        {r.eventCount} / 512 events
+        {r.events} / {r.maxEvents} events
       </button>
       <div className="grow" />
       {recovery.phase !== 'idle' && (
@@ -425,6 +432,7 @@ function App() {
       <DrillImport />
       <RosterEditor />
       <PropDesigner />
+      <AssignmentReview />
       <Notifications />
     </div>
   );

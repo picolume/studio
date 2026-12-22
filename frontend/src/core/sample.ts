@@ -215,6 +215,7 @@ export function sampleShow(): Show {
       colorOrder: 0,
       brightnessCap: 255,
     })),
+    plans: [],
     sections: SECTIONS.map(({ id, name, color }) => ({ id, name, color })),
     performers,
     groups,

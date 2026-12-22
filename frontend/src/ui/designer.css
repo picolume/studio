@@ -119,3 +119,130 @@ dialog.propDesigner[open] {
 .seqPreview .between button {
   height: 26px;
 }
+.planEditor {
+  display: grid;
+  gap: 8px;
+}
+.planEditor .routeCanvas {
+  user-select: none;
+  height: clamp(240px, 46vh, 480px);
+  margin: 0;
+}
+.planTools,
+.planNext,
+.planActions,
+.planSections,
+.planIssue,
+.planReference .inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.planEditor small {
+  color: var(--fg-3);
+}
+.planFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  align-items: end;
+  gap: 8px;
+  padding: 10px;
+  background: var(--panel-2);
+  border-radius: 8px;
+}
+.planFields input:not([type='checkbox']),
+.planLength input {
+  width: 100%;
+}
+.planFields small {
+  grid-column: 1 / -1;
+}
+.planNext .planLength {
+  width: 130px;
+}
+.planNext {
+  align-items: end;
+}
+.planEditor [aria-invalid='true'] {
+  border-color: var(--bad);
+}
+.planIssue {
+  padding: 8px 10px;
+  border-left: 3px solid var(--bad);
+  background: var(--panel-2);
+}
+.planReference {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.planReference h4 {
+  margin: 0 0 6px;
+}
+.planTools {
+  align-items: end;
+}
+/* Keep the canvas still between clicks while fields appear below it. */
+dialog.propDesigner[open]:has(.planEditor) {
+  height: 95vh;
+}
+.propDesigner:has(.planEditor) > :not(.designerBody) {
+  flex-shrink: 0;
+}
+.planModes {
+  display: flex;
+  gap: 2px;
+}
+.planRuns {
+  display: grid;
+  gap: 8px;
+}
+.planRuns h4 {
+  margin: 0;
+}
+.planRuns table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.planRuns th,
+.planRuns td {
+  text-align: left;
+  padding: 3px 8px 3px 0;
+  border-bottom: 1px solid var(--line);
+}
+.planRuns ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--fg-2);
+}
+.planRuns li.conflict {
+  color: var(--bad);
+}
+.planReference[hidden] {
+  display: none;
+}
+.planModes button {
+  min-height: 34px;
+  padding: 0 12px;
+}
+.planEditor.placing .routeCanvas {
+  height: clamp(220px, 38vh, 420px);
+}
+.motionPlay input[type='range'] {
+  flex: 1;
+}
+.motionPlay span {
+  min-width: 11ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.motionNow {
+  min-height: 1.4em;
+  font-variant-numeric: tabular-nums;
+}
+.planRuns .planActions .numBox {
+  width: 90px;
+  flex: none;
+}

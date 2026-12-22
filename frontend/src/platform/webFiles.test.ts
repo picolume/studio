@@ -9,6 +9,11 @@ import { compileShow } from '../core/compile';
 import { showBinary } from '../core/binary';
 import { rehearsal, rehearsalArchive } from '../core/rehearsal';
 import { createHash } from 'node:crypto';
+import { initialFinale } from '../core/finale';
+import { savePlan } from '../core/plans';
+import { sketchDrawing } from '../core/drawing';
+import { createReview } from '../state/review';
+import { loadDocument, useEditor } from '../state/store';
 
 afterEach(async () => {
   await webFiles.resetAudio();
@@ -29,9 +34,41 @@ it.each(
   expect(wire).toEqual(fx.show);
   expect(createHash('sha256').update(showBinary(wire)).digest('hex')).toBe(fx.browserSHA256);
 });
-it.each([afterglow(), openingShow()])(
-  'saves and reopens $name with audio and retains it on an invalid open',
-  async (demo) => {
+function acceptedFinale() {
+  loadDocument(openingShow(), null, 'sample');
+  const review = createReview({ kind: 'finale', cue: 'D' }, () => false);
+  const draft = review.finale(initialFinale(review.base));
+  review.apply(draft);
+  return useEditor.getState().committedShow;
+}
+
+function plannedShow() {
+  const show = openingShow();
+  savePlan(show, {
+    id: 'arch',
+    name: 'Arch',
+    drawing: sketchDrawing(
+      [
+        { x: 100, y: 280 },
+        { x: 100, y: 100 },
+      ],
+      'sketch',
+    ),
+    installation: { runs: [], pins: [] },
+    selections: [],
+    ledCount: null,
+    ledType: null,
+    colorOrder: null,
+    brightnessCap: 255,
+    parts: [],
+  });
+  return show;
+}
+
+it.each(Object.entries({ afterglow, openingShow, acceptedFinale, plannedShow }))(
+  'saves and reopens %s with audio and retains it on an invalid open',
+  async (_name, make) => {
+    const demo = make();
     vi.useFakeTimers();
     const demoFile = demo.audio!.file;
     const filename = demoFile.split('/').pop()!;
@@ -85,6 +122,9 @@ it.each([afterglow(), openingShow()])(
     expect(webFiles.audioUrl(demoFile)).toBe(url);
     file = new File([new Uint8Array(zipSync({ 'show.json': strToU8('{"schemaVersion":2}') }))], 'invalid.lum');
     await expect(webFiles.openProject()).rejects.toThrow();
+    const newer = zipSync({ 'show.json': strToU8(JSON.stringify({ ...demo, schemaVersion: 4 })) });
+    file = new File([new Uint8Array(newer)], 'newer.lum');
+    await expect(webFiles.openProject()).rejects.toThrow(/format 4/);
     expect(webFiles.audioUrl(demoFile)).toBe(url);
     expect(music.equals(new Uint8Array(await (await fetch(url)).arrayBuffer()))).toBe(true);
     vi.runAllTimers();

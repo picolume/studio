@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Trash2, FileInput, Users, Repeat, Group, LocateFixed } from 'lucide-react';
+import { Plus, Trash2, FileInput, Users, Repeat, Group, LocateFixed, ClipboardList } from 'lucide-react';
 import { moveDuration, positionAt, sortedSets } from '../core/drill';
 import { formation, placeSet, shapes, type Shape } from '../core/studio';
 import { useEditor, edit, toast } from '../state/store';
@@ -10,7 +10,7 @@ import { loopMark, setPlaying } from '../state/commands';
 import { openDrillImport } from './DrillImport';
 import { openRoster } from './RosterEditor';
 import { Btn, Num } from './kit';
-import { formationBeat, makeSet, useSpace, space, seek, set } from './session';
+import { dialog, formationBeat, makeSet, useSpace, space, seek, set } from './session';
 import { Transition } from './Transition';
 import { NewDrillSet } from './NewDrillSet';
 import './drill.css';
@@ -211,6 +211,10 @@ export function Rehearsal() {
           <LocateFixed />
           Measure {pos.measure} · Count {Math.floor(pos.count)}
         </div>
+        <button className="soft" onClick={() => dialog('briefing')}>
+          <ClipboardList />
+          Rehearsal briefing
+        </button>
         <button
           className={repeat ? 'active' : ''}
           onClick={() => {

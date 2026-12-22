@@ -263,6 +263,7 @@ export function importLegacyProject(json: string, audioNames: readonly string[] 
     marks,
     cues,
     profiles,
+    plans: [],
     ...(legacyDefaultProfileId ? { legacyDefaultProfileId } : {}),
     sections: [],
     performers,

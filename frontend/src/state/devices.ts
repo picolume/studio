@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { ReceiverInfo, ReceiverScan } from '../core/fleet';
 import type { Show } from '../core/model';
+import { exportReadiness } from '../core/compile';
 import { getBackend, type UploadProgress, type UploadResult } from '../platform/backend';
 import { compiled, toast, useEditor } from './store';
 
@@ -52,7 +53,7 @@ let hashSeq = 0;
 async function refreshHash(show: Show) {
   const seq = ++hashSeq;
   const r = compiled(show);
-  if (!r.eventCount || r.diagnostics.some((d) => d.severity === 'error')) {
+  if (!exportReadiness(r).canExport) {
     set({ currentHash: null });
     return;
   }
@@ -74,9 +75,9 @@ export function startDeviceWatch(): () => void {
     clearTimeout(hashTimer);
     hashTimer = setTimeout(() => void refreshHash(show), 350);
   };
-  scheduleHash(useEditor.getState().show);
+  scheduleHash(useEditor.getState().committedShow);
   const unsubShow = useEditor.subscribe((s, prev) => {
-    if (s.show !== prev.show) scheduleHash(s.show);
+    if (s.committedShow !== prev.committedShow) scheduleHash(s.committedShow);
   });
 
   void rescan();
@@ -127,9 +128,8 @@ const list = (a: string[] | null | undefined) => a ?? [];
 export async function uploadToReceivers(reviewed: ReceiverInfo[]) {
   if (get().upload.running) return;
   if (!get().supported) return toast('Uploading to receivers needs the desktop app.', 'error');
-  const r = compiled(useEditor.getState().show);
-  if (!r.eventCount) return toast('Add playable clips before uploading.', 'error');
-  const limit = r.diagnostics.find((d) => d.severity === 'error');
+  const r = compiled(useEditor.getState().committedShow);
+  const limit = exportReadiness(r).issues.find((d) => d.severity === 'error');
   if (limit) {
     useEditor.setState((s) => ({ ui: { ...s.ui, checkOpen: true } }));
     return toast(limit.message, 'error');

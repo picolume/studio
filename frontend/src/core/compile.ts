@@ -5,6 +5,7 @@ import { EFFECTS } from './effects';
 import { positionAt } from './drill';
 import { isSweepDirection, bandOf, bandColor, FIELD_WIPE_BANDS } from './spatial';
 import { tempoMapOf, type TempoMap } from './tempo';
+import { unresolvedPlan } from './plans';
 
 /**
  * Compiles a Show into the flat event list that internal/showbin writes.
@@ -75,6 +76,28 @@ export interface CompileResult {
   byteSize: number;
   eventsPerClip: Record<Id, number>;
   diagnostics: Diagnostic[];
+}
+
+/** A valid, editable show may still have no playable events. Never change compiler diagnostics. */
+export function exportReadiness(result: CompileResult) {
+  const issues = result.diagnostics.slice();
+  if (!result.eventCount) {
+    issues.unshift({
+      code: 'no-events',
+      severity: 'error',
+      message: 'No playable events. Add a clip to a track with assigned props.',
+    });
+  }
+  return {
+    canExport: !issues.some((d) => d.severity === 'error'),
+    issues,
+    events: result.eventCount,
+    maxEvents: RECEIVER_MAX_EVENTS,
+    bytes: result.byteSize,
+    keys: keyCount(result.wire.events),
+    maxKeys: MAX_KEYS,
+    format: RECEIVER_FORMAT,
+  };
 }
 
 const str = (v: unknown, d: string) => (typeof v === 'string' ? v : d);
@@ -337,6 +360,21 @@ export function compileShow(show: Show): CompileResult {
       code: 'unpatched',
       message: 'Some performers have no prop ID and will not receive lighting.',
       performerIds: show.performers.filter((p) => p.propId == null).map((p) => p.id),
+    });
+  if (show.plans.length)
+    diagnostics.push({
+      severity: 'info',
+      code: 'prop-plan',
+      message:
+        'Prop plans are not in show.bin. ' +
+        show.plans
+          .map((p) => {
+            const missing = unresolvedPlan(p);
+            return (
+              p.name + (missing.length ? ' still needs: ' + missing.join(', ') : ' is ready for a profile') + '.'
+            );
+          })
+          .join(' '),
     });
   // --- profiles
   const spareIds = show.legacyDefaultProfileId

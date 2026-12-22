@@ -1298,6 +1298,41 @@ dialog[open] {
 .dialogBody .two {
   gap: 6px 14px;
 }
+.briefing {
+  overflow-wrap: anywhere;
+}
+.briefing p {
+  margin: 6px 0 12px;
+}
+.briefingCues {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+}
+.briefingCues button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  height: auto;
+  padding: 11px;
+  text-align: left;
+  white-space: normal;
+}
+.briefingCues strong {
+  color: var(--accent);
+}
+.briefingCues time {
+  font: 12px var(--f-mono);
+}
+.briefingFocus {
+  padding: 10px 12px;
+  background: var(--lane);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+}
+.briefingFocus p {
+  margin-bottom: 0;
+}
 .formRow {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr auto;

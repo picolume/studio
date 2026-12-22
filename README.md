@@ -30,6 +30,20 @@ The six triangles run from prop 1 on the left to prop 18 on the right. Click **+
 
 Choose **New show** from the project menu for the same layout with an empty timeline. Change the performer or section counts to start with a different roster. **18-prop starter** reopens the example.
 
+## Inspect the current show
+
+Open **Project → Rehearsal briefing** or choose **Rehearsal briefing** in **Rehearse**. The briefing includes unsaved edits. Select **D** in Field Lights to see Energy on all 18 props at 0:24 without moving the playhead. Choose **At playhead** for a fresh snapshot of the current preview.
+
+**View export checks** lists issues with the receiver file. Muting and soloing tracks affect the preview only. Check the actual lights and receivers separately.
+
+### Preview a finale
+
+In the briefing, select **D → Draft a finale from cue D → Preview finale**. Field Lights defaults to Trio 1. Choose **Strips** and press **Play**. Switch between **Original** and **Draft** while the music plays. In the draft, props 1–3 chase blue from 0:24. Choose **Pause at 0:30.00** to see them turn gold. The other 15 props keep Energy.
+
+The finale and assistant previews start with your selected camera and active timeline loop. Without a loop, playback starts up to two seconds before the change. For Field Lights, set **From** to 22 and **To** to 32 seconds. Toggle **Loop** to play once. Previewing pauses editor playback and leaves the timeline position and loop intact. If the soundtrack is missing or muted, you can still compare both versions in **Silent preview**.
+
+Use **Adjust finale** to change the group, colors, names or counts. **Discard draft** returns to the briefing with the show unchanged. **Apply changes** adds the reviewed top track, its clips and a reusable project sequence in one edit. It pauses playback at the cue. Press **Ctrl+Z** to undo the entire finale. Save the project separately to keep it. This workflow works without an AI account.
+
 ## Pack for rehearsal
 
 Open **player.html** in a modern browser for a standalone, offline rehearsal view. Use Open show for a rehearsal ZIP or a current .lum, then select a mark and press Play. The player follows the audio clock and includes half and three-quarter speed, section looping, labels, three camera views and the Field Lights example. Switching away pauses playback. Music changes pitch at reduced speed. The player previews all tracks as exported and does not edit projects or connect to receivers.
@@ -48,7 +62,7 @@ Choose **Full band demo** from the project menu to open **Afterglow** during **B
 2. Open **Effects → Library** to drag an effect onto a track or click to add it at the playhead. Choose **Custom** to build and reuse your own sequences.
 3. In **Formation**, enter a beat and choose a shape, or select a performer to enter field coordinates in yards. Shift-click to move several together. A change between existing sets creates a new set. Under **Transition**, choose a pair of formations and enter move counts or seconds. **Preview** plays the move and stops at the arrival beat. Stage a **Prism** or **Field Wipe** clip to turn the positions at its start into a spatial lighting pattern.
 4. In **Rehearse**, choose a cue to start playback there. **Loop on cue** repeats the section through the next marker. These controls run the local simulation.
-5. **Save** creates an editable `.lum` with the music. **Export** checks the compiled event budget, cue assignments, hardware and overlaps, then writes the receiver's `show.bin`. Afterglow uses 121 events and 7,648 bytes on the receiver.
+5. **Save** creates an editable `.lum` with the music. **Export** checks the compiled event budget, cue assignments, hardware and overlaps, then writes the receiver's `show.bin`. Afterglow uses 121 events and 8,132 bytes on the receiver.
 
 ## Create your own show
 
@@ -79,6 +93,12 @@ Each step has a shared duration. Select each part to choose its own effect, colo
 Open **Effects → Custom → Prop designer**. Start with a preset or draw the route in wiring order. Drag corners, click a line to insert a point and run **Test chase** to check direction. LED 1 marks the input. Studio spaces the LEDs by distance along the path. Divide the strip into named parts and set the hardware options. Changing the LED count resizes the parts proportionally.
 
 **Save profile** updates the show and all performers already using this profile. Choose a group under **Assign on save** to apply it to more performers. **Save a library copy** stores an independent snapshot on this device. Open it in another show, assign it, then save the show. Project profiles travel in the .lum file. Library copies stay local to the current Studio or browser installation.
+
+Studio opens **Review hardware change** before a different build leaves lighting behind. It lists clips split for another LED count, clips whose parts sit elsewhere on the new build, clips that start from the opposite end and saved sequences that no longer fit. **Cancel** keeps every build and assignment. **Save without assigning** keeps a new design for later. Studio never resizes a clip for you. The same review covers hardware changes in **Roster & hardware**.
+
+Choose **New plan** to draw a prop before its strip is installed. Leave the LED count, type and color order at **Unknown** until someone confirms them. Enter lengths in inches, feet, centimeters or millimeters, or trace a picture that stays on this device and is never saved with the show. **Save plan** keeps the drawing in the show without assigning or exporting it. Choose **Lights** to list the strip’s runs in signal order, predict or enter their light counts and record measured positions. Studio flags counts that do not fit, overlapping numbers and lights that move to another section. Choose **Motion** to name selections of lights and preview a level sweep or a path across them. Motion is a preview only and does not reach a sequence or show.bin. Once every value is filled in, **Create profile from plan** makes a separate hardware profile and keeps the plan.
+
+Earlier Studio versions refuse to open a show that contains a plan or a profile with light positions from one. To share a show with them, delete its plans, change the route of those profiles to return them to even spacing, and save again.
 
 Choose **New sequence → Use prop profile** to copy the selected track’s part names and boundaries. Studio selects this layout automatically when the profile has multiple parts. Otherwise it starts with **Entire strip**. Existing sequences and clips keep their own layout. When a track has several profiles, Studio previews the first assigned prop. For different strip lengths, use separate tracks.
 
@@ -118,7 +138,15 @@ On Windows, **Recent & recovery** lists the last eight projects you opened or sa
 
 ## Development
 
+The [Updated Show 2026 volunteer walkthrough](docs/UPDATED-2026.md) and [33-scene score](docs/UPDATED-2026-SCENES.md) examine what Studio can reproduce today and which visual and playback behaviors remain open.
+
+For development planning, see the [architecture review and baseline checks](docs/ARCHITECTURE-REVIEW.md) and [phased implementation plan](docs/IMPLEMENTATION-PLAN.md). The [season workflow and four inventories](docs/DISCOVERY.md), [2025 and 2026 show examples](docs/SEASON-EXAMPLES.md) and [custom sequence walkthrough](docs/MUSIC-TO-SEQUENCE.md) describe the volunteer needs. The built-in Windows assistant is available today. The [external MCP connection](docs/AI-ACCESS.md) is a proposal.
+
 For an independent conversion comparison, run `npm run check:migration -- "path/to/old.lum" "path/to/show.bin"` in frontend. Use a binary exported by the original Studio from that project. This checks an in-memory save and reopen, audio entry preservation and the complete receiver output.
+
+The [Milestone 1E receiver study](docs/RECEIVER-FEASIBILITY.md) compares the 2026 lighting reference with v5 playback. Run `npm run check:receiver` in `frontend` with the two source checkouts and toolchain listed there. The experiment uses simulated LEDs and leaves devices untouched.
+
+The same command runs the [Milestone 1F compatibility prototype](docs/RECEIVER-COMPATIBILITY.md). It replays v5 files and checks layered playback against the 2026 reference. Studio still exports and uploads v5 only.
 
 From a clean Studio Git checkout, run `./release-local.ps1 -Install` to build and test the Windows package, then collect it alongside the matching source ZIP, revision, guide, field checklist, samples and SHA-256 checksums under `build/bin/release`. This command does not publish anything. To rebuild from the source ZIP, extract it and run `./build-windows.ps1 -Install -Package` followed by `./test-package.ps1` with the tools below.
 

@@ -1,0 +1,214 @@
+# PicoLume Studio phased implementation plan
+
+[Architecture review](ARCHITECTURE-REVIEW.md) · [Four inventories](DISCOVERY.md) · [Volunteer handoff](UPDATED-2026.md)
+
+**First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
+
+**1A through 1D and 2A through 2D are implemented locally, including the phase 2 failure drill. Nothing from phase 2 has been checked on a real prop. The 1D volunteer trial is pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+
+## Delivery sequence
+
+| Phase | Demonstration | Dependency and release decision |
+|---|---|---|
+| 1 · Shared editor operations | One real volunteer edit through review, Apply and Undo | Start here. Keep schema 2 and v5 stable. Assess receiver feasibility alongside this work. |
+| 2 · Prop Designer | Draw before installation, verify afterwards and name animation parts | Start planning geometry after 1A. Persist new data only after 2A. |
+| 3 · Effects | Compare three looks against one recording and save a reusable effect | Use the clock from 1D and part map from 2C. Only ship playback claims supported by 1E. |
+| 4 · Music and rehearsal | Author the difficult minute and hand off a repeatable rehearsal | Start phrase planning after 1D. Use Phase 3 for the animated reference passage. |
+| 5 · External AI access | A local AI client inspects the live show and submits a reviewed change | A read-only pilot can start after 1A–1B. Enable proposals only after 1C passes. Extend coverage as later capabilities mature. |
+
+**First release boundary.** Ship 1A–1D as a useful Studio improvement after regression and volunteer review. Record the 1E decision before promising advanced effect playback. A new firmware release, an external AI provider and a finished season are unnecessary for that first demonstration.
+
+## Phase 1 · Shared editor operations
+
+**Traceability** — P07, A01–A03, E01–E04, L06–L09, V01–V04, X16, X27 and X53.
+
+### 1A · Inspect the current project
+
+- Capture the committed show, session and revision, selected IDs and time. Return an overview, focused detail and one export-readiness result. Start with a local rehearsal briefing using existing UI controls.
+- **Pass** when Field Lights reports 18 props, six trios, 32 seconds, cues at 0/8/16/24 seconds, 21 events and 2,932 bytes. Edit a cue without saving and see the new time immediately. An empty show reports blocked export. Afterglow reports the selector warning for IDs above 20.
+- **Reject** stale document requests. Verify that playhead movement leaves the revision unchanged. A read must leave the show, dirty state, history, audio, disk and devices untouched. Selection or diagnostic text must not expose disallowed names.
+
+### 1B · Share proposal planning
+
+- Separate provider text parsing from validated operations in [assistant.ts](../frontend/src/core/assistant.ts). Keep all 12 existing operations available to the built-in assistant. Use the existing sequence operations for a manual finale edit and the equivalent structured request.
+- **Pass** when the [Field Lights example](AI-ACCESS.md#worked-draft-for-field-lights) leaves the base unchanged and creates one proposed overlay. Props 1–3 chase blue from 24 to 30 seconds and turn gold until 32 seconds. Props 4–18 keep Energy. The proposed sequence is saved in the candidate project. Expect **23 events, 3,036 bytes and unchanged cues**. Compare outputs from both paths, allowing distinct generated editor IDs.
+- **Reject** ambiguous targets, locked tracks, invalid second actions, out-of-range times, excessive batches and unrelated actions inside New Drill Set. No partial edits or leaked drafts. Include tests at 96 and 97 actions.
+
+### 1C · Apply exactly what was reviewed
+
+- Extract the actual commit from [Assistant.tsx](../frontend/src/ui/Assistant.tsx). Use it for both routes. Attach each draft to its base revision and approved scope. Recheck on Apply. Define cancellation, replacement and duplicate-request behavior.
+- **Pass** when Discard preserves the base, Apply installs exactly the reviewed show, one Undo restores 21 events and the original bytes, and Redo restores 23. Recovery and a save/reopen round trip reflect the accepted edit. A repeat click or retried request never adds a second track.
+- **Reject or defer** after a conflicting edit, undo, redo, open, drag in progress or unresolved modal change. Test the actual dialog handler, including all changed fields. An outstanding AI response arriving after project replacement must not alter the new show.
+
+### 1D · Hear two versions in context
+
+- Reuse Studio’s local playback clock for the original and one draft. Compare the same selected interval without placing temporary clips. Reuse the selected camera, tempo and audio offset.
+- **Pass** when a volunteer can loop 22–32 seconds, switch versions during playback, pause at 30 seconds and identify the three gold props. At the same sampled time each version agrees with its own isolated preview. Switching neither restarts audio nor advances history. Missing audio yields a labeled silent preview.
+- **First volunteer trial.** Give someone unfamiliar with Studio the request at the top of this plan. They should identify the targets, compare both endings, reject one proposal, apply another and undo it without the designer operating the controls. Record interventions, confusion and any incorrect output. Retest failed steps before calling the workflow ready.
+
+### 1E · Decide which effects the current receiver can play
+
+**Decision for receiver 0.3.0 and v5.** The [measured results and reproduction steps](RECEIVER-FEASIBILITY.md) support the 15-range hold. Treat the native moving candidates as approximations. Keep faithful layered playback blocked. This study uses the [updated minute](CUSTOM-PROP-DESIGN.md) and the [effect budget example](EFFECTS-DESIGNER.md#6--review-the-ai-proposal).
+
+| Case | Evidence required |
+|---|---|
+| Stationary 5:10 hit | Compile the 15-range Solid recipe. Check every address, including the two dark ranges. Compare desktop and browser bytes. |
+| Unequal leg runs and moving shield | Compare samples at the known landmarks, head and tail. Record differences in motion, phase, brightness, protected positions and cost. |
+| Overlay and crossfade | Check the seven-light exception and light 83 at 5:15.500. Identify any effect that restarts or hides a lower layer. |
+| Limits | Exercise 512/513 events and 1,024/1,025 total keys with otherwise valid data. Confirm rejection above each limit. Verify the full project budget as well as isolated clips. |
+
+**Pass** when each case has measured results or a reproducible unsupported result, a target version and a disposition of exact, explicitly approximate or blocked. A failed visual match can still complete this investigation. If faithful playback requires new firmware, create a separate compatibility milestone with old-format playback, version negotiation, encoder parity, physical timing checks and rollback. Keep unsupported export disabled in the meantime.
+
+### 1F · Receiver compatibility for layered effects
+
+**In progress, separate from the 1A–1D release.** The [host prototype and measurements](RECEIVER-COMPATIBILITY.md) cover v5 replay and the layered minute. Live receivers still report one format. Feature negotiation, board timing and rollback remain open. Keep unsupported looks available for design review only.
+
+1. **Compatibility.** Play existing v5 shows unchanged on the new target, including ranges, keys and A–D cues. Keep existing v5 output for compatible shows. Verify the current receiver rejects any new format before playback.
+2. **Negotiation.** Identify the receiver firmware, accepted file versions and supported features. Block an unsupported export or upload for an unknown or mixed fleet. Show the affected props and require explicit review of any alternative.
+3. **Parity and cost.** Extend both encoders and compare all bytes. Repeat the 1E reference samples, file limits and whole-project checks. Verify direct seeks, continuous playback, cue corrections and rejoining mid-blend.
+4. **Physical timing.** Measure output on one identified receiver, a small group and the intended rig. Record frame timing, the shared brightness limit, both dark runs, the seven-light accent, the 5:10 cut, light 83 during the blend and Off.
+5. **Rollback.** Rehearse restoring the matched Studio build, project, receiver image and v5 file. Confirm the old show, cues and Off still work before releasing the new combination.
+
+## Phase 2 · Prop Designer
+
+**Traceability** — R01–R07, X17–X18, X28–X29, X31–X45, G38–G39 and G41–G53. Use [reference inputs](PROP-DESIGNER.md), [measured geometry](PROP-GEOMETRY.md) and [logical parts](ANIMATION-PARTS.md).
+
+| Milestone | Deliverable | Pass when |
+|---|---|---|
+| 2A · Preserve existing work | Versioned migration and a separately saveable plan with unknown strip count | Open legacy and format 2 samples, save a copy, recover and reopen on desktop and web. Existing supported shows produce identical receiver bytes. A future unsupported format is refused with the original intact. A plan with unresolved playback data cannot masquerade as ready. |
+| 2B · Draw from dimensions | Typed dimensions, linked corners, curves, loop, mirror, undo and optional local photo or drawing trace | Draw a 36 × 24 × 36 inch route before knowing the strip. Adjust a corner without losing other locks. Detach the reference, save and reopen with geometry intact. No image transfer needed. |
+| 2C · Map the installation | Ordered runs, offsets, measured pins, face, protected addresses and discrepancy review | Predict 48 positions at two-inch spacing and one-inch end clearances. Widen Top by two inches. Preview 49 possible positions and the fixed 48-light case. Flag light 31. Reconcile all 164 historical addresses as 132 active and 32 protected. |
+| 2D · Direct motion | Select named parts, disconnected spans and paths. Default an unspecified upward request to a level sweep. | The arch’s top lights together during a sweep and sequentially along the path. Select Uprights and Tips with 36 unique lights. On the 2026 leg, pair 1/50, 17/42 and 33/34. Confirm the first, middle and last positions on the real build before labeling it observed. |
+
+**2A project format.** Format 3 adds prop plans. Studio writes it only while a show contains a plan and otherwise keeps writing format 2. Format 2 builds discard fields they do not recognize, so they must refuse a show with a plan. Plan fields are checked strictly for the same reason. Later milestones that add plan fields will be refused by a 2A build instead of being dropped. See [how to verify 2A](#verify-milestone-2a).
+
+**2B measured drawings.** A plan stores corners in millimeters from an audience-view origin, with y upward. The unit setting changes only what is displayed. Entering a length locks it. Later corners then move as one unit, and a closed shape changes an unlocked side to stay closed. An edit that would break a lock or move a fixed corner is refused and names what to release. Reference pictures stay in memory and are never written to the show. Plans saved by a 2A build open at an assumed 0.1 inch per canvas unit with every length marked as drawn. The format number stays 3, and a 2A build refuses a 2B plan. See [how to verify 2B](#verify-milestone-2b).
+
+**2C light maps.** A plan also stores its runs in signal order and any measured lights. A run is one length of strip that shows light, stays dark or is plain wire. Spacing without a count gives a prediction. Spacing with a count keeps the count and reports what is left over or does not fit. A count without spacing spreads the lights evenly. A recorded light keeps its measured position, and Studio reports any disagreement with the spacing. Nothing is renumbered to hide a conflict. When a drawing change moves a light to another section, the notice stays until someone keeps or undoes it.
+
+A profile made from a mapped plan stores a position for every light, or none where the route is not drawn. Such a profile also needs format 3, even after its plan is deleted. Positions affect only the drawing, not receiver bytes. 2A and 2B development builds refuse a 2C plan. They do open a show whose only addition is light positions, and drop those positions on save, so do not edit such a show with them. Released format 2 builds refuse both. Dark runs are labels for now: Studio does not force them off. See [how to verify 2C](#verify-milestone-2c).
+
+**2D motion.** A plan can name selections of lights. Each selection stores ranges of light numbers in travel order, so 50 to 34 climbs the return run of the 2026 leg. Selections may overlap, and removing one changes nothing else. A drawing change that moves a selected light to another section names the selections that use it. A mark that somebody checked a selection on the prop clears when one of its lights moves.
+
+Motion is a preview in the plan. An upward request starts as a level sweep across the whole prop. The other choice follows the chosen ranges in order, together or between the ends and the middle. Dark runs never light. The motion settings are not saved, and no motion reaches a sequence, a profile or show.bin, because [the current receiver](RECEIVER-FEASIBILITY.md) cannot play a sweep. Saved effects belong to 3A and selected-light overlays to 3B. A 2C build refuses a 2D plan. See [how to verify 2D](#verify-milestone-2d).
+
+**Failure drill.** Assign a shorter or reversed build. Show the affected sequences and unresolved targets. Keep the other builds and prior assignments intact on cancel. Verify the light map in the designer, sequence and detailed test views.
+
+Studio now compares the show before and after any hardware change. **Review hardware change** opens only when the change leaves something behind. It lists clips split for another count, clips whose named parts sit elsewhere, clips that start from the opposite end and saved sequences that no longer fit, with the props involved. Cancel changes nothing. An accepted change is one undo step. Clips are never resized, because retargeting belongs to 3D. Direction is inferred from the two drawings and is reported as not compared when either is missing or the shapes differ. See [how to verify the drill](#verify-the-phase-2-failure-drill).
+
+## Phase 3 · Custom effects and comparison
+
+**Traceability** — L01–L11, X24–X25, X30, X44 and X46–X53. Follow the [effects walkthrough](EFFECTS-DESIGNER.md).
+
+| Milestone | Deliverable | Pass when |
+|---|---|---|
+| 3A · Create an effect | Palette stops, spatial and time gradients, bounded brightness, speed and trails | A volunteer shortens the nine-light trail to four behind the head. The 4.34-second lap, head level, other parts and hardware cap remain unchanged. |
+| 3B · Combine animations | Independent clocks, selected-light overlays, transition controls and output inspection | Inspect the outgoing purple and incoming lime at light 83 at 5:15.500. The incoming head is at 85, then 92 at 5:16. End an accent and reveal the current underlying phase. Protected ranges remain black. Seek and continuous playback agree. |
+| 3C · Compare and revise | Three synchronized alternatives on the same excerpt, manual or AI-assisted | Compare A/B/C from 5:08 through 5:38 without restarting music. Revise B using one detail of A. Leave the original and other proposals intact. Display support status and whole-show cost for each. |
+| 3D · Save and retarget | Palette, effect, layered look and sequence saved independently with dependency review | Reopen Soft ribbon without the original prop. Compare a 4.34-second lap and a 2.17-second lap on 31 lights. Updating one placement leaves the original and other uses unchanged. |
+
+**Release decision.** Permit design previews for unsupported effects with a visible limitation. Export only validated output. An accepted approximation retains its original draft and lists visible differences for the next volunteer.
+
+## Phase 4 · Music, sequencing and rehearsal
+
+**Traceability** — T01–T05, D01–D06, V01–V05, E01–E04, X01–X11, X14–X27. Follow [music to sequence](MUSIC-TO-SEQUENCE.md) and the [2026 volunteer exercise](UPDATED-2026.md).
+
+| Milestone | Deliverable | Pass when |
+|---|---|---|
+| 4A · Map the recording | Recording identity, beat-one offset, tempo changes, phrases and fixed recording hits | After a tempo edit, a count-based phrase follows its beat and a fixed hit stays at 5:10. Explain any conflict. A rejected suggested landmark stays rejected when recalculating. |
+| 4B · Author one minute | Independent part timelines with precise boundaries and music-aware revision | Recreate or document each difference in 4:35–5:35. Shorten only the first leg climb from 3.4 to 2.9 seconds. It settles at 4:37.900. The eye, shield, 4:45 change, 5:10 hit and later climb stay fixed. Undo restores the original. |
+| 4C · Review the full production | Phrase coverage, group and formation checks, references and a volunteer run sheet | Account for all 33 scenes, three sync points, the 8:10.773 music endpoint and the 18:10.773 lighting stop. Label all substitutions. On a different design, show who is affected by a field effect or obscured by an overlay. |
+| 4D · Rehearse and hand off | Offline pack, current A–D cue checks, simulated operator scenarios and rollback | Reopen the pack and compare its lighting with direct export. Rehearse missed, repeated, early and late corrections and Off. A successor identifies which behavior is simulated, which is programmed and which was observed. |
+
+**Separate remote decision.** The historical program’s guarded corrections, current A–D jumps, sequential advance and ten dedicated buttons need distinct tests. Evaluate compatibility across the editor, export, remote and receiver before promising any additional mode. Keep unsupported mappings visible. Use [the historical rehearsal checks](UPDATED-2026.md#rehearsal-checks-for-operator-and-receivers).
+
+## Phase 5 · External AI access and broader coverage
+
+**Traceability** — A01–A03, P01–P08, R01–R07, D01–D06, E01–E04, H01–H04, X08–X16. Use the [earlier MCP sketch](AI-ACCESS.md) as a candidate interface. The phase numbers in that sketch describe steps inside the external access work.
+
+| Milestone | Deliverable | Pass when |
+|---|---|---|
+| 5A · Read-only local pilot | Opt-in pairing to one desktop session, overview, bounded inspection and readiness | A local client sees the unsaved cue edit. With names withheld, inspect responses, errors and diagnostics for leaks. Opening another project, revoking the connection or closing Studio invalidates access. No provider, playback or USB operation starts on a read. |
+| 5B · Reviewed proposals | Submit a draft, inspect status and request a permitted local preview | Repeat the Field Lights task using an external client. Compare with the built-in path. Retry, cancel, disconnect and deliver a late response. Only Studio can apply the edit. No stale or duplicate draft changes the project. |
+| 5C · Expand by volunteer task | Evaluate the remaining inventory by workflow, including roster, drill, handoff and equipment review | Record each row as supported, partial, deferred or human-controlled with evidence. Demonstrate a 120-person review without silent truncation, reject a duplicate receiver ID and explain an unverified device. No automatic live cues, firmware writes or uploads. |
+
+**Handoff scope.** A battery estimate needs measured equipment data. A failed prop needs an operator decision. Where evidence is missing, report unknowns and leave the task open. Do not turn every inventory row into a separate external tool.
+
+## Verification and rollback for every release
+
+1. **Code and data.** Run the frontend type check, Vitest, Go tests and vet. Compare current TypeScript fixture data and browser binary digests to the five reviewed fixtures. Verify Go matches. Investigate drift before accepting any new baseline.
+2. **Desktop and web.** Rehearse open, edit, undo, save, recovery, reopen, export and offline pack. Test cancellation, unsupported features and switching documents while a draft is pending. Run the Windows packaging workflow and [clean-machine checklist](BETA.md) for release candidates.
+3. **Physical output.** For playback changes, record the build, file, firmware, hardware profile, operator and result. Start with one identified receiver, then a small group and the full rig. Compare cues, brightness, intended darkness, late rejoin and stop. Retain the previous working application, project, firmware and binary as a matched rollback set.
+4. **Volunteer evidence.** Record the prompt, behavior, interventions and remaining mismatches. An automated pass establishes software behavior. Approval for rehearsal requires a supervised run on the intended equipment.
+
+## Verify milestones 1A–1D
+
+Open **Project → Rehearsal briefing** on Field Lights. Select D and verify Energy on 18 props at 0:24. Close the briefing, move the Finale mark four beats later and reopen without saving. D should read 0:26. Undo and reopen to verify 0:24. The briefing also opens from **Rehearse**.
+
+The [inspection tests](../frontend/src/state/inspection.test.ts) cover Field Lights, an empty project, Afterglow, unsaved edits, stale requests, drag previews, timing and privacy. The [editor query](../frontend/src/state/inspection.ts) reads the last committed edit and flags an active drag preview. The [summary](../frontend/src/core/inspection.ts) omits project labels, selected IDs and diagnostic prose by default. The local dialog uses the detailed view. [Export readiness](../frontend/src/core/compile.ts) is shared with export and rehearsal packaging. Provider prompts, file formats, firmware and MCP transport are unchanged.
+
+From cue D at 0:24 choose **Draft a finale from cue D → Preview finale**. Select **Strips**, loop 22–32 seconds and press Play. Switch between **Original** and **Draft** during the blue chase. Check that the music continues through each switch and wraps at 0:32. Choose **Pause at 0:30.00**. The draft should show gold on props 1–3. Switch back to see Energy on all 18 at the same time. Turn off Loop and play to the end to check that all lights go dark.
+
+Check the increase from 21 to 23 events and 2,932 to 3,036 bytes. Choose **Adjust finale**, increase the chase to 13 counts and verify that the 17-count draft exceeds the 16 available. Restore 12 counts, preview again and discard. The briefing should still show the original track and five clips, unchanged cues and Energy on all 18 props.
+
+The [manual finale](../frontend/src/core/finale.ts) resolves the chosen cue and group from the committed show. It sends the same two operations as the [structured example](AI-ACCESS.md#worked-draft-for-field-lights) to the [shared planner](../frontend/src/core/proposals.ts). The [planner tests](../frontend/src/core/proposals.test.ts) compare those routes and the built-in reply parser, including exported bytes and preview priority.
+
+Preview the defaults again and choose **Apply changes**. Verify the new top track, two clips and Blue and gold project sequence. One Undo restores 21 events and the original bytes. Redo restores the same 23-event edit. Save and reopen a copy to verify the sequence and soundtrack.
+
+The [review handler](../frontend/src/state/review.ts) binds the frozen candidate to its document, revision and editing scope. Only the active preview can apply. A successful replacement supersedes the previous draft. Canceling a follow-up, receiving advice or encountering a planning error preserves the previous draft. Discard, Clear and closing the review invalidate pending work. Duplicate replies and repeat clicks cannot apply a second edit. The [review tests](../frontend/src/state/review.test.ts) exercise the same handler as both dialogs. The [archive tests](../frontend/src/platform/webFiles.test.ts) cover the accepted finale with audio.
+
+The [comparison](../frontend/src/ui/ProposalPreview.tsx) copies an active editor loop or starts up to two seconds before the change. Both versions use one [local clock](../frontend/src/state/audio.ts) and the recording’s offset. Each show resolves its own tempo at that same elapsed time, including when an assistant draft changes tempo. A missing recording gives a labeled silent preview.
+
+The [dialog tests](../frontend/src/ui/review.test.ts) click the real controls in a simulated browser document. They cover discard, a conflicting dialog, application at cue D and an assistant response arriving after a project switch. They compare the strip renderer’s LED samples with each isolated show and check audio source reuse, looping, silent playback and cleanup. They simulate the provider, Web Audio and canvas drawing calls. The first volunteer trial above remains open.
+
+## Verify milestone 2A
+
+Open **Project → Prop designer → New plan**. Draw a route, leave the count, type and color order at **Unknown** and choose **Save plan**. Save the show under a new name and reopen it. The plan should still list all three as needed. **Export** should still report 21 events and 2,932 bytes for Field Lights and note that the plan is not in show.bin.
+
+Enter 48 LEDs, a type and a color order, then choose **Create profile from plan**. Save the profile. The plan remains and existing prop assignments are unchanged. Delete the plan and save again to return the file to format 2.
+
+The [plan tests](../frontend/src/core/plans.test.ts) cover the format 2 upgrade, identical receiver bytes, refused files and unresolved values. The [designer tests](../frontend/src/ui/propDesigner.test.ts) click the real controls. The [archive tests](../frontend/src/platform/webFiles.test.ts) save, reopen and pack a planned show with its music. The [desktop tests](../app_recovery_test.go) check saving, recovery, the backup of the format 2 original and a refused file.
+
+## Verify milestone 2B
+
+1. Choose **New plan**. Enter 36 in **Next section** and choose **Up**. Enter 24 and choose **Right**, then 36 and **Down**. Choose **Finish**. The path should read 96 in with an unknown LED count.
+2. Select the 24 inch section and enter 26 for **Length**. The right leg should move over and stay 36 inches.
+3. Select the last corner and choose **Fix in place**. Change the 26 inch section again. Studio should refuse, keep the drawing and offer to release corner 4.
+4. Drag the purple handle to curve the top. Its locked length should not change. Undo should restore each step.
+5. Choose **Trace a photo or drawing**, then **Set scale**. Click two points and enter the distance between them. Trace over the picture, then choose **Remove picture**. Save the plan and the show, then reopen it. The drawing should be unchanged and the file should contain no picture.
+
+The [geometry tests](../frontend/src/core/drawing.test.ts) cover typed lengths, locks, curves, closed shapes, mirroring and a long run of random edits that must never break a lock. The [plan tests](../frontend/src/core/plans.test.ts) cover the upgrade from 2A and refused files. The [designer tests](../frontend/src/ui/propDesigner.test.ts) click the real controls and check that a picture never reaches the saved show.
+
+## Verify milestone 2C
+
+1. Draw the 36 × 24 × 36 inch route from 2B, then choose **Lights → Place lights**. Enter 2 for **Spacing** and 1 for both **First light at** and **Keep clear at end**. Studio should predict 48 lights: 1–18, 19–30 and 31–48.
+2. Choose **Shape**, select the 24 inch section and enter 26. Studio should predict 49 lights and report that light 31 moved to Section 2. Undo.
+3. Choose **Lights**, enter 48 for **Counted lights** and widen the section again. The count should stay at 48, with 3 inches left over and light 31 flagged. **Keep** accepts the move.
+4. Return the section to 24 inches and choose **Keep**. Enter 31 for **Find light** and choose **Record position**. Widen the section to 26 again. Light 31 should stay on Section 3, and Studio should report that lights 1 and 31 are 62 inches apart instead of 60.
+5. Make a plan with the six 2026 runs: 33, 17, 27 dark, 63, 5 dark and 20 lights. Enter 1, 34, 51, 78, 140 and 145 for **First number**. Studio should report that the fourth run reaches 140. Change its count to 62. The review should read 164 lights, 132 active and 32 kept dark.
+6. Choose **Use 164 as the LED count**, then **Use one part per run**. Fill in the LED type and color order and choose **Create profile from plan**. Assign the profile and check the shape under **Strips**. Runs without a drawn path have no lights in the picture.
+
+The [light map tests](../frontend/src/core/installation.test.ts) cover the numbers above, the 17-light corner, measured positions, and splitting, joining and reversing sections. The [plan tests](../frontend/src/core/plans.test.ts) cover the upgrade from 2B, refused files and unchanged receiver bytes. The [designer tests](../frontend/src/ui/propDesigner.test.ts) click the real controls.
+
+## Verify milestone 2D
+
+1. Map the 48-light arch from 2C and choose **Motion**. It should start on **Level sweep** and **Up**. Move **Motion time** to count 2. Lights 9–10 and 39–40 should be lit. At count 4 the whole top should light together with 18 and 31.
+2. Change **Motion** to **Follow a path** and move the time again. The spark should cross the top one light at a time and go down the right side.
+3. Click the two uprights on the drawing. Studio should report 36 lights selected and 12 left out. Choose **Start each at the bottom** and save the selection as Uprights.
+4. Choose **All active lights**. Add 15 to 18 and 34 to 31, then save them as Tips. Select Uprights and Tips together. The count should still be 36. Delete Tips and check that Uprights is unchanged.
+5. Open the 2026 plan from 2C. Click both leg sections, choose **Start each at the bottom** and save the selection as Leg. It should list 1 / 50 first, 17 / 42 in the middle and 33 / 34 last.
+6. On the real prop, light those pairs. Choose **Checked on the real prop** only if they match. This step is still open.
+
+The [motion tests](../frontend/src/core/motion.test.ts) cover every row of the [arch table](ANIMATION-PARTS.md#prove-what-up-means-on-the-arch), the 2026 climb, shared lights, jumps, endings and dark runs. The [plan tests](../frontend/src/core/plans.test.ts) cover the upgrade from 2C and unchanged receiver bytes. The [designer tests](../frontend/src/ui/propDesigner.test.ts) click the real controls.
+
+## Verify the phase 2 failure drill
+
+1. Open **Prism Wings.lum**, made with `npm run samples -- --designer`, and choose **Prop designer**. Choose **Duplicate**, enter 48 for the LED count and pick **Trio 1** under **Assign on save**. Choose **Save profile**. Studio should list 6 split clips made for 164 LEDs on props P01–P03, the saved sequence Prism flight and 15 performers who keep their hardware.
+2. Choose **Cancel**. The design should still be open. Close and discard it, then check that all 18 props still use the original build and that there is nothing to undo.
+3. Repeat step 1 and choose **Save without assigning**. The new profile should exist with no props on it.
+4. Open the original profile, choose **Reverse path** and **Save profile**. Studio should say that LED 1 is at the opposite end and list the clips that start from there. Cancel.
+5. In **Roster & hardware**, set P01 to the 48-light profile. The same review should appear for that one prop. Choose **Change hardware**. **Export** should be blocked until the clips are fixed.
+6. Open **Effects → Custom → Prism flight**. The strip should show 164 lights, and Studio should hide the prop shape instead of guessing where they sit. Close it and undo once. P01 should be back on the original build and the show ready to export.
+7. On the real prop, run a light test on the shorter or reversed build and compare the first and last lights with the designer. This step is still open.
+
+The [comparison tests](../frontend/src/core/assignment.test.ts) check the unresolved props against the compiler, all six preset routes in both directions, shared edits and removed hardware. The [review tests](../frontend/src/ui/assignmentReview.test.ts) click the real controls and check that a mapped light sits in the same place in the designer, sequence preview and light test, forward and reversed.
