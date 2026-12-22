@@ -253,6 +253,7 @@ it('switches looks and views on one recording without starting it again', async 
 
 it('adds assistant looks beside the others, refuses bad ones and ignores late replies', async () => {
   localStorage.setItem('PicoLume.ai.active', 'ollama');
+  localStorage.setItem('PicoLume.ai.ollama', JSON.stringify({ provider: 'ollama', model: 'sample' }));
   const replies: ((text: string) => void)[] = [];
   const request = vi.fn(
     (..._: unknown[]) =>

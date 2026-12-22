@@ -2,31 +2,31 @@ import { useEffect, useState } from 'react';
 import type { Assistant } from '../platform/backend';
 import { Num } from './kit';
 
+// No model is suggested. Providers replace them too often for a name to stay right.
 export const providers = [
-  { id: 'openai', name: 'OpenAI', model: 'gpt-5.4-mini', key: 'OpenAI' },
-  { id: 'anthropic', name: 'Anthropic · Claude', model: 'claude-sonnet-4-6', key: 'Anthropic' },
-  { id: 'google', name: 'Google · Gemini', model: 'gemini-4-hydrogen', key: 'Google AI Studio' },
-  { id: 'meta', name: 'Meta · Model API', model: 'muse-spark-1.3', key: 'Meta Model' },
-  { id: 'groq', name: 'Meta Llama · Groq', model: 'llama-3.3-70b-versatile', key: 'Groq' },
-  { id: 'ollama', name: 'Ollama · Local', model: 'llama3.2', key: '' },
+  { id: 'openai', name: 'OpenAI', key: 'OpenAI' },
+  { id: 'anthropic', name: 'Anthropic · Claude', key: 'Anthropic' },
+  { id: 'google', name: 'Google · Gemini', key: 'Google AI Studio' },
+  { id: 'meta', name: 'Meta · Model API', key: 'Meta Model' },
+  { id: 'ollama', name: 'Ollama · Local', key: '' },
 ];
 export type Config = { provider: string; model: string; inputRate: number; outputRate: number };
 const active = 'PicoLume.ai.active';
 function saved(provider: string): Config {
-  const defaults = providers.find((p) => p.id === provider) ?? providers[0]!;
-  const data = localStorage.getItem('PicoLume.ai.' + defaults.id);
+  const data = localStorage.getItem('PicoLume.ai.' + provider);
   if (data)
     try {
       const c = JSON.parse(data);
-      if (c.provider === defaults.id && typeof c.model === 'string') return c;
+      if (c.provider === provider && typeof c.model === 'string') return c;
     } catch {
-      /* Use the provider defaults for damaged preferences. */
+      /* Start over from damaged preferences. */
     }
-  return { provider: defaults.id, model: defaults.model, inputRate: 0, outputRate: 0 };
+  return { provider, model: '', inputRate: 0, outputRate: 0 };
 }
 export function activeConfig() {
   const id = localStorage.getItem(active);
-  return providers.some((p) => p.id === id) ? saved(id!) : null;
+  const config = providers.some((p) => p.id === id) ? saved(id!) : null;
+  return config?.model ? config : null;
 }
 export function AISettings({
   api,
@@ -114,6 +114,7 @@ export function AISettings({
           Model ID
           <input
             value={draft.model}
+            placeholder={provider.key ? 'Copy it from your provider’s model list' : 'A name from “ollama list”'}
             spellCheck={false}
             onChange={(e) => {
               update({ ...draft, model: e.target.value, inputRate: 0, outputRate: 0 });

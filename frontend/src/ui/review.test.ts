@@ -209,6 +209,7 @@ it('copies the selected interval, validates edits and stops at the end of a sile
 
 it.each([false, true])('handles a pending assistant reply with project replacement = %s', async (replace) => {
   localStorage.setItem('PicoLume.ai.active', 'ollama');
+  localStorage.setItem('PicoLume.ai.ollama', JSON.stringify({ provider: 'ollama', model: 'sample' }));
   let deliver!: (result: Awaited<ReturnType<Assistant['AIRequest']>>) => void;
   const api: Assistant = {
     AIHasKey: vi.fn(),

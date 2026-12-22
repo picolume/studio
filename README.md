@@ -14,7 +14,7 @@ The formation timeline follows the soundtrack. Click a blue set to jump to it, d
 
 ## Optional AI assistant on Windows
 
-Open **AI** beside Undo. Choose OpenAI, Anthropic, Google, Meta Model API or Meta Llama through Groq. Enter the matching provider’s API key, choose **Save key**, then **Test connection** and **Enable AI**. For Ollama, run a local model on port 11434 and enter its installed model ID. AI starts off and is unavailable in Studio Online.
+Open **AI** beside Undo. Choose OpenAI, Anthropic, Google or Meta Model API. Enter a model ID from your provider’s current model list and the matching API key. Choose **Save key**, then **Test connection** and **Enable AI**. For Ollama, run a local model on port 11434 and enter its installed model ID. AI starts off and is unavailable in Studio Online.
 
 Try “Give the next 16 counts a blue chase and a gold finish, then save it as Ocean.” Review the effects and overlap notices, play the preview, ask for a revision, or discard it. **Apply changes** makes one undoable edit. The assistant can also propose formations and movement times, exact performer positions, groups and tracks, prop layouts, animation keyframes, tempo changes, show extensions and rehearsal cues. It cannot operate receivers or save files.
 

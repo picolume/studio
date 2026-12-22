@@ -20,7 +20,6 @@ var aiEndpoints = map[string]string{
 	"anthropic": "https://api.anthropic.com/v1/chat/completions",
 	"google":    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
 	"meta":      "https://api.meta.ai/v1/chat/completions",
-	"groq":      "https://api.groq.com/openai/v1/chat/completions",
 	"ollama":    "http://127.0.0.1:11434/v1/chat/completions",
 }
 var modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)
