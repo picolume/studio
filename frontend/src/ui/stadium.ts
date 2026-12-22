@@ -2,7 +2,7 @@ import type { FieldPoint, Show } from '../core/model';
 import { positionAt } from '../core/drill';
 import { buildFrameContext, performerLeds, type RGB } from '../core/render';
 import { tempoMapOf } from '../core/tempo';
-import { ledPositions } from '../core/props';
+import { routeStrokes } from '../core/props';
 
 export type Camera = 'Stadium' | 'Overhead' | 'Strips';
 export interface Lens {
@@ -203,7 +203,10 @@ export function render(
     ch = (h - 95) / rows;
   const samples = strips && shaped ? 128 : strips ? 48 : 20;
   const paths = new Map(
-    s.profiles.map((profile) => [profile.id, profile.design && ledPositions(profile.design.points, samples)]),
+    s.profiles.map((profile) => [
+      profile.id,
+      profile.design && routeStrokes(profile.design, profile.ledCount, samples),
+    ]),
   );
   const pins = s.performers
     .map((p, i) => {
@@ -235,8 +238,9 @@ export function render(
       c.lineWidth = Math.max(1.5, scale * 13);
       c.lineCap = 'round';
       for (let i = 0; i < leds.length; i++) {
-        const a = p.route[i]!,
-          b = p.route[i + 1] ?? a;
+        const stroke = p.route[i];
+        if (!stroke) continue;
+        const [a, b] = stroke;
         const color = leds[i]!;
         c.strokeStyle = Math.max(...color) * cap < 1 ? '#343e54' : ledColor(color, cap);
         c.beginPath();

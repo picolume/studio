@@ -228,10 +228,11 @@ describe('curves and loops', () => {
     expect(removeCorner(arch(), 0).sections.map((s) => s.name)).toEqual(['Top', 'Right']);
   });
   it('closes and opens a shape', () => {
-    const closed = closeLine(arch(), 'Bottom');
+    const base = arch();
+    const closed = closeLine(base, 'Bottom');
     expect(lengths(closed)).toEqual([36, 24, 36, 24]);
     expect(tracePiece(closed)[0]).toEqual(tracePiece(closed).at(-1));
-    expect(openLine(closed)).toEqual(arch());
+    expect(openLine(closed)).toEqual(base);
     expect(removeCorner(closed, 0).sections.map((s) => s.name)).toEqual(['Top', 'Right', 'Bottom']);
     const triangle = removeCorner(closed, 0);
     expect(removeCorner(triangle, 1)).toMatchObject({ closed: false });

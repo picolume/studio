@@ -43,6 +43,11 @@ export interface RoutePoint {
 }
 export interface PropDesign {
   points: RoutePoint[];
+  /**
+   * Where each light sits, when an installation map placed them. Null has no
+   * drawn position. Without this, lights are spaced evenly along the points.
+   */
+  lights?: (RoutePoint | null)[];
   parts: { name: string; leds: number }[];
 }
 
@@ -68,6 +73,8 @@ export interface PlanCorner extends RoutePoint {
   fixed: boolean;
 }
 export interface PlanSection {
+  /** Stays with the section while it is edited, so strips and lights can refer to it. */
+  id: Id;
   name: string;
   /** Degrees turned along the section. Zero is straight. Positive turns left in travel order. */
   curve: number;
@@ -101,12 +108,51 @@ export interface PlanDrawing {
   pieces: PlanPiece[];
 }
 
+/** One section of a run. Reversed means the strip travels against the drawing direction. */
+export interface PlanLeg {
+  section: Id;
+  reverse: boolean;
+}
+/** A length of strip or plain wire. Runs are listed in signal order. */
+export interface PlanRun {
+  id: Id;
+  name: string;
+  /** Dark lights use addresses but stay black in a show. A wire uses none. */
+  use: 'show' | 'dark' | 'wire';
+  /** Mounted on the back. It may still light during the show. */
+  back: boolean;
+  /** A first address somebody counted. Null follows the run before it. */
+  first: number | null;
+  /** Lights somebody counted. Null leaves the count to a prediction. */
+  leds: number | null;
+  /** Center to center in millimeters. Null spreads a known count evenly. */
+  spacing: number | null;
+  /** From the start of the path to the first center. */
+  start: number;
+  /** At least this much stays clear after the last center. */
+  end: number;
+  /** Empty when nobody has drawn where it goes. */
+  path: PlanLeg[];
+}
+/** A light somebody found on the build. Measured from either end of a section. */
+export interface PlanPin {
+  address: number;
+  section: Id;
+  from: 'start' | 'end';
+  at: number;
+}
+export interface PlanInstallation {
+  runs: PlanRun[];
+  pins: PlanPin[];
+}
+
 /** A prop drawn before installation. Null means nobody has confirmed the value. */
 export interface PropPlan {
   id: Id;
   name: string;
   /** May be empty while planning. */
   drawing: PlanDrawing;
+  installation: PlanInstallation;
   ledCount: number | null;
   ledType: number | null;
   colorOrder: number | null;

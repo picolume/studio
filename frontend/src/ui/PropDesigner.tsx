@@ -7,20 +7,30 @@ import {
   ledPositions,
   libraryKey,
   partColors,
+  profileLights,
   profileSteps,
   readProfiles,
   routes,
   routeLength,
   resizeParts,
 } from '../core/props';
-import type { HardwareProfile, PlanDrawing, PropDesign, PropPlan, RoutePoint } from '../core/model';
-import { planProfile, savePlan, unresolvedPlan } from '../core/plans';
+import type {
+  HardwareProfile,
+  PlanDrawing,
+  PlanInstallation,
+  PropDesign,
+  PropPlan,
+  RoutePoint,
+} from '../core/model';
+import { planLights, planProfile, savePlan, unresolvedPlan } from '../core/plans';
 import { planSchema, profileSchema } from '../core/schema';
 import { edit, toast, useEditor } from '../state/store';
 import { setPlaying } from '../state/commands';
 import { Btn, Num, drag } from './kit';
 import { drawnPieces } from '../core/drawing';
-import { PlanEditor } from './PlanEditor';
+import { emptyInstallation, followDrawing, movedLights } from '../core/installation';
+import { PlanEditor, type SectionEdit } from './PlanEditor';
+import { CountInput } from './planFields';
 import { setReference } from './planReference';
 import { StripLayout } from './StripLayout';
 import './designer.css';
@@ -37,23 +47,29 @@ type DraftProp = Omit<HardwareProfile, 'ledCount' | 'ledType' | 'colorOrder' | '
     /** A plan leaves these points empty and measures its drawing instead. */
     design: PropDesign;
     drawing: PlanDrawing;
+    installation: PlanInstallation;
+    /** The last drawing and strip somebody accepted. Edits after it are reviewed against it. */
+    kept: { drawing: PlanDrawing; installation: PlanInstallation };
   };
 function planDraft({ parts, ...plan }: PropPlan): DraftProp {
-  return { ...plan, kind: 'plan', design: { points: [], parts } };
+  const { drawing, installation } = plan;
+  return { ...plan, kind: 'plan', design: { points: [], parts }, kept: { drawing, installation } };
 }
-function toPlan({ kind: _, design, ...plan }: DraftProp): PropPlan {
+function toPlan({ kind: _, kept: _kept, design, ...plan }: DraftProp): PropPlan {
   return { ...plan, name: plan.name.trim(), parts: design.parts };
 }
 const emptyPlan = (): PropPlan => ({
   id: newId('plan'),
   name: 'New plan',
   drawing: { unit: 'in', pieces: [] },
+  installation: emptyInstallation(),
   ledCount: null,
   ledType: null,
   colorOrder: null,
   brightnessCap: 255,
   parts: [],
 });
+const blank = { drawing: { unit: 'in' as const, pieces: [] }, installation: emptyInstallation() };
 function makeDraft(profile?: HardwareProfile): DraftProp {
   const base = profile ?? {
     id: newId('profile'),
@@ -66,7 +82,8 @@ function makeDraft(profile?: HardwareProfile): DraftProp {
   return {
     ...base,
     kind: 'profile',
-    drawing: { unit: 'in', pieces: [] },
+    ...blank,
+    kept: blank,
     design: base.design ?? { points: routes.Staff, parts: [{ name: 'Strip', leds: base.ledCount }] },
   };
 }
@@ -117,7 +134,15 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
   const partIndex = Math.min(part, parts.length - 1);
   const planning = p.kind === 'plan';
   const saved: { id: string; name: string }[] = planning ? show.plans : show.profiles;
-  const missing = planning ? unresolvedPlan(toPlan(p)) : [];
+  const missing = useMemo(() => (p.kind === 'plan' ? unresolvedPlan(toPlan(p)) : []), [p]);
+  const chaseable = useMemo(
+    () =>
+      p.kind === 'profile' ||
+      (p.installation.runs.length
+        ? planLights(toPlan(p)).lights.some((l) => l.point)
+        : p.ledCount !== null && drawnPieces(p.drawing).length === 1),
+    [p],
+  );
   const linked = show.performers.filter((person) => person.profileId === p.id).length;
   const existing = saved.some((h) => h.id === p.id);
   const modified = p !== base || !!group || !existing;
@@ -156,8 +181,19 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
     set(next);
     notify('');
   }
+  /** Keeps the accepted map until somebody has reviewed every light that changed section. */
+  function changePlan(drawing: PlanDrawing, installation: PlanInstallation, facts = false) {
+    const next = { drawing, installation };
+    const lights = (v: typeof next) => planLights({ ...toPlan(p), ...v });
+    const waiting = movedLights(lights(p.kept), lights(facts ? p : next)).length > 0;
+    change({ ...p, ...next, kept: waiting ? p.kept : next });
+  }
+  function changeDrawing(drawing: PlanDrawing, edit?: SectionEdit) {
+    changePlan(drawing, followDrawing(p.installation, p.drawing, drawing, edit));
+  }
   function path(next: RoutePoint[]) {
-    change({ ...p, design: { ...p.design, points: next } });
+    // A redrawn route no longer matches positions copied from a plan.
+    change({ ...p, design: { points: next, parts } });
   }
   function copy(source: DraftProp) {
     const name = source.name;
@@ -320,8 +356,8 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
               </label>
               <button
                 className={testing ? 'active' : 'soft'}
-                disabled={p.ledCount === null || (planning && drawnPieces(p.drawing).length !== 1)}
-                title={p.ledCount === null ? 'Enter an LED count to test the chase' : undefined}
+                disabled={!chaseable}
+                title={chaseable ? undefined : 'Enter an LED count or place lights to test the chase'}
                 onClick={() => test(!testing)}
               >
                 {testing ? 'Stop test' : 'Test chase'}
@@ -333,12 +369,18 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
               key={p.id}
               planId={p.id}
               drawing={p.drawing}
-              change={(drawing) => change({ ...p, drawing })}
+              installation={p.installation}
+              kept={p.kept}
+              change={changeDrawing}
+              install={(installation) => changePlan(p.drawing, installation, true)}
+              keep={() => change({ ...p, kept: { drawing: p.drawing, installation: p.installation } })}
               leds={p.ledCount}
+              setLeds={resize}
               parts={parts}
+              setParts={(parts) => change({ ...p, design: { points, parts } })}
               part={partIndex}
               snap={snap}
-              testing={testing && p.ledCount !== null}
+              testing={testing && chaseable}
             />
           ) : (
             <>
@@ -381,6 +423,7 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
               <div className="between">
                 <span>
                   {points.length} points · {p.ledCount} LEDs
+                  {p.design.lights && ' · placed by a plan. Changing the route spaces them evenly again.'}
                 </span>
                 <div className="inline">
                   <Btn title="Mirror route" onClick={() => path(points.map((v) => ({ ...v, x: 480 - v.x })))}>
@@ -436,7 +479,12 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
             <div>
               LED count
               {planning ? (
-                <PlannedCount value={p.ledCount} min={Math.max(1, parts.length)} change={resize} />
+                <CountInput
+                  label="Planned LED count"
+                  value={p.ledCount}
+                  min={Math.max(1, parts.length)}
+                  change={resize}
+                />
               ) : (
                 <Num
                   label="Profile LED count"
@@ -575,43 +623,6 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
   );
 }
 
-/** Blank means unknown. A number box would have to show a count nobody confirmed. */
-function PlannedCount({
-  value,
-  min,
-  change,
-}: {
-  value: number | null;
-  min: number;
-  change: (count: number | null) => void;
-}) {
-  const [text, input] = useState<string | null>(null);
-  return (
-    <label className="numBox">
-      <input
-        aria-label="Planned LED count"
-        type="number"
-        placeholder="Unknown"
-        min={min}
-        max={4096}
-        value={text ?? value ?? ''}
-        onChange={(e) => input(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur();
-        }}
-        onBlur={(e) => {
-          // Invalid text also reads as blank. Keep the last count in that case.
-          if (text !== null && !e.target.validity?.badInput) {
-            const next = text === '' ? null : Math.max(min, Math.min(4096, Math.round(+text)));
-            if (next !== value) change(next);
-          }
-          input(null);
-        }}
-      />
-    </label>
-  );
-}
-
 function RouteCanvas({
   p,
   draw,
@@ -640,7 +651,10 @@ function RouteCanvas({
     const id = setInterval(() => advance((t) => (t + 0.014) % 1), 32);
     return () => clearInterval(id);
   }, [testing]);
-  const leds = useMemo(() => ledPositions(points, p.ledCount ?? 0), [points, p.ledCount]);
+  const leds = useMemo(
+    () => (transient ? ledPositions(transient, p.ledCount ?? 0) : profileLights(p.design, p.ledCount ?? 0)),
+    [transient, p.design, p.ledCount],
+  );
   const ends = useMemo(() => {
     let n = 0;
     return p.design.parts.map((a) => (n += a.leds));
@@ -692,6 +706,7 @@ function RouteCanvas({
       <g pointerEvents="none">
         {leds.map((led, i) => {
           if (i >= ends[group]!) group++;
+          if (!led) return null;
           const active = testing ? (head - i / leds.length + 1) % 1 < 0.11 : part === group;
           return (
             <circle

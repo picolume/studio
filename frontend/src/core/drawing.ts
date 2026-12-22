@@ -1,3 +1,4 @@
+import { newId } from './ids';
 import type {
   LengthUnit,
   PlanCorner,
@@ -91,6 +92,14 @@ export function sectionLength(line: PlanLine, i: number) {
   const [a, b] = sectionEnds(line, i);
   return distance(a, b) * arcRatio(line.sections[i]!.curve);
 }
+/** Distance from the first point to each later one. */
+export function routeLength(points: RoutePoint[]) {
+  let length = 0;
+  return points.map((p, i) => {
+    if (i) length += Math.hypot(p.x - points[i - 1]!.x, p.y - points[i - 1]!.y);
+    return length;
+  });
+}
 export const straightLength = (line: PlanLine, i: number) => distance(...sectionEnds(line, i));
 /** Direction between the ends. 0 points right and 90 points up. */
 export function sectionDirection(line: PlanLine, i: number) {
@@ -115,7 +124,7 @@ export function pointOnSection(line: PlanLine, i: number, t: number): RoutePoint
     y: a.y - radius * (Math.cos(from + turn * t) - Math.cos(from)),
   };
 }
-function pointOnOval(oval: PlanOval, t: number): RoutePoint {
+export function ovalPoint(oval: PlanOval, t: number): RoutePoint {
   const angle = radians(oval.start) + (oval.clockwise ? -1 : 1) * 2 * Math.PI * t;
   const r = radians(oval.rotation);
   const x = (Math.cos(angle) * oval.width) / 2,
@@ -127,7 +136,7 @@ function pointOnOval(oval: PlanOval, t: number): RoutePoint {
 export function tracePiece(piece: PlanPiece, limit = 512): RoutePoint[] {
   if (piece.kind === 'oval') {
     const n = Math.min(120, limit - 1);
-    const points = Array.from({ length: n }, (_, i) => pointOnOval(piece, i / n));
+    const points = Array.from({ length: n }, (_, i) => ovalPoint(piece, i / n));
     return [...points, points[0]!];
   }
   const [first] = piece.corners;
@@ -359,7 +368,9 @@ export function appendCorner(line: PlanLine, p: RoutePoint, name: string, locked
   return checked({
     ...line,
     corners: [...line.corners, { x: p.x, y: p.y, fixed: false }],
-    sections: line.corners.length ? [...line.sections, { name, curve: 0, locked }] : line.sections,
+    sections: line.corners.length
+      ? [...line.sections, { id: newId('section'), name, curve: 0, locked }]
+      : line.sections,
   });
 }
 /** Splits without moving the path, so any planned light position is unchanged. */
@@ -369,10 +380,15 @@ export function splitSection(line: PlanLine, i: number, t: number, name: string)
   const corners = line.corners.slice();
   corners.splice(i + 1, 0, { ...p, fixed: false });
   const sections = line.sections.slice();
-  sections.splice(i, 1, { ...s, curve: s.curve * t }, { ...s, name, curve: s.curve * (1 - t) });
+  sections.splice(
+    i,
+    1,
+    { ...s, curve: s.curve * t },
+    { ...s, id: newId('section'), name, curve: s.curve * (1 - t) },
+  );
   return checked({ ...line, corners, sections });
 }
-/** Joins the sections on either side with an unlocked straight line. */
+/** Joins the sections on either side with a new unlocked straight one. */
 export function removeCorner(line: PlanLine, i: number): PlanLine {
   const n = line.corners.length;
   const corners = line.corners.filter((_, k) => k !== i);
@@ -381,7 +397,7 @@ export function removeCorner(line: PlanLine, i: number): PlanLine {
   if (line.closed && n === 3) return removeCorner(openLine(line), i);
   const before = line.closed ? wrap(line, i - 1) : i - 1;
   const sections = line.sections
-    .map((s, k) => (k === before ? { ...s, curve: 0, locked: false } : s))
+    .map((s, k) => (k === before ? { ...s, id: newId('section'), curve: 0, locked: false } : s))
     .filter((_, k) => k !== i);
   return checked({ ...line, corners, sections });
 }
@@ -392,7 +408,11 @@ export function closeLine(line: PlanLine, name: string): PlanLine {
   if (last + (joined ? 0 : 1) < 3) throw Error('Draw at least three corners before closing the shape.');
   return joined
     ? { ...line, closed: true, corners: line.corners.slice(0, -1) }
-    : { ...line, closed: true, sections: [...line.sections, { name, curve: 0, locked: false }] };
+    : {
+        ...line,
+        closed: true,
+        sections: [...line.sections, { id: newId('section'), name, curve: 0, locked: false }],
+      };
 }
 /** Removes the last side. */
 export const openLine = (line: PlanLine): PlanLine =>
@@ -433,7 +453,7 @@ export function mirrorCopy(piece: PlanPiece, x: number, id: string): PlanPiece {
     ...copy,
     id,
     corners: copy.corners.map((c) => ({ ...c, fixed: false })),
-    sections: copy.sections.map((s) => ({ ...s, name: mirrored(s.name) })),
+    sections: copy.sections.map((s) => ({ ...s, id: newId('section'), name: mirrored(s.name) })),
   };
 }
 /** Continues one open line down its mirrored side, joined at the last corner. */
@@ -451,22 +471,29 @@ export function mirrorJoin(line: PlanLine): PlanLine {
 // ------------------------------------------------------------ hardware profiles
 
 const canvas = { width: 480, height: 320, margin: 20 };
-/** Fits one finished piece into the profile canvas, which has no physical units. */
+/** Fits drawing points into the profile canvas, which has no physical units. */
+export function canvasFit(points: RoutePoint[]) {
+  const xs = points.map((p) => p.x),
+    ys = points.map((p) => p.y);
+  const left = Math.min(...xs),
+    right = Math.max(...xs),
+    bottom = Math.min(...ys),
+    top = Math.max(...ys);
+  const scale = Math.min(
+    (canvas.width - 2 * canvas.margin) / Math.max(right - left, 1e-6),
+    (canvas.height - 2 * canvas.margin) / Math.max(top - bottom, 1e-6),
+  );
+  return (p: RoutePoint): RoutePoint => ({
+    x: canvas.width / 2 + (p.x - (left + right) / 2) * scale,
+    y: canvas.height / 2 - (p.y - (bottom + top) / 2) * scale,
+  });
+}
 export function canvasRoute(drawing: PlanDrawing): RoutePoint[] {
   const pieces = drawnPieces(drawing);
   const [piece] = pieces;
-  const bounds = drawingBounds({ ...drawing, pieces });
-  if (!piece || !bounds || pieces.length !== 1) throw Error('Draw one connected route first.');
-  const width = bounds.right - bounds.left,
-    height = bounds.top - bounds.bottom;
-  const scale = Math.min(
-    (canvas.width - 2 * canvas.margin) / Math.max(width, 1e-6),
-    (canvas.height - 2 * canvas.margin) / Math.max(height, 1e-6),
-  );
-  return tracePiece(piece, 128).map((p) => ({
-    x: canvas.width / 2 + (p.x - (bounds.left + bounds.right) / 2) * scale,
-    y: canvas.height / 2 - (p.y - (bounds.bottom + bounds.top) / 2) * scale,
-  }));
+  if (!piece || pieces.length !== 1) throw Error('Draw one connected route first.');
+  const route = tracePiece(piece, 128);
+  return route.map(canvasFit(route));
 }
 
 /** Format 3 plans from milestone 2A used canvas points. Every length stays a drawn estimate. */
@@ -481,7 +508,9 @@ export function sketchDrawing(points: RoutePoint[], id: string): PlanDrawing {
     id,
     closed: false,
     corners,
-    sections: corners.slice(1).map((_, i) => ({ name: 'Section ' + (i + 1), curve: 0, locked: false })),
+    sections: corners
+      .slice(1)
+      .map((_, i) => ({ id: id + '-' + i, name: 'Section ' + (i + 1), curve: 0, locked: false })),
   };
   const ends = corners.length > 3 && distance(corners[0]!, corners.at(-1)!) < MIN_LENGTH;
   return { unit: 'in', pieces: [ends ? closeLine(line, '') : line] };

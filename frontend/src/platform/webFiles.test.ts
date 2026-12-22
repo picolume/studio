@@ -54,6 +54,7 @@ function plannedShow() {
       ],
       'sketch',
     ),
+    installation: { runs: [], pins: [] },
     ledCount: null,
     ledType: null,
     colorOrder: null,

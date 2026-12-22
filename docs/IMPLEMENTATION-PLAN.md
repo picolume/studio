@@ -4,7 +4,7 @@
 
 **First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
 
-**1A through 1D, 2A and 2B are implemented locally. The 1D volunteer trial is pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+**1A through 1D and 2A through 2C are implemented locally. The 1D volunteer trial is pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
 
 ## Delivery sequence
 
@@ -82,7 +82,11 @@
 
 **2A project format.** Format 3 adds prop plans. Studio writes it only while a show contains a plan and otherwise keeps writing format 2. Format 2 builds discard fields they do not recognize, so they must refuse a show with a plan. Plan fields are checked strictly for the same reason. Later milestones that add plan fields will be refused by a 2A build instead of being dropped. See [how to verify 2A](#verify-milestone-2a).
 
-**2B measured drawings.** A plan stores corners in millimeters from an audience-view origin, with y upward. The unit setting changes only what is displayed. Entering a length locks it. Later corners then move as one unit, and a closed shape changes an unlocked side to stay closed. An edit that would break a lock or move a fixed corner is refused and names what to release. Reference pictures stay in memory and are never written to the show. Plans saved by a 2A build open at an assumed 0.1 inch per canvas unit with every length marked as drawn. The format number stays 3, and a 2A build refuses a 2B plan. A plan with several pieces cannot become a profile until 2C records how they connect. See [how to verify 2B](#verify-milestone-2b).
+**2B measured drawings.** A plan stores corners in millimeters from an audience-view origin, with y upward. The unit setting changes only what is displayed. Entering a length locks it. Later corners then move as one unit, and a closed shape changes an unlocked side to stay closed. An edit that would break a lock or move a fixed corner is refused and names what to release. Reference pictures stay in memory and are never written to the show. Plans saved by a 2A build open at an assumed 0.1 inch per canvas unit with every length marked as drawn. The format number stays 3, and a 2A build refuses a 2B plan. See [how to verify 2B](#verify-milestone-2b).
+
+**2C light maps.** A plan also stores its runs in signal order and any measured lights. A run is one length of strip that shows light, stays dark or is plain wire. Spacing without a count gives a prediction. Spacing with a count keeps the count and reports what is left over or does not fit. A count without spacing spreads the lights evenly. A recorded light keeps its measured position, and Studio reports any disagreement with the spacing. Nothing is renumbered to hide a conflict. When a drawing change moves a light to another section, the notice stays until someone keeps or undoes it.
+
+A profile made from a mapped plan stores a position for every light, or none where the route is not drawn. Such a profile also needs format 3, even after its plan is deleted. Positions affect only the drawing, not receiver bytes. 2A and 2B development builds refuse a 2C plan. They do open a show whose only addition is light positions, and drop those positions on save, so do not edit such a show with them. Released format 2 builds refuse both. Dark runs are labels for now: Studio does not force them off. See [how to verify 2C](#verify-milestone-2c). The failure drill below is still open.
 
 **Failure drill.** Assign a shorter or reversed build. Show the affected sequences and unresolved targets. Keep the other builds and prior assignments intact on cancel. Verify the light map in the designer, sequence and detailed test views.
 
@@ -168,3 +172,14 @@ The [plan tests](../frontend/src/core/plans.test.ts) cover the format 2 upgrade,
 5. Choose **Trace a photo or drawing**, then **Set scale**. Click two points and enter the distance between them. Trace over the picture, then choose **Remove picture**. Save the plan and the show, then reopen it. The drawing should be unchanged and the file should contain no picture.
 
 The [geometry tests](../frontend/src/core/drawing.test.ts) cover typed lengths, locks, curves, closed shapes, mirroring and a long run of random edits that must never break a lock. The [plan tests](../frontend/src/core/plans.test.ts) cover the upgrade from 2A and refused files. The [designer tests](../frontend/src/ui/propDesigner.test.ts) click the real controls and check that a picture never reaches the saved show.
+
+## Verify milestone 2C
+
+1. Draw the 36 × 24 × 36 inch route from 2B, then choose **Lights → Place lights**. Enter 2 for **Spacing** and 1 for both **First light at** and **Keep clear at end**. Studio should predict 48 lights: 1–18, 19–30 and 31–48.
+2. Choose **Shape**, select the 24 inch section and enter 26. Studio should predict 49 lights and report that light 31 moved to Section 2. Undo.
+3. Choose **Lights**, enter 48 for **Counted lights** and widen the section again. The count should stay at 48, with 3 inches left over and light 31 flagged. **Keep** accepts the move.
+4. Return the section to 24 inches and choose **Keep**. Enter 31 for **Find light** and choose **Record position**. Widen the section to 26 again. Light 31 should stay on Section 3, and Studio should report that lights 1 and 31 are 62 inches apart instead of 60.
+5. Make a plan with the six 2026 runs: 33, 17, 27 dark, 63, 5 dark and 20 lights. Enter 1, 34, 51, 78, 140 and 145 for **First number**. Studio should report that the fourth run reaches 140. Change its count to 62. The review should read 164 lights, 132 active and 32 kept dark.
+6. Choose **Use 164 as the LED count**, then **Use one part per run**. Fill in the LED type and color order and choose **Create profile from plan**. Assign the profile and check the shape under **Strips**. Runs without a drawn path have no lights in the picture.
+
+The [light map tests](../frontend/src/core/installation.test.ts) cover the numbers above, the 17-light corner, measured positions, and splitting, joining and reversing sections. The [plan tests](../frontend/src/core/plans.test.ts) cover the upgrade from 2B, refused files and unchanged receiver bytes. The [designer tests](../frontend/src/ui/propDesigner.test.ts) click the real controls.

@@ -275,7 +275,7 @@ it('ignores a stray starting point and refuses an oversized oval', () => {
   expect(field('Width').value).toBe('12 in');
   enter('Center right', '99999 mm');
   expect(document.querySelector('[role="alert"]')?.textContent).toContain('100 meters');
-  expect(document.body.textContent).toContain('connection between pieces');
+  expect(document.body.textContent).toContain('runs that connect the pieces');
 });
 
 it('keeps the test chase available for hardware profiles', () => {
@@ -286,3 +286,140 @@ it('keeps the test chase available for hardware profiles', () => {
   enter('Planned LED count', '48');
   expect(chase().disabled).toBe(false);
 });
+
+/** Draws the practice arch with typed lengths and predicts its lights. */
+function placeArch() {
+  click('New plan');
+  for (const [length, way] of [
+    ['36', 'up'],
+    ['24', 'right'],
+    ['36', 'down'],
+  ] as const) {
+    enter('Next section', length);
+    click('Add section ' + way);
+  }
+  click('Finish');
+  click('Lights');
+  click('Place lights');
+  enter('Spacing', '2');
+  enter('First light at', '1');
+  enter('Keep clear at end', '1');
+}
+const review = () =>
+  [...document.querySelectorAll('[aria-label="Light map review"] li')].map((li) => li.textContent);
+const rows = () =>
+  [...document.querySelectorAll('.planRuns tbody tr')].map((tr) =>
+    [...tr.querySelectorAll('td')].map((td) => td.textContent).join(' | '),
+  );
+const alertText = () => document.querySelector('[role="alert"]')?.textContent ?? '';
+
+it('predicts 48 lights, then 49 on a wider arch, and holds a counted strip at 48', () => {
+  placeArch();
+  expect(document.body.textContent).toContain('48 lights predicted');
+  expect(rows()).toEqual([
+    'Section 1 | 36 in | 1 in to 35 in | 1–18 | 18',
+    'Section 2 | 24 in | 37 in to 59 in | 19–30 | 12',
+    'Section 3 | 36 in | 61 in to 95 in | 31–48 | 18',
+  ]);
+  click('Shape');
+  click('Section 2 · 24 in');
+  enter('Length', '26');
+  click('Lights');
+  expect(document.body.textContent).toContain('49 lights predicted');
+  expect(alertText()).toContain('Light 31 moved from Section 3 to Section 2.');
+  click('Undo design');
+  expect(alertText()).toBe('');
+
+  enter('Counted lights', '48');
+  click('Use 48 as the LED count');
+  expect(field('Planned LED count').value).toBe('48');
+  click('Shape');
+  click('Section 2 · 24 in');
+  enter('Length', '26');
+  click('Lights');
+  expect(review()).toEqual(['49 lights would fit in Run 1. It has 48, which leaves 3 in at the end.']);
+  expect(alertText()).toContain('Light 31 moved from Section 3 to Section 2.');
+  expect(document.querySelectorAll('[data-light]')).toHaveLength(48);
+  // Changing a strip fact must not hide a move nobody has reviewed.
+  enter('Run name', 'Arch');
+  expect(alertText()).toContain('Light 31');
+  click('Keep');
+  expect(alertText()).toBe('');
+  click('Undo design');
+  expect(alertText()).toContain('Light 31');
+});
+
+it('records a measured light only when asked and keeps it through save and reopen', () => {
+  placeArch();
+  enter('Counted lights', '48');
+  enter('Find light', '31');
+  expect(document.body.textContent).toContain('Light 31 · Run 1 · 61 in along the run · estimated');
+  enter('On section', field('On section').querySelectorAll('option')[0]!.value);
+  expect(document.body.textContent).toContain('· estimated');
+  expect(button('Record position').disabled).toBe(true);
+  enter('Find light', '');
+  enter('Find light', '31');
+  click('Record position');
+  expect(document.body.textContent).toContain('61 in along the run · measured');
+  click('Shape');
+  click('Section 2 · 24 in');
+  enter('Length', '26');
+  click('Lights');
+  expect(review()[0]).toContain('Lights 1 and 31 are 62 in apart. At 2 in spacing they would be 60 in apart.');
+  expect(document.body.textContent).toContain('answers to the light map conflicts');
+  expect(alertText()).toBe('');
+  click('Save plan');
+  const saved = get().show.plans[0]!;
+  expect(saved).not.toHaveProperty('kept');
+  expect(saved.installation.pins).toEqual([
+    { address: 31, section: planLine().sections[2]!.id, from: 'start', at: expect.closeTo(25.4) },
+  ]);
+  act(() => loadDocument(parseShow(serializeShow(get().show)), null, 'next'));
+  expect(get().show.plans[0]).toEqual(saved);
+  act(() => openDesigner(saved.id));
+  click('Lights');
+  enter('Find light', '31');
+  click('Remove measurement');
+  expect(review()).toEqual(['49 lights would fit in Run 1. It has 48, which leaves 3 in at the end.']);
+});
+
+it('creates a profile with the mapped positions and drops them when its route changes', () => {
+  placeArch();
+  enter('LED type', '0');
+  enter('Color order', '0');
+  expect(document.body.textContent).toContain('counted lights in every run');
+  enter('Counted lights', '18');
+  enter('Spacing', '');
+  click('Take Section 2 out of this run');
+  click('Take Section 3 out of this run');
+  click('Add run');
+  enter('Type', 'dark');
+  enter('Counted lights', '12');
+  enter('Add a section to this run', planLineDraftOption('Section 2'));
+  expect(document.body.textContent).toContain('30 lights · 18 active · 12 kept dark');
+  click('Use 30 as the LED count');
+  click('Use one part per run');
+  click('Create profile from plan');
+  click('Save profile');
+  const { profiles } = get().show;
+  const made = profiles.at(-1)!;
+  expect(made.design!.parts).toEqual([
+    { name: 'Run 1', leds: 18 },
+    { name: 'Run 2', leds: 12 },
+  ]);
+  expect(made.design!.lights).toHaveLength(30);
+  expect(JSON.parse(serializeShow({ ...get().show, plans: [] })).schemaVersion).toBe(3);
+  act(() => openDesigner(made.id));
+  expect(document.body.textContent).toContain('placed by a plan');
+  enter('Profile LED count', '31');
+  expect(document.body.textContent).not.toContain('placed by a plan');
+  click('Undo design');
+  expect(document.body.textContent).toContain('placed by a plan');
+  click('Reverse path');
+  click('Save profile');
+  expect(get().show.profiles.at(-1)!.design).not.toHaveProperty('lights');
+});
+function planLineDraftOption(name: string) {
+  return [...field('Add a section to this run').querySelectorAll('option')].find((o) => o.textContent === name)!
+    .value;
+}

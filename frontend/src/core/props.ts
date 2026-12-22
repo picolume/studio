@@ -1,7 +1,9 @@
 import type { HardwareProfile, PropDesign, RoutePoint, SequenceStep } from './model';
+import { routeLength } from './drawing';
 import { paramsFor } from './effects';
 import { profileSchema } from './schema';
 
+export { routeLength };
 export const partColors = ['#47d5ff', '#ba8aff', '#ffbc64', '#50edaf', '#ff789e', '#7a9eff'];
 const path = (...pairs: number[][]): RoutePoint[] => pairs.map(([x, y]) => ({ x: x!, y: y! }));
 function radial(n: number, inner = 1) {
@@ -42,14 +44,6 @@ export const routes = {
   ),
 };
 
-export function routeLength(points: RoutePoint[]) {
-  let length = 0;
-  return points.map((p, i) => {
-    if (i) length += Math.hypot(p.x - points[i - 1]!.x, p.y - points[i - 1]!.y);
-    return length;
-  });
-}
-
 // Sample by physical distance, independent of how many corners the user drew.
 export function ledPositions(points: RoutePoint[], count: number) {
   if (!points.length) return [];
@@ -66,6 +60,33 @@ export function ledPositions(points: RoutePoint[], count: number) {
     const t = (d - lengths[j - 1]!) / (lengths[j]! - lengths[j - 1]! || 1);
     return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
   });
+}
+
+/** One position per light. Null means nobody has drawn where that light is. */
+export function profileLights(design: PropDesign, count: number): (RoutePoint | null)[] {
+  return design.lights?.length === count ? design.lights : ledPositions(design.points, count);
+}
+/** Short strokes for an overview with fewer or more samples than lights. */
+export function routeStrokes(
+  design: PropDesign,
+  count: number,
+  samples: number,
+): ([RoutePoint, RoutePoint] | null)[] {
+  if (design.lights?.length !== count)
+    return ledPositions(design.points, samples).map((p, i, all) => [p, all[i + 1] ?? p]);
+  // Pick the same lights as performerLeds.
+  const points = Array.from(
+    { length: samples },
+    (_, i) => design.lights![Math.floor(((samples >= count ? i : i + 0.5) * count) / samples)]!,
+  );
+  const gaps = points.map((p, i) => {
+    const next = points[i + 1];
+    return p && next ? Math.hypot(next.x - p.x, next.y - p.y) : 0;
+  });
+  const typical = gaps.filter((g) => g > 0).sort((a, b) => a - b);
+  const limit = (typical[typical.length >> 1] ?? 0) * 2.5;
+  // A longer gap is a jump between pieces, not lit strip.
+  return points.map((p, i) => p && [p, gaps[i]! && gaps[i]! <= limit ? points[i + 1]! : p]);
 }
 
 export function resizeParts(parts: PropDesign['parts'], count: number) {

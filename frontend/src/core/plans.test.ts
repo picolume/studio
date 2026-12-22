@@ -18,6 +18,7 @@ const sketch = (): PropPlan => ({
   id: 'arch',
   name: 'Arch',
   drawing: sketchDrawing(points, 'sketch'),
+  installation: { runs: [], pins: [] },
   ledCount: null,
   ledType: null,
   colorOrder: null,
@@ -82,9 +83,36 @@ describe('project format', () => {
     }
   });
 
+  it('opens a milestone 2B plan with no strip and lasting section IDs', () => {
+    const data = JSON.parse(serializeShow(planned()));
+    const [plan] = data.plans;
+    delete plan.installation;
+    for (const s of plan.drawing.pieces[0].sections) delete s.id;
+    const opened = parseShow(JSON.stringify(data));
+    expect(opened.plans).toEqual([sketch()]);
+    expect(parseShow(serializeShow(opened))).toEqual(opened);
+    // A damaged newer plan is still refused instead of losing its strip.
+    const broken = JSON.parse(serializeShow(planned()));
+    delete broken.plans[0].drawing.pieces[0].sections[0].id;
+    expect(() => parseShow(JSON.stringify(broken))).toThrow(/damaged/);
+    broken.plans[0] = { ...sketch(), installation: { runs: [], pins: [], outputs: 2 } };
+    expect(() => parseShow(JSON.stringify(broken))).toThrow(/plan details from a newer Studio/);
+  });
+
+  it('refuses light positions that do not cover the strip', () => {
+    const show = openingShow();
+    const [profile] = show.profiles;
+    profile!.design = { points, parts: [{ name: 'Strip', leds: profile!.ledCount }], lights: [null] };
+    expect(() => parseShow(serializeShow(show))).toThrow(/light positions must cover/);
+    profile!.design.lights = Array.from({ length: profile!.ledCount }, () => ({ x: 9, y: 9 }));
+    expect(JSON.parse(serializeShow(show)).schemaVersion).toBe(3);
+    expect(parseShow(serializeShow(show))).toEqual(show);
+    expect(bytes(show)).toBe(bytes(openingShow()));
+  });
+
   it('measures a plan saved on the milestone 2A canvas and marks every length as drawn', () => {
     const data = JSON.parse(serializeShow(planned()));
-    const { drawing: _, ...old } = data.plans[0];
+    const { drawing: _, installation: _i, ...old } = data.plans[0];
     data.plans[0] = { ...old, points };
     const opened = parseShow(JSON.stringify(data));
     expect(opened.plans).toEqual([sketch()]);
@@ -101,6 +129,28 @@ describe('project format', () => {
     ['parts that miss lights', { ledCount: 48, parts: [{ name: 'Left', leds: 47 }] }],
     ['an ID shared with a profile', { id: 'std' }],
     ['a zero count', { ledCount: 0 }],
+    [
+      'a run along a missing section',
+      {
+        installation: {
+          pins: [],
+          runs: [
+            {
+              id: 'r',
+              name: 'Run',
+              use: 'show' as const,
+              back: false,
+              first: null,
+              leds: 4,
+              spacing: null,
+              start: 0,
+              end: 0,
+              path: [{ section: 'nowhere', reverse: false }],
+            },
+          ],
+        },
+      },
+    ],
     [
       'a line missing a section',
       {
@@ -138,7 +188,7 @@ describe('unresolved plans', () => {
     expect(unresolvedPlan(resolved())).toEqual([]);
     const { drawing } = resolved();
     const apart = { ...drawing, pieces: [drawing.pieces[0]!, { ...drawing.pieces[0]!, id: 'other' }] };
-    expect(unresolvedPlan({ ...resolved(), drawing: apart })).toEqual(['connection between pieces']);
+    expect(unresolvedPlan({ ...resolved(), drawing: apart })).toEqual(['runs that connect the pieces']);
     for (const key of ['ledCount', 'ledType', 'colorOrder'] as const)
       expect(() => planProfile({ ...resolved(), [key]: null }, 'new')).toThrow(/Resolve/);
   });

@@ -23,9 +23,17 @@ A plan is drawn to size:
 - **Close shape** makes a loop. **Add oval** makes a ring. **Mirror and join** continues one path down the other side. **Mirror copy** makes a separate piece.
 - **Trace a photo or drawing** places a picture under the drawing. **Set scale** sizes it from one known distance. The picture stays in the open window and is not saved or sent. Add it again after reopening Studio.
 
-A plan with separate pieces can be saved, but it cannot become a profile yet. Studio does not record how the pieces connect.
+Choose **Lights** to describe the strip on that drawing:
 
-A hardware profile gives an approximate drawing and an address list. Studio distributes LEDs by distance along one path. A bend cannot hold a specific address when other lines change length. Naming a range “Keep dark” does not enforce a blackout. Profiles have no reference picture or dimension entry, and neither profiles nor plans have a separate rear view. The built-in assistant can edit named ranges on an existing profile and optionally use a preset route.
+- **Place lights** adds the first run. Add the rest in the order the signal travels. Each run is lights, lights kept dark or plain wire, on the front or the back.
+- Enter **Spacing** to predict how many lights fit. Enter **Counted lights** once the strip is cut. Studio then keeps your count and tells you what is left over or does not fit.
+- Enter **First number** when the numbering is known. Overlaps and gaps are listed under **Review** and never renumbered for you.
+- **Find light** shows where a number lands. Enter where you measured it, then choose **Record position**.
+- If a change to the shape moves a light to another section, Studio names it. Choose **Keep** or undo.
+
+Lights on the back appear as rings. Dark lights are gray. **Create profile from plan** copies every light’s position into the profile. A plan with separate pieces needs runs before it can become a profile.
+
+A hardware profile gives an approximate drawing and an address list. Unless it came from a mapped plan, Studio distributes LEDs by distance along one path. A bend cannot hold a specific address when other lines change length. Changing the route or count of a mapped profile returns it to even spacing. Neither a dark run nor a range named “Keep dark” enforces a blackout, so leave those lights black in each sequence. Profiles have no reference picture or dimension entry, and neither profiles nor plans have a separate rear view. The built-in assistant can edit named ranges on an existing profile and optionally use a preset route.
 
 ## Proposed first session
 

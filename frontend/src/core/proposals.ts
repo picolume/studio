@@ -343,7 +343,9 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
       case 'layout': {
         const profile = find(show.profiles, a.profile);
         const points = a.route ? routes[a.route] : (profile.design?.points ?? routes.Staff);
-        profile.design = { points: structuredClone(points), parts: a.parts };
+        // A new route replaces measured positions. Renaming parts does not.
+        const lights = a.route ? undefined : profile.design?.lights;
+        profile.design = { points: structuredClone(points), ...(lights && { lights }), parts: a.parts };
         changes.push(
           'Update ' +
             profile.name +

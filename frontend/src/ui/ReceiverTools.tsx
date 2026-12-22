@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { compatible, receiverIssue, type ReceiverScan, type ReceiverInfo } from '../core/fleet';
-import { ledPositions, routes } from '../core/props';
+import { profileLights, routes } from '../core/props';
 import { getBackend } from '../platform/backend';
 import { rescan } from '../state/devices';
 import { useEditor } from '../state/store';
@@ -82,7 +82,9 @@ export function ReceiverTools({ mode, scan, busy, setBusy }: Props) {
     );
   }
   const canTest = selected && compatible(selected) && selected.testPort && profile;
-  const points = profile ? ledPositions(profile.design?.points ?? routes.Staff, profile.ledCount) : [];
+  const points = profile
+    ? profileLights(profile.design ?? { points: routes.Staff, parts: [] }, profile.ledCount)
+    : [];
   return (
     <div className="receiverTools">
       {bundle?.sha256 === 'simulated' && <p className="warning">Simulated USB devices · no hardware connected</p>}
@@ -211,15 +213,18 @@ export function ReceiverTools({ mode, scan, busy, setBusy }: Props) {
               <>
                 <div className="testGrid">
                   <svg viewBox="0 0 480 320" aria-label="Test range">
-                    {points.map((p, i) => (
-                      <circle
-                        key={i}
-                        cx={p.x}
-                        cy={p.y}
-                        r={5}
-                        fill={i >= offset && i < offset + count ? color : '#434958'}
-                      />
-                    ))}
+                    {points.map(
+                      (p, i) =>
+                        p && (
+                          <circle
+                            key={i}
+                            cx={p.x}
+                            cy={p.y}
+                            r={5}
+                            fill={i >= offset && i < offset + count ? color : '#434958'}
+                          />
+                        ),
+                    )}
                   </svg>
                   <div>
                     <b>

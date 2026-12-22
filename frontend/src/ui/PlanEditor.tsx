@@ -23,14 +23,12 @@ import {
   MAX_CORNERS,
   MAX_CURVE,
   MAX_POSITION,
-  MIN_LENGTH,
   mirrorCopy,
   mirrorJoin,
   MM,
   moveCorner,
   nextSectionName,
   openLine,
-  parseLength,
   pieceLength,
   placeCorner,
   pointOnSection,
@@ -55,13 +53,17 @@ import {
   LENGTH_UNITS,
   type LengthUnit,
   type PlanDrawing,
+  type PlanInstallation,
   type PlanLine,
   type PlanPiece,
   type PropDesign,
   type RoutePoint,
 } from '../core/model';
+import { describeMove, mapInstallation, movedLights, type LightMap } from '../core/installation';
 import { ledPositions, partColors } from '../core/props';
+import { InstallationEditor } from './InstallationEditor';
 import { Btn, drag, Num } from './kit';
+import { LengthInput, NameInput } from './planFields';
 import {
   readReference,
   referenceSize,
@@ -73,6 +75,8 @@ import {
 
 type Selection = { piece: string; kind: 'corner' | 'section'; index: number };
 type Issue = { message: string; piece?: string; releases: Release[] };
+/** Edits that rename or turn sections, so the strip can follow them. */
+export type SectionEdit = 'reverse' | 'split' | 'join';
 type View = { x: number; y: number; w: number; h: number };
 
 const unitNames: Record<LengthUnit, string> = {
@@ -99,81 +103,33 @@ function fit(drawing: PlanDrawing, extra?: View): View {
   return { x: (left + right - w) / 2, y: (bottom + top - h) / 2, w, h };
 }
 
-function LengthInput({
-  label,
-  value,
-  unit,
-  onValue,
-  signed = false,
-}: {
-  label: string;
-  value: number | null;
-  unit: LengthUnit;
-  onValue: (mm: number) => void;
-  signed?: boolean;
-}) {
-  const [text, input] = useState<string | null>(null);
-  const parsed = text === null ? null : parseLength(text, unit);
-  const invalid =
-    !!text?.trim() && (parsed === null || Math.abs(parsed) > MAX_POSITION || (!signed && parsed < MIN_LENGTH));
-  return (
-    <label className="planLength">
-      {label}
-      <input
-        aria-label={label}
-        aria-invalid={invalid}
-        title={invalid ? 'Try 36, 3 ft 2 in or 914 mm' : undefined}
-        placeholder={formatLength(36 * MM.in, unit)}
-        value={text ?? (value === null ? '' : formatLength(value, unit))}
-        onChange={(e) => input(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur();
-        }}
-        onBlur={() => {
-          if (parsed !== null && !invalid) onValue(parsed);
-          input(null);
-        }}
-      />
-    </label>
-  );
-}
-function NameInput({ label, value, onValue }: { label: string; value: string; onValue: (v: string) => void }) {
-  return (
-    <label>
-      {label}
-      <input
-        key={value}
-        aria-label={label}
-        defaultValue={value}
-        maxLength={32}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur();
-        }}
-        onBlur={(e) => {
-          const name = e.target.value.trim();
-          if (!name) e.target.value = value;
-          else if (name !== value) onValue(name);
-        }}
-      />
-    </label>
-  );
-}
-
 export function PlanEditor({
   planId,
   drawing,
+  installation,
+  kept,
   change,
+  install,
+  keep,
   leds,
+  setLeds,
   parts,
+  setParts,
   part,
   snap,
   testing,
 }: {
   planId: string;
   drawing: PlanDrawing;
-  change: (next: PlanDrawing) => void;
+  installation: PlanInstallation;
+  kept: { drawing: PlanDrawing; installation: PlanInstallation };
+  change: (next: PlanDrawing, edit?: SectionEdit) => void;
+  install: (next: PlanInstallation) => void;
+  keep: () => void;
   leds: number | null;
+  setLeds: (count: number) => void;
   parts: PropDesign['parts'];
+  setParts: (parts: PropDesign['parts']) => void;
   part: number;
   snap: boolean;
   testing: boolean;
@@ -189,6 +145,10 @@ export function PlanEditor({
   const [zoom, magnify] = useState(1);
   const [typed, type] = useState<number | null>(null);
   const [marks, mark] = useState<RoutePoint[]>();
+  const [mode, show] = useState<'shape' | 'lights'>('shape');
+  const [runId, pickRun] = useState<string>();
+  const [light, find] = useState<number | null>(null);
+  const placing = mode === 'lights';
   const reference = useReferences((s) => s[planId]);
   const [head, advance] = useState(0);
   useEffect(() => {
@@ -214,8 +174,11 @@ export function PlanEditor({
       reference && size && { x: reference.x - size.w / 2, y: reference.y - size.h / 2, ...size },
     );
     if (zoom === 1) return all;
-    const at =
-      open && corner !== null
+    const spot =
+      placing && mapInstallation(drawing, installation, leds).lights.find((l) => l.address === light)?.point;
+    const at = spot
+      ? spot
+      : open && corner !== null
         ? open.corners[corner]!
         : open && section !== null
           ? pointOnSection(open, section, 0.5)
@@ -223,29 +186,59 @@ export function PlanEditor({
     const w = all.w / zoom,
       h = all.h / zoom;
     return { x: at.x - w / 2, y: at.y - h / 2, w, h };
-  }, [drawing, reference, zoom, open, corner, section]);
+  }, [drawing, reference, zoom, open, corner, section, placing, light, installation, leds]);
   const k = view.w / 480;
   const metric = unit === 'cm' || unit === 'mm';
   const snapTo = metric ? 10 : MM.in;
   const steps = metric ? gridSteps.metric : gridSteps.imperial;
   const grid = steps.find((s) => s / k >= 12) ?? steps.at(-1)!;
 
-  const shown = pieces.map((p) => (p.id === transient?.id ? transient : p));
-  const lights = useMemo(() => {
+  const shown = useMemo(() => pieces.map((p) => (p.id === transient?.id ? transient : p)), [pieces, transient]);
+  const mapped = installation.runs.length > 0;
+  const map = useMemo(
+    () => mapInstallation({ unit, pieces: shown }, installation, leds),
+    [unit, shown, installation, leds],
+  );
+  const moves = useMemo(
+    () => movedLights(mapInstallation(kept.drawing, kept.installation, leds), map),
+    [kept, map, leds],
+  );
+  const lights = useMemo((): LightMap['lights'] => {
+    if (mapped) return map.lights;
+    // Without runs, one piece stands in for one evenly spaced strip.
     const [only, ...more] = drawnPieces({ unit, pieces: shown });
-    return leds !== null && only && !more.length ? ledPositions(tracePiece(only), leds) : [];
-  }, [leds, shown]);
+    if (leds === null || !only || more.length) return [];
+    return ledPositions(tracePiece(only), leds).map((point, i) => ({
+      address: i + 1,
+      run: '',
+      dark: false,
+      back: false,
+      pinned: false,
+      distance: null,
+      section: null,
+      corner: false,
+      point,
+    }));
+  }, [mapped, map, leds, unit, shown]);
+  const flaggedLights = new Set([
+    ...map.issues.flatMap((i) => (i.kind === 'conflict' && i.address ? [i.address] : [])),
+    ...moves.flatMap((m) => Array.from({ length: m.last - m.first + 1 }, (_, i) => m.first + i)),
+  ]);
   const total = pieces.reduce((sum, p) => sum + pieceLength(p), 0);
   const corners = pieces.reduce((sum, p) => sum + (p.kind === 'line' ? p.corners.length : 0), 0);
 
-  function commit(next: PlanPiece[]) {
+  function commit(next: PlanPiece[], edit?: SectionEdit) {
     const b = drawingBounds({ unit, pieces: next });
     if (b && Math.max(-b.left, b.right, -b.bottom, b.top) > MAX_POSITION)
       return report({ message: 'Keep the drawing within 100 meters.', releases: [] });
     report(undefined);
-    change({ ...drawing, pieces: next });
+    change({ ...drawing, pieces: next }, edit);
   }
-  const replace = (next: PlanPiece) => commit(pieces.map((p) => (p.id === next.id ? next : p)));
+  const replace = (next: PlanPiece, edit?: SectionEdit) =>
+    commit(
+      pieces.map((p) => (p.id === next.id ? next : p)),
+      edit,
+    );
   function explain(e: unknown, piece?: string) {
     report({
       message: e instanceof Error ? e.message : String(e),
@@ -254,13 +247,13 @@ export function PlanEditor({
     });
   }
   /** Runs an edit on the selected line. A conflict leaves the drawing as it was. */
-  function attempt(edit: (piece: PlanLine) => PlanPiece) {
+  function attempt(edit: (piece: PlanLine) => PlanPiece, kind?: SectionEdit) {
     if (!open) return;
     try {
       const next = edit(open);
       if (next.kind === 'line' && next.corners.length >= MAX_CORNERS)
         throw Error('One line can have at most ' + (MAX_CORNERS - 1) + ' corners.');
-      if (next !== open) replace(next);
+      if (next !== open) replace(next, kind);
       else report(undefined);
     } catch (e) {
       explain(e, open.id);
@@ -418,20 +411,42 @@ export function PlanEditor({
   let group = 0,
     ends = parts[0]?.leds ?? 0;
   return (
-    <div className="planEditor">
+    <div className={placing ? 'planEditor placing' : 'planEditor'}>
       <div className="inline planTools">
-        <button
-          className={drawingNow ? 'active' : 'soft'}
-          onClick={() => {
-            draw(drawingNow ? undefined : null);
-            mark(undefined);
-          }}
-        >
-          {drawingNow ? 'Finish' : pieces.length ? 'Draw another piece' : 'Draw'}
-        </button>
-        <button className="soft" disabled={pieces.length >= 32} onClick={addOval}>
-          Add oval
-        </button>
+        <div className="planModes" role="group" aria-label="What to edit">
+          {(['shape', 'lights'] as const).map((m) => (
+            <button
+              key={m}
+              aria-pressed={mode === m}
+              className={mode === m ? 'active' : 'soft'}
+              disabled={m === 'lights' && !pieces.length}
+              onClick={() => {
+                show(m);
+                draw(undefined);
+                mark(undefined);
+                report(undefined);
+              }}
+            >
+              {m === 'shape' ? 'Shape' : 'Lights'}
+            </button>
+          ))}
+        </div>
+        {!placing && (
+          <>
+            <button
+              className={drawingNow ? 'active' : 'soft'}
+              onClick={() => {
+                draw(drawingNow ? undefined : null);
+                mark(undefined);
+              }}
+            >
+              {drawingNow ? 'Finish' : pieces.length ? 'Draw another piece' : 'Draw'}
+            </button>
+            <button className="soft" disabled={pieces.length >= 32} onClick={addOval}>
+              Add oval
+            </button>
+          </>
+        )}
         <label>
           Units{' '}
           <select
@@ -511,7 +526,8 @@ export function PlanEditor({
             return (
               <g key={piece.id}>
                 {spans.map((points, i) => {
-                  const picked = chosen?.piece === piece.id && chosen.kind === 'section' && chosen.index === i;
+                  const picked =
+                    !placing && chosen?.piece === piece.id && chosen.kind === 'section' && chosen.index === i;
                   const middle = points[Math.floor(points.length / 2)]!;
                   const at =
                     points.length === 2
@@ -548,9 +564,15 @@ export function PlanEditor({
                         strokeWidth={8 * k}
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        style={{ cursor: drawingNow ? undefined : 'move' }}
+                        style={{ cursor: drawingNow || placing ? undefined : 'move' }}
                         onPointerDown={(e) => {
                           if (drawingNow) return;
+                          if (placing) {
+                            const id = piece.kind === 'line' ? piece.sections[i]!.id : piece.id;
+                            const run = installation.runs.find((r) => r.path.some((l) => l.section === id));
+                            if (run) pickRun(run.id);
+                            return;
+                          }
                           select({ piece: piece.id, kind: 'section', index: i });
                           follow(e, piece, (p, from) => translate(piece, p, from));
                         }}
@@ -576,8 +598,9 @@ export function PlanEditor({
                 })}
                 {piece.kind === 'line' &&
                   piece.corners.map((c, i) => {
-                    const picked = chosen?.piece === piece.id && chosen.kind === 'corner' && chosen.index === i;
-                    const r = (picked ? 6 : 4.5) * k;
+                    const picked =
+                      !placing && chosen?.piece === piece.id && chosen.kind === 'corner' && chosen.index === i;
+                    const r = (placing ? 2 : picked ? 6 : 4.5) * k;
                     return (
                       <rect
                         key={i}
@@ -591,6 +614,7 @@ export function PlanEditor({
                         stroke={flagged(piece.id, 'corner', i) ? '#ff8b7a' : '#81c1ff'}
                         strokeWidth={1.8 * k}
                         style={{ cursor: 'grab' }}
+                        pointerEvents={placing ? 'none' : undefined}
                         onPointerDown={(e) => {
                           if (drawingNow) return;
                           select({ piece: piece.id, kind: 'corner', index: i });
@@ -621,23 +645,57 @@ export function PlanEditor({
               </g>
             );
           })}
-          <g pointerEvents="none">
-            {lights.map((p, i) => {
-              while (i >= ends && group < parts.length - 1) ends += parts[++group]!.leds;
-              const on = testing ? (head - i / lights.length + 1) % 1 < 0.11 : part === group;
+          <g pointerEvents={placing && !marks ? undefined : 'none'}>
+            {lights.map((l, i) => {
+              while (l.address > ends && group < parts.length - 1) ends += parts[++group]!.leds;
+              if (!l.point) return null;
+              const colors = mapped && (placing || parts.length < 2);
+              const color = colors ? installation.runs.findIndex((r) => r.id === l.run) : group;
+              const found = placing && l.address === light;
+              const on = testing ? (head - i / lights.length + 1) % 1 < 0.11 : colors || part === group;
+              const fill = l.dark ? '#4a5468' : partColors[color % partColors.length];
+              const wrong = flaggedLights.has(l.address);
+              // Lights on the back show as rings around any in front of them.
               return (
                 <circle
-                  key={i}
-                  cx={p.x}
-                  cy={-p.y}
-                  r={(on ? 2.8 : 2.3) * k}
-                  fill={partColors[group % partColors.length]}
-                  opacity={on ? 1 : testing ? 0.15 : 0.6}
-                />
+                  key={l.address + l.run}
+                  data-light={l.address}
+                  cx={l.point.x}
+                  cy={-l.point.y}
+                  r={(found ? 4.6 : l.back ? 4 : on ? 2.8 : 2.3) * k}
+                  fill={found ? '#fff' : l.back ? 'none' : fill}
+                  stroke={wrong ? '#ff8b7a' : found ? '#81c1ff' : l.pinned ? '#ffbc64' : l.back ? fill : 'none'}
+                  strokeWidth={(wrong || found || l.pinned ? 1.6 : 1.1) * k}
+                  opacity={on || found || wrong ? 1 : testing ? 0.15 : 0.6}
+                  style={{ cursor: placing ? 'pointer' : undefined }}
+                  onPointerDown={() => {
+                    if (!placing) return;
+                    find(l.address);
+                    pickRun(l.run);
+                  }}
+                >
+                  <title>{'Light ' + l.address}</title>
+                </circle>
               );
             })}
+            {placing &&
+              lights
+                .filter((l) => l.point && (l.address === light || flaggedLights.has(l.address)))
+                .slice(0, 12)
+                .map((l) => (
+                  <text
+                    key={l.address + l.run}
+                    x={l.point!.x + 7 * k}
+                    y={-l.point!.y - 7 * k}
+                    fontSize={11 * k}
+                    fill={flaggedLights.has(l.address) ? '#ff8b7a' : '#fff'}
+                    pointerEvents="none"
+                  >
+                    {l.address}
+                  </text>
+                ))}
           </g>
-          {open && section !== null && !drawingNow && (
+          {open && section !== null && !drawingNow && !placing && (
             <circle
               data-curve
               cx={pointOnSection(line(transient) ?? open, section, 0.5).x}
@@ -672,7 +730,11 @@ export function PlanEditor({
               (drawnPieces(drawing).length > 1 ? ' in ' + drawnPieces(drawing).length + ' pieces' : ' of path')
             : 'Nothing drawn'}
           {' · '}
-          {leds === null ? 'LED count unknown' : leds + ' LEDs'}
+          {leds !== null
+            ? leds + ' LEDs'
+            : map.total !== null && map.estimated
+              ? map.total + ' lights predicted'
+              : 'LED count unknown'}
         </span>
         <small>≈ marks a drawn length. Enter it to lock it.</small>
       </div>
@@ -689,8 +751,38 @@ export function PlanEditor({
             ))}
         </div>
       )}
+      {moves.length > 0 && (
+        <div className="planIssue" role="alert">
+          <span>
+            {moves.slice(0, 4).map((m) => (
+              <span key={m.first}>{describeMove(m, kept.drawing, drawing)} </span>
+            ))}
+            {moves.length > 4 && moves.length - 4 + ' more changes. '}
+            Check the part boundaries before you keep this, or undo it.
+          </span>
+          <button className="soft" onClick={keep}>
+            Keep
+          </button>
+        </div>
+      )}
+      {placing && (
+        <InstallationEditor
+          drawing={drawing}
+          installation={installation}
+          map={map}
+          change={install}
+          leds={leds}
+          setLeds={setLeds}
+          parts={parts}
+          setParts={setParts}
+          runId={runId}
+          pickRun={pickRun}
+          light={light}
+          find={find}
+        />
+      )}
       {drawingNow && nextRow}
-      {open && open.sections.length > 0 && (
+      {!placing && open && open.sections.length > 0 && (
         <div className="planSections" role="group" aria-label="Sections">
           {open.sections.map((s, i) => (
             <button
@@ -708,7 +800,7 @@ export function PlanEditor({
           ))}
         </div>
       )}
-      {open && section !== null && (
+      {!placing && open && section !== null && (
         <div className="planFields">
           <NameInput
             label="Section name"
@@ -755,7 +847,7 @@ export function PlanEditor({
           <button
             className="soft"
             onClick={() => {
-              attempt((l) => splitSection(l, section, 0.5, nextSectionName(drawing)));
+              attempt((l) => splitSection(l, section, 0.5, nextSectionName(drawing)), 'split');
               select({ piece: open.id, kind: 'corner', index: section + 1 });
             }}
           >
@@ -769,7 +861,7 @@ export function PlanEditor({
           )}
         </div>
       )}
-      {open && corner !== null && (
+      {!placing && open && corner !== null && (
         <div className="planFields">
           <LengthInput
             label="Right from origin"
@@ -797,7 +889,7 @@ export function PlanEditor({
             className="soft"
             onClick={() => {
               if (open.corners.length < 2) return remove(open.id);
-              attempt((l) => removeCorner(l, corner));
+              attempt((l) => removeCorner(l, corner), 'join');
               select(undefined);
             }}
           >
@@ -806,7 +898,7 @@ export function PlanEditor({
           </button>
         </div>
       )}
-      {current?.kind === 'oval' && (
+      {!placing && current?.kind === 'oval' && (
         <div className="planFields">
           <NameInput label="Oval name" value={current.name} onValue={(name) => replace({ ...current, name })} />
           {(['width', 'height'] as const).map((key) => (
@@ -843,10 +935,10 @@ export function PlanEditor({
           ))}
         </div>
       )}
-      {!drawingNow && nextRow}
-      {current && bounds && (
+      {!placing && !drawingNow && nextRow}
+      {!placing && current && bounds && (
         <div className="inline planActions">
-          <button className="soft" onClick={() => replace(reversePiece(current))}>
+          <button className="soft" onClick={() => replace(reversePiece(current), 'reverse')}>
             Reverse path
           </button>
           <button className="soft" onClick={() => replace(flipPiece(current, (bounds.left + bounds.right) / 2))}>
@@ -891,7 +983,7 @@ export function PlanEditor({
           </button>
         </div>
       )}
-      <div className="planReference">
+      <div className="planReference" hidden={placing}>
         <h4>Reference picture</h4>
         <input
           ref={files}

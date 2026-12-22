@@ -37,6 +37,7 @@ const uniqueNames = (parts: { name: string }[]) =>
 const design = z
   .object({
     points: z.array(routePoint).min(2).max(128),
+    lights: z.array(routePoint.nullable()).min(1).max(4096).optional(),
     parts: z.array(part).min(1).max(512),
   })
   .refine((d) => d.points.some((p) => p.x !== d.points[0]?.x || p.y !== d.points[0]?.y), 'empty LED route')
@@ -54,6 +55,10 @@ export const profileSchema = z
   .refine(
     (p) => !p.design || p.design.parts.reduce((n, v) => n + v.leds, 0) === p.ledCount,
     'part lengths must cover the strip',
+  )
+  .refine(
+    (p) => !p.design?.lights || p.design.lights.length === p.ledCount,
+    'light positions must cover the strip',
   );
 const position = z.number().min(-MAX_POSITION).max(MAX_POSITION);
 const sectionName = z.string().trim().min(1).max(32);
@@ -71,7 +76,7 @@ const planPiece = z.discriminatedUnion('kind', [
         .max(MAX_CORNERS - 1),
       sections: z.array(
         z
-          .object({ name: sectionName, curve: z.number().min(-MAX_CURVE).max(MAX_CURVE), locked: z.boolean() })
+          .object({ id, name: sectionName, curve: z.number().min(-MAX_CURVE).max(MAX_CURVE), locked: z.boolean() })
           .strict(),
       ),
     })
@@ -95,8 +100,9 @@ const drawing = z
   .object({ unit: z.enum(LENGTH_UNITS), pieces: z.array(planPiece).max(32) })
   .strict()
   .superRefine(({ pieces }, ctx) => {
-    if (new Set(pieces.map((p) => p.id)).size !== pieces.length)
-      ctx.addIssue({ code: 'custom', message: 'duplicate piece IDs' });
+    const ids = pieces.flatMap((p) => [p.id, ...(p.kind === 'line' ? p.sections.map((s) => s.id) : [])]);
+    if (new Set(ids).size !== ids.length)
+      ctx.addIssue({ code: 'custom', message: 'duplicate piece or section IDs' });
     pieces.forEach((p, i) => {
       if (p.kind !== 'line') return;
       const count = p.corners.length - (p.closed ? 0 : 1);
@@ -106,6 +112,37 @@ const drawing = z
         ctx.addIssue({ code: 'custom', path: ['pieces', i], message: 'a section has no length' });
     });
   });
+const address = z.number().int().min(1).max(4096);
+const span = z.number().min(0).max(MAX_POSITION);
+const installation = z
+  .object({
+    runs: z
+      .array(
+        z
+          .object({
+            id,
+            name: sectionName,
+            use: z.enum(['show', 'dark', 'wire']),
+            back: z.boolean(),
+            first: address.nullable(),
+            leds: address.nullable(),
+            spacing: size.nullable(),
+            start: span,
+            end: span,
+            path: z.array(z.object({ section: id, reverse: z.boolean() }).strict()).max(512),
+          })
+          .strict(),
+      )
+      .max(64),
+    pins: z.array(z.object({ address, section: id, from: z.enum(['start', 'end']), at: span }).strict()).max(4096),
+  })
+  .strict()
+  .refine((i) => new Set(i.runs.map((r) => r.id)).size === i.runs.length, 'duplicate run IDs')
+  .refine((i) => new Set(i.pins.map((p) => p.address)).size === i.pins.length, 'a light is recorded twice')
+  .refine(
+    (i) => i.runs.every((r) => new Set(r.path.map((l) => l.section)).size === r.path.length),
+    'a run repeats a section',
+  );
 // Strict, unlike the rest of the show. A field this build cannot keep must block
 // opening instead of disappearing on the next save.
 export const planSchema = z
@@ -113,6 +150,7 @@ export const planSchema = z
     id,
     name: z.string().trim().min(1).max(80),
     drawing,
+    installation,
     ledCount: z.number().int().min(1).max(4096).nullable(),
     ledType: z.number().int().min(0).max(255).nullable(),
     colorOrder: z.number().int().min(0).max(255).nullable(),
@@ -121,6 +159,12 @@ export const planSchema = z
   })
   .strict()
   .refine((p) => uniqueNames(p.parts), 'duplicate part names')
+  .refine((p) => {
+    const drawn = new Set(
+      p.drawing.pieces.flatMap((v) => (v.kind === 'oval' ? [v.id] : v.sections.map((s) => s.id))),
+    );
+    return p.installation.runs.every((r) => r.path.every((l) => drawn.has(l.section)));
+  }, 'a run follows a section that is not drawn')
   .refine(
     (p) => (p.ledCount === null ? !p.parts.length : p.parts.reduce((n, v) => n + v.leds, 0) === p.ledCount),
     'part lengths must cover the planned strip',
@@ -301,6 +345,40 @@ export const showSchema = z
     }
   });
 
+const looseSection = z.object({ id: z.undefined() }).passthrough();
+/** Plans drawn before milestone 2C have no strips and no lasting section names. */
+function installable(plan: unknown) {
+  const old = z
+    .object({
+      installation: z.undefined(),
+      drawing: z
+        .object({
+          pieces: z.array(
+            z
+              .object({
+                id,
+                sections: z.array(z.union([looseSection, z.object({ id }).passthrough()])).optional(),
+              })
+              .passthrough(),
+          ),
+        })
+        .passthrough(),
+    })
+    .passthrough()
+    .safeParse(plan);
+  if (!old.success) return plan;
+  const { drawing } = old.data;
+  return {
+    ...old.data,
+    drawing: {
+      ...drawing,
+      pieces: drawing.pieces.map((p) =>
+        p.sections ? { ...p, sections: p.sections.map((s, i) => ({ ...s, id: s.id ?? p.id + '-' + i })) } : p,
+      ),
+    },
+    installation: { runs: [], pins: [] },
+  };
+}
 /** Development builds of format 3 kept a plan's canvas points. Later ones measure the drawing. */
 function measurePlans(data: { plans?: unknown }) {
   if (!Array.isArray(data.plans)) return data;
@@ -311,9 +389,9 @@ function measurePlans(data: { plans?: unknown }) {
         .object({ points: z.array(routePoint.strict()).max(128), drawing: z.undefined() })
         .passthrough()
         .safeParse(plan);
-      if (!old.success) return plan;
+      if (!old.success) return installable(plan);
       const { points, drawing: _, ...rest } = old.data;
-      return { ...rest, drawing: sketchDrawing(points, 'sketch') };
+      return installable({ ...rest, drawing: sketchDrawing(points, 'sketch') });
     }),
   };
 }
@@ -358,10 +436,11 @@ export function parseShow(json: string): Show {
 
 /**
  * Writes the oldest format that keeps everything. Format 2 builds discard fields
- * they do not know, so any plan requires format 3, which those builds refuse.
+ * they do not know, so any plan or exact light position requires format 3, which
+ * those builds refuse.
  */
 export function serializeShow(show: Show): string {
-  if (show.plans.length) return JSON.stringify(show, null, 2);
+  if (show.plans.length || show.profiles.some((p) => p.design?.lights)) return JSON.stringify(show, null, 2);
   const { plans: _, ...rest } = show;
   return JSON.stringify({ ...rest, schemaVersion: 2 }, null, 2);
 }
