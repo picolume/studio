@@ -30,6 +30,7 @@ import {
   updateProfile,
 } from '../core/roster';
 import { edit, toast, useEditor } from '../state/store';
+import { changeHardware } from './AssignmentReview';
 import { Icon } from './icons';
 import { openDesigner } from './PropDesigner';
 
@@ -49,6 +50,17 @@ function change(label: string, fn: (d: Show) => void): boolean {
       return false;
     }
     throw e;
+  }
+}
+
+/** Hardware changes can leave clips behind, so those are reviewed before they apply. */
+function hardware(label: string, recipe: (d: Show) => void, cancel?: () => void) {
+  try {
+    changeHardware({ label, recipe, cancel });
+  } catch (e) {
+    if (!(e instanceof RosterError)) throw e;
+    toast(e.message, 'error');
+    cancel?.();
   }
 }
 
@@ -257,7 +269,7 @@ function PerformersTab({ show }: { show: Show }) {
             aria-label="Set hardware"
             onChange={(e) => {
               const v = e.target.value;
-              if (v) change('Set hardware', (d) => setProfile(d, sel, v === '__none' ? null : v));
+              if (v) hardware('Set hardware', (d) => setProfile(d, sel, v === '__none' ? null : v));
             }}
           >
             <option value="">Set hardware…</option>
@@ -403,9 +415,10 @@ function PerformersTab({ show }: { show: Show }) {
                       value={p.profileId ?? ''}
                       aria-label="Hardware"
                       style={{ width: 170, ...(noHw ? { borderColor: 'var(--bad)' } : {}) }}
-                      onChange={(e) =>
-                        change('Set hardware', (d) => setProfile(d, [p.id], e.target.value || null))
-                      }
+                      onChange={(e) => {
+                        const v = e.target.value || null;
+                        hardware('Set hardware', (d) => setProfile(d, [p.id], v));
+                      }}
                     >
                       <option value="">{p.propId != null ? 'None (receiver assumes 164 LEDs)' : '—'}</option>
                       {show.profiles.map((x) => (
@@ -768,8 +781,12 @@ function HardwareTab({ show }: { show: Show }) {
       onBlur={(e) => {
         const v = Number(e.target.value);
         if (!Number.isFinite(v) || toStored(v) === value) return;
-        if (!change(`Change ${label.toLowerCase()}`, (d) => updateProfile(d, id, { [key]: toStored(v) })))
-          e.target.value = String(fromStored(value));
+        const input = e.target;
+        hardware(
+          `Change ${label.toLowerCase()}`,
+          (d) => updateProfile(d, id, { [key]: toStored(v) }),
+          () => (input.value = String(fromStored(value))),
+        );
       }}
     />
   );
@@ -892,7 +909,7 @@ function HardwareTab({ show }: { show: Show }) {
                       className="sm-btn"
                       style={{ color: 'var(--bad)' }}
                       title={users ? `${users} props use this; they will have no hardware` : 'Delete'}
-                      onClick={() => change('Delete hardware', (d) => deleteProfile(d, p.id))}
+                      onClick={() => hardware('Delete hardware', (d) => deleteProfile(d, p.id))}
                     >
                       <Icon name="trash" size={13} />
                       Delete

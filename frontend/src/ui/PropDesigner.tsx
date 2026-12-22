@@ -22,12 +22,14 @@ import type {
   PropDesign,
   PropPlan,
   RoutePoint,
+  Show,
 } from '../core/model';
 import { recheckSelections } from '../core/motion';
 import { planLights, planProfile, savePlan, stripLights, unresolvedPlan } from '../core/plans';
 import { planSchema, profileSchema } from '../core/schema';
 import { edit, toast, useEditor } from '../state/store';
 import { setPlaying } from '../state/commands';
+import { changeHardware } from './AssignmentReview';
 import { Btn, Num, drag } from './kit';
 import { drawnPieces } from '../core/drawing';
 import { emptyInstallation, followDrawing, movedLights } from '../core/installation';
@@ -258,15 +260,34 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
       return;
     }
     const saved = { ...profileSchema.parse(p), name: p.name.trim() };
-    edit('Save prop design', (d) => {
+    const store = (d: Show) => {
       const i = d.profiles.findIndex((h) => h.id === saved.id);
       if (i === -1) addProfile(d, saved.id, saved);
       else d.profiles[i] = saved;
-      const members = d.groups.find((g) => g.id === group)?.performerIds;
-      if (members) setProfile(d, members, saved.id);
+    };
+    const done = () => {
+      close();
+      toast('Saved ' + saved.name + ' to this show. Ctrl+Z to undo.');
+    };
+    changeHardware({
+      label: 'Save prop design',
+      recipe: (d) => {
+        store(d);
+        const members = d.groups.find((g) => g.id === group)?.performerIds;
+        if (members) setProfile(d, members, saved.id);
+      },
+      done,
+      // Only a new profile can be saved without changing the props that already use it.
+      instead: existing
+        ? undefined
+        : {
+            label: 'Save without assigning',
+            run: () => {
+              edit('Save prop design', store);
+              done();
+            },
+          },
     });
-    close();
-    toast('Saved ' + saved.name + ' to this show. Ctrl+Z to undo.');
   }
   return (
     <dialog

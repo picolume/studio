@@ -175,6 +175,7 @@ The four-slot assumption also appears in [project validation](../frontend/src/co
 - **Performer → prop ID and profile.** The single assignment helper clears a previous holder of that number. Ordered assignment skips numbers held outside the selection. The data format accepts 1–224. Standard receivers select 1–20. Deleting a profile clears its assignments. A roster assignment does not program a physical device.
 - **Hardware.** The roster offers WS2812B, SK6812, SK6812 RGBW, WS2811 at 400 kHz, WS2813 and WS2815, plus six RGB color orders. Profiles store 1–4,096 LEDs and brightness cap 0–255. A zero cap can explain a dark prop. A roster setting alone cannot prove a physical match.
 - **Prop design.** Staff, Flag, Arch, Ring, Star and Wings presets or a custom route with 2–128 points on a 480 by 320 canvas. The route follows wiring order. Named parts cover all LEDs and have unique names. Resizing a designed strip happens in the designer. Project changes affect assigned performers. A local library copy has an independent life.
+- **Hardware changes.** Saving a design, assigning hardware, changing an LED count or deleting a profile is [compared with the current show](../frontend/src/core/assignment.ts) first. A change that leaves split clips, part boundaries, direction or saved sequences behind needs confirmation. Nothing is retargeted automatically.
 
 See [roster operations](../frontend/src/core/roster.ts), [route geometry](../frontend/src/core/props.ts) and [validation](../frontend/src/core/schema.ts).
 

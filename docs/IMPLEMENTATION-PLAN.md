@@ -4,7 +4,7 @@
 
 **First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
 
-**1A through 1D and 2A through 2D are implemented locally. Nothing from phase 2 has been checked on a real prop. The 1D volunteer trial is pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+**1A through 1D and 2A through 2D are implemented locally, including the phase 2 failure drill. Nothing from phase 2 has been checked on a real prop. The 1D volunteer trial is pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
 
 ## Delivery sequence
 
@@ -90,9 +90,11 @@ A profile made from a mapped plan stores a position for every light, or none whe
 
 **2D motion.** A plan can name selections of lights. Each selection stores ranges of light numbers in travel order, so 50 to 34 climbs the return run of the 2026 leg. Selections may overlap, and removing one changes nothing else. A drawing change that moves a selected light to another section names the selections that use it. A mark that somebody checked a selection on the prop clears when one of its lights moves.
 
-Motion is a preview in the plan. An upward request starts as a level sweep across the whole prop. The other choice follows the chosen ranges in order, together or between the ends and the middle. Dark runs never light. The motion settings are not saved, and no motion reaches a sequence, a profile or show.bin, because [the current receiver](RECEIVER-FEASIBILITY.md) cannot play a sweep. Saved effects belong to 3A and selected-light overlays to 3B. A 2C build refuses a 2D plan. See [how to verify 2D](#verify-milestone-2d). The failure drill below is still open.
+Motion is a preview in the plan. An upward request starts as a level sweep across the whole prop. The other choice follows the chosen ranges in order, together or between the ends and the middle. Dark runs never light. The motion settings are not saved, and no motion reaches a sequence, a profile or show.bin, because [the current receiver](RECEIVER-FEASIBILITY.md) cannot play a sweep. Saved effects belong to 3A and selected-light overlays to 3B. A 2C build refuses a 2D plan. See [how to verify 2D](#verify-milestone-2d).
 
 **Failure drill.** Assign a shorter or reversed build. Show the affected sequences and unresolved targets. Keep the other builds and prior assignments intact on cancel. Verify the light map in the designer, sequence and detailed test views.
+
+Studio now compares the show before and after any hardware change. **Review hardware change** opens only when the change leaves something behind. It lists clips split for another count, clips whose named parts sit elsewhere, clips that start from the opposite end and saved sequences that no longer fit, with the props involved. Cancel changes nothing. An accepted change is one undo step. Clips are never resized, because retargeting belongs to 3D. Direction is inferred from the two drawings and is reported as not compared when either is missing or the shapes differ. See [how to verify the drill](#verify-the-phase-2-failure-drill).
 
 ## Phase 3 · Custom effects and comparison
 
@@ -198,3 +200,15 @@ The [light map tests](../frontend/src/core/installation.test.ts) cover the numbe
 6. On the real prop, light those pairs. Choose **Checked on the real prop** only if they match. This step is still open.
 
 The [motion tests](../frontend/src/core/motion.test.ts) cover every row of the [arch table](ANIMATION-PARTS.md#prove-what-up-means-on-the-arch), the 2026 climb, shared lights, jumps, endings and dark runs. The [plan tests](../frontend/src/core/plans.test.ts) cover the upgrade from 2C and unchanged receiver bytes. The [designer tests](../frontend/src/ui/propDesigner.test.ts) click the real controls.
+
+## Verify the phase 2 failure drill
+
+1. Open **Prism Wings.lum**, made with `npm run samples -- --designer`, and choose **Prop designer**. Choose **Duplicate**, enter 48 for the LED count and pick **Trio 1** under **Assign on save**. Choose **Save profile**. Studio should list 6 split clips made for 164 LEDs on props P01–P03, the saved sequence Prism flight and 15 performers who keep their hardware.
+2. Choose **Cancel**. The design should still be open. Close and discard it, then check that all 18 props still use the original build and that there is nothing to undo.
+3. Repeat step 1 and choose **Save without assigning**. The new profile should exist with no props on it.
+4. Open the original profile, choose **Reverse path** and **Save profile**. Studio should say that LED 1 is at the opposite end and list the clips that start from there. Cancel.
+5. In **Roster & hardware**, set P01 to the 48-light profile. The same review should appear for that one prop. Choose **Change hardware**. **Export** should be blocked until the clips are fixed.
+6. Open **Effects → Custom → Prism flight**. The strip should show 164 lights, and Studio should hide the prop shape instead of guessing where they sit. Close it and undo once. P01 should be back on the original build and the show ready to export.
+7. On the real prop, run a light test on the shorter or reversed build and compare the first and last lights with the designer. This step is still open.
+
+The [comparison tests](../frontend/src/core/assignment.test.ts) check the unresolved props against the compiler, all six preset routes in both directions, shared edits and removed hardware. The [review tests](../frontend/src/ui/assignmentReview.test.ts) click the real controls and check that a mapped light sits in the same place in the designer, sequence preview and light test, forward and reversed.

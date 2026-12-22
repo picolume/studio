@@ -32,7 +32,9 @@ export function SequencePreview({
   const shape = useRef<HTMLCanvasElement>(null);
   const [showShape, display] = useState(true);
   const design = profile?.design;
-  const points = useMemo(() => design && profileLights(design, leds), [design, leds]);
+  // A sequence made for another count has no true position on this build.
+  const fits = profile?.ledCount === leds;
+  const points = useMemo(() => (design && fits ? profileLights(design, leds) : undefined), [design, fits, leds]);
   const [playing, play] = useState(false);
   const tm = tempoMapOf(tempo);
   const clips = useMemo(() => sequenceClips(steps, '', start), [steps, start]);
@@ -115,6 +117,11 @@ export function SequencePreview({
           </span>
         </span>
       </div>
+      {design && !fits && (
+        <p className="warning">
+          Made for {leds} LEDs. {profile!.name} has {profile!.ledCount}, so its shape is hidden.
+        </p>
+      )}
       {points && showShape && (
         <canvas ref={shape} className="propPreview" width="960" height="640" aria-label="Animated prop preview" />
       )}

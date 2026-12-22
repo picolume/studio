@@ -39,6 +39,7 @@ import { startAudioWatch } from './state/audio';
 import { Stage } from './ui/Stage';
 import { Inspector } from './ui/Inspector';
 import { PropDesigner, openDesigner } from './ui/PropDesigner';
+import { AssignmentReview } from './ui/AssignmentReview';
 import { Timeline, Transport } from './ui/Timeline';
 import { FormationPanel, Rehearsal } from './ui/Modes';
 import { Dialogs } from './ui/Dialogs';
@@ -431,6 +432,7 @@ function App() {
       <DrillImport />
       <RosterEditor />
       <PropDesigner />
+      <AssignmentReview />
       <Notifications />
     </div>
   );
