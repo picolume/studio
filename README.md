@@ -112,6 +112,14 @@ Choose **Custom effect** in the effect list of a step, part or clip. Color, moti
 
 **Receivers cannot play custom effects yet.** They preview in the editor and on the field, and a show with one on its timeline will not export. Choose a receiver effect for those clips first. Earlier Studio versions refuse to open a show that contains one.
 
+### Layer and blend looks
+
+Select a clip or sequence step. Under **Layers**, choose **Add layer** and enter its lights, such as 83–89. A layer can replace what is below it, mix with it, scale its brightness or add light, for the whole clip or part of it. Everything underneath keeps running. The eye and isolate buttons change only your preview. Turn off **In the show** to leave a layer out.
+
+Set **Starts with** to **Crossfade** or **Fade through black** to blend in from the look before, which can keep moving or hold its last frame. **Explain a light** shows every look, layer and blend behind one light at the playhead. Like custom effects, layers and blends preview in Studio and block export.
+
+In **Prop designer**, enter **Lights kept dark** for strip that must never show, such as a run behind the frame. Studio keeps those lights black under everything and blocks export if a receiver would light them.
+
 To try the wing design with music and a matching rehearsal ZIP, run `npm run samples -- --designer` in `frontend` and open **Prism Wings.lum** from `build/bin/rehearsal`.
 
 ### Receiver compatibility

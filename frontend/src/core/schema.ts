@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CUSTOM, MAX_STOPS } from './customEffect';
 import { EFFECTS } from './effects';
+import { MAX_LAYERS, countLights, separate } from './layers';
 import { RECEIVER_MAX_EVENTS } from './compile';
 import { CUE_SLOTS, LENGTH_UNITS, MAX_PROP_ID, SCHEMA_VERSION, curves, type Show } from './model';
 import { MAX_CORNERS, MAX_CURVE, MAX_POSITION, MIN_LENGTH, sketchDrawing, straightLength } from './drawing';
@@ -43,6 +44,11 @@ const design = z
   })
   .refine((d) => d.points.some((p) => p.x !== d.points[0]?.x || p.y !== d.points[0]?.y), 'empty LED route')
   .refine((d) => uniqueNames(d.parts), 'duplicate part names');
+const address = z.number().int().min(1).max(4096);
+const lightRanges = z
+  .array(z.object({ from: address, to: address }).strict())
+  .max(256)
+  .refine(separate, 'the same light is listed twice');
 export const profileSchema = z
   .object({
     id,
@@ -51,6 +57,7 @@ export const profileSchema = z
     ledType: z.number().int().min(0).max(255),
     colorOrder: z.number().int().min(0).max(255),
     brightnessCap: z.number().int().min(0).max(255),
+    dark: lightRanges.optional(),
     design: design.optional(),
   })
   .refine(
@@ -113,7 +120,6 @@ const drawing = z
         ctx.addIssue({ code: 'custom', path: ['pieces', i], message: 'a section has no length' });
     });
   });
-const address = z.number().int().min(1).max(4096);
 const span = z.number().min(0).max(MAX_POSITION);
 const installation = z
   .object({
@@ -193,6 +199,7 @@ const lights = z.number().int().min(0).max(4096);
 export const customEffectSchema = z
   .object({
     name: z.string().trim().min(1).max(80),
+    follows: z.literal('show').optional(),
     color: z
       .object({
         stops: z
@@ -253,6 +260,38 @@ const stripEffect = {
 function hasControls(step: { effect: string; params: object }) {
   return EFFECTS[step.effect]?.params?.every((key) => Object.hasOwn(step.params, key));
 }
+const offset = z.number().min(0).max(100000);
+/** Whole-prop additions to a clip or step. Strict, like custom effects. */
+const overlays = {
+  layers: z
+    .array(
+      z
+        .object({
+          id,
+          name: z.string().trim().min(1).max(80),
+          lights: lightRanges,
+          mode: z.enum(['replace', 'mix', 'scale', 'add']),
+          amount: percent,
+          at: offset,
+          for: offset.min(0.001).nullable(),
+          unit: clock.shape.unit,
+          off: z.literal(true).optional(),
+          ...stripEffect,
+        })
+        .strict()
+        .refine(hasControls, 'missing layer controls')
+        .refine(ownControls, 'invalid custom effect'),
+    )
+    .min(1)
+    .max(MAX_LAYERS)
+    .refine((l) => new Set(l.map((v) => v.id)).size === l.length, 'duplicate layer IDs')
+    .refine((l) => l.every((v) => countLights(v.lights) <= 4096), 'too many lights')
+    .optional(),
+  blend: z
+    .object({ kind: z.enum(['cross', 'black']), length: clock, hold: z.boolean() })
+    .strict()
+    .optional(),
+};
 const segments = z
   .array(
     z
@@ -270,10 +309,10 @@ const segments = z
 const length = z.number().finite().min(0.125).max(100000);
 const sequenceStep = z.union([
   z
-    .object({ ...stripEffect, length, segments: z.never().optional() })
+    .object({ ...stripEffect, ...overlays, length, segments: z.never().optional() })
     .refine(hasControls, 'missing effect controls')
     .refine(ownControls, 'invalid custom effect'),
-  z.object({ effect: z.literal('segments'), params: z.object({}), length, segments }),
+  z.object({ effect: z.literal('segments'), params: z.object({}), length, segments, ...overlays }),
 ]);
 
 export const showSchema = z
@@ -347,6 +386,7 @@ export const showSchema = z
           segments: segments.optional(),
           keys: animationKeys.optional(),
           custom: customEffectSchema.optional(),
+          ...overlays,
         })
         .refine(ownControls, 'invalid custom effect')
         .refine((c) => !c.keys || EFFECTS[c.effect]?.kind === 'native', 'keyframes require a strip effect')
@@ -513,13 +553,13 @@ export function parseShow(json: string): Show {
 
 /**
  * Writes the oldest format that keeps everything. Format 2 builds discard fields
- * they do not know, so any plan, exact light position or custom effect requires
- * format 3, which those builds refuse.
+ * they do not know, so any plan, exact light position, dark light, custom effect,
+ * layer or blend requires format 3, which those builds refuse.
  */
 export function serializeShow(show: Show): string {
   const steps = [...show.clips, ...(show.sequences ?? []).flatMap((s) => s.steps)];
-  const custom = steps.some((s) => s.custom || s.segments?.some((p) => p.custom));
-  if (custom || show.plans.length || show.profiles.some((p) => p.design?.lights))
+  const designed = steps.some((s) => s.custom || s.layers || s.blend || s.segments?.some((p) => p.custom));
+  if (designed || show.plans.length || show.profiles.some((p) => p.design?.lights || p.dark))
     return JSON.stringify(show, null, 2);
   const { plans: _, ...rest } = show;
   return JSON.stringify({ ...rest, schemaVersion: 2 }, null, 2);

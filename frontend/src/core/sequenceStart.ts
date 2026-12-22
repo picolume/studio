@@ -1,4 +1,5 @@
 import type { HardwareProfile, SequenceStep, Show } from './model';
+import { lightPlaces } from './layers';
 import { paramsFor } from './effects';
 import { profileSteps, resizeParts } from './props';
 
@@ -48,12 +49,30 @@ export function templateSteps(leds: number, count: PartCount): SequenceStep[] {
   }));
 }
 
+/** Parts the prop always keeps dark start out black. */
+function darkParts(steps: SequenceStep[], { dark }: HardwareProfile) {
+  if (!dark) return steps;
+  const off = lightPlaces(dark);
+  return steps.map((step) => {
+    let from = 0;
+    return {
+      ...step,
+      segments: step.segments?.map((p) => {
+        const first = from;
+        from += p.leds;
+        for (let i = first; i < from; i++) if (!off.has(i)) return p;
+        return { ...p, effect: 'solid', params: { color: '#000000' } };
+      }),
+    };
+  });
+}
+
 export function startingSteps(
   profile: HardwareProfile | undefined,
   layout: StartLayout,
   count: PartCount,
 ): SequenceStep[] {
-  if (layout === 'profile' && profile?.design) return profileSteps(profile.design.parts);
+  if (layout === 'profile' && profile?.design) return darkParts(profileSteps(profile.design.parts), profile);
   if (layout === 'template') return templateSteps(profile?.ledCount ?? 164, count);
   return [
     { effect: 'wipe', length: 4, params: paramsFor('wipe', { color: '#38ceff' }) },

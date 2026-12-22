@@ -38,6 +38,7 @@ import * as cmd from '../state/commands';
 import { tempoMapOf, formatTime } from '../core/tempo';
 import type { Clip, Show, Track } from '../core/model';
 import { CUSTOM, effectName } from '../core/customEffect';
+import { activeLayers, blendNames, clockMs, retimeLayers } from '../core/layers';
 import { EFFECTS } from '../core/effects';
 import { peakRange } from '../core/audio';
 import { useAudio, toggleMute, setVolume } from '../state/audio';
@@ -282,6 +283,7 @@ function moveClip(e: PointerEvent<HTMLButtonElement>, clip: Clip, width: number,
             if (edge === 'l') {
               c.start = clamp(at, 0, src.start + src.length - 0.125);
               c.length = src.length + src.start - c.start;
+              if (src.layers) c.layers = retimeLayers(src, src.start, c.start, tm).layers;
             } else c.length = clamp(at - c.start, 0.125, d.lengthBeats - c.start);
           }
         }
@@ -548,7 +550,9 @@ export const Timeline = memo(function Timeline() {
                       if (width <= 0) return null;
                       const selected = selection.clipIds.includes(c.id);
                       const lead = c.segments?.[0] ?? c;
-                      const previewOnly = (c.segments ?? [c]).some((p) => p.effect === CUSTOM);
+                      const layers = activeLayers(c).length;
+                      const previewOnly =
+                        !!layers || !!c.blend || (c.segments ?? [c]).some((p) => p.effect === CUSTOM);
                       const name = c.segments ? c.segments.length + ' parts' : effectName(c);
                       const textWidth = name.length * 6.6 + 17;
                       const short = width < textWidth;
@@ -575,6 +579,8 @@ export const Timeline = memo(function Timeline() {
                             ' · ' +
                             c.length +
                             ' beats' +
+                            (c.blend ? ' · ' + blendNames[c.blend.kind].toLowerCase() : '') +
+                            (layers ? ' · ' + layers + (layers === 1 ? ' layer' : ' layers') : '') +
                             (previewOnly ? ' · preview only, blocks export' : '')
                           }
                           onPointerDown={(e) => moveClip(e, c, w, ms)}
@@ -600,6 +606,14 @@ export const Timeline = memo(function Timeline() {
                         >
                           {(width >= textWidth + 22 || (iconOnly && width >= 18)) && <Glyph id={c.effect} />}
                           {!iconOnly && <span>{label}</span>}
+                          {c.blend && (
+                            <i
+                              className="blendIn"
+                              style={{
+                                width: Math.min(width - 2, (clockMs(c.blend.length, c.start, tm) * w) / ms),
+                              }}
+                            />
+                          )}
                           <b data-edge="l" />
                           <b data-edge="r" />
                         </button>

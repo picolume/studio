@@ -44,7 +44,7 @@ function showColors(show: Show) {
     .map(([color]) => color);
 }
 
-function ClockInput({
+export function ClockInput({
   label,
   clock,
   change,
@@ -570,6 +570,24 @@ export function EffectDesigner({
         </div>
         <small>This scales the whole part. The hardware limit is separate and still applies last.</small>
       </Group>
+      {(m || c.clock || b.clock) && (
+        <Group title="Clock">
+          <Choice
+            label="Movement starts with"
+            value={effect.follows ?? 'clip'}
+            options={[
+              ['clip', 'This clip'],
+              ['show', 'The show'],
+            ]}
+            change={(v) => change({ ...effect, follows: v === 'show' ? 'show' : undefined })}
+          />
+          <small>
+            {effect.follows
+              ? 'It runs from the start of the show, so a split or a new clip does not restart it.'
+              : 'It starts again with every clip.'}
+          </small>
+        </Group>
+      )}
       {changes.length > 0 && (
         <div className="effectChanges" role="group" aria-label="Changes">
           <div className="between">

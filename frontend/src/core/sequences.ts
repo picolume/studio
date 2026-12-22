@@ -1,19 +1,21 @@
 import type { Clip, LightSequence, SequenceStep, Show, Track } from './model';
 import { compileShow, RECEIVER_MAX_EVENTS, keyCount } from './compile';
 import { newId } from './ids';
+import { laterPiece } from './layers';
+import { tempoMapOf, type TempoMap } from './tempo';
 
 export function totalBeats(steps: SequenceStep[]) {
   return steps.reduce((n, step) => n + step.length, 0);
 }
 
 /** Keep both tails when a replacement falls entirely inside an existing clip. */
-export function clearSpan(clips: Clip[], tracks: Track[], start: number, end: number) {
+export function clearSpan(clips: Clip[], tracks: Track[], start: number, end: number, tm: TempoMap) {
   return clips.flatMap((c) => {
     const stop = c.start + c.length;
     if (!tracks.some((t) => t.id === c.trackId && !t.lock) || stop <= start || c.start >= end) return [c];
     const out = [];
     if (c.start < start) out.push({ ...c, length: start - c.start });
-    if (stop > end) out.push({ ...c, id: newId('clip'), params: { ...c.params }, start: end, length: stop - end });
+    if (stop > end) out.push({ ...laterPiece(c, end, tm), id: newId('clip') });
     return out;
   });
 }
@@ -38,6 +40,7 @@ export function sequenceClips(steps: SequenceStep[], trackId: string, start: num
         ...copy,
         ...(step.keys ? { keys: step.keys.map((k) => ({ ...k })) } : {}),
         ...(step.custom ? { custom: structuredClone(step.custom) } : {}),
+        ...(step.layers ? { layers: structuredClone(step.layers) } : {}),
         params: { ...step.params },
         trackId,
         id: newId('clip'),
@@ -63,7 +66,7 @@ export function planSequence(show: Show, steps: SequenceStep[], trackId: string,
 
   const overlaps = show.clips.filter((c) => c.trackId === trackId && c.start < end && c.start + c.length > start);
   const added = sequenceClips(steps, trackId, start, repeats);
-  const clips = [...clearSpan(show.clips, [track], start, end), ...added];
+  const clips = [...clearSpan(show.clips, [track], start, end, tempoMapOf(show.tempo)), ...added];
   const { eventCount, eventsPerClip, diagnostics, wire } = compileShow({ ...show, clips });
   const keyError = diagnostics.find((d) => d.code === 'key-limit');
   if (keyError) return { error: keyError.message };
@@ -84,6 +87,8 @@ export function planSequence(show: Show, steps: SequenceStep[], trackId: string,
     eventCount,
     keys: keyCount(wire.events),
     previewOnly: added.some((c) => preview.includes(c.id)),
+    dark: diagnostics.find((d) => d.code === 'dark-lights' && added.some((c) => d.clipIds?.includes(c.id)))
+      ?.message,
   };
 }
 

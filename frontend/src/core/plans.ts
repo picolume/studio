@@ -1,5 +1,6 @@
 import { canvasFit, canvasRoute, drawnPieces, ledPositions, tracePiece } from './drawing';
 import { mapInstallation, traceRuns, unresolvedMap, type Light, type LightMap } from './installation';
+import { toRanges } from './layers';
 import type { HardwareProfile, PlanDrawing, PropDesign, PropPlan, Show } from './model';
 
 /**
@@ -75,9 +76,16 @@ export function planProfile(plan: PropPlan, id: string, name = plan.name): Hardw
   const missing = unresolvedPlan(plan);
   if (ledCount === null || ledType === null || colorOrder === null || missing.length)
     throw Error('Resolve the ' + missing.join(', ') + ' before creating a profile.');
+  const dark = toRanges(
+    planLights(plan)
+      .lights.filter((l) => l.dark)
+      .map((l) => l.address)
+      .sort((a, b) => a - b),
+  );
   return {
     id,
     name,
+    ...(dark.length && { dark }),
     ledCount,
     ledType,
     colorOrder,

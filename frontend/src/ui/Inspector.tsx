@@ -21,19 +21,22 @@ import { useEditor, edit, beginGesture } from '../state/store';
 import { beat, get, select, useSpace, space, seek, dialog } from './session';
 import { Btn, Num, tint } from './kit';
 import { Color } from './Color';
-import { SequenceLibrary, StepControls } from './SequenceEditor';
+import { SequenceLibrary } from './SequenceEditor';
+import { StepControls } from './StepControls';
+import { BlendControls, LayerControls } from './Layers';
+import { LightInspector } from './LightInspector';
 import { forPart, withPart, stripLength } from '../core/segments';
 import { Keyframes } from './Keyframes';
 import type { Clip, Track, Show, ParamValue } from '../core/model';
 import { addClip, targetTrackId, snapBeat, duplicateSelection, deleteSelection } from '../state/commands';
-import { CUSTOM, lightColor, startCustom } from '../core/customEffect';
+import { CUSTOM, effectName, lightColor, startCustom } from '../core/customEffect';
 import { EFFECTS, paramsFor, CATEGORIES, HEX_RE } from '../core/effects';
 import { targetProfile } from '../core/sequenceStart';
 import { EffectDesigner } from './EffectDesigner';
 import { Glyph } from './Timeline';
 import { openRoster } from './RosterEditor';
-import { evalClip } from '../core/render';
-import { TempoMap } from '../core/tempo';
+import { buildFrameContext, evalClip, propScene } from '../core/render';
+import { TempoMap, tempoMapOf } from '../core/tempo';
 
 const previewTempo = new TempoMap([{ startBeat: 0, bpm: 120, beatsPerMeasure: 4 }]);
 function Art({ clip, mini = false }: { clip: Clip; mini?: boolean }) {
@@ -160,7 +163,63 @@ function ParamSlider({
     </div>
   );
 }
+/** Explains any light on a prop this track lights, at the playhead. */
+function OneLight({ track }: { track: Track }) {
+  const [open, toggle] = useState(false);
+  const [light, inspect] = useState<number | null>(0);
+  const [person, choose] = useState('');
+  const show = useEditor((s) => s.show);
+  const ms = useEditor((s) => (open ? s.playheadMs : 0));
+  const view = useSpace((s) => s.layerView);
+  const members = show.groups.find((g) => g.id === track.groupId)?.performerIds ?? [];
+  const people = show.performers.filter((p) => members.includes(p.id) && p.propId != null && p.profileId);
+  const performer = people.find((p) => p.id === person) ?? people[0];
+  const scene =
+    open && performer
+      ? propScene(buildFrameContext(show, tempoMapOf(show.tempo), ms, view), show.performers.indexOf(performer))
+      : null;
+  return (
+    <section>
+      <button className="soft wide" aria-expanded={open} disabled={!performer} onClick={() => toggle(!open)}>
+        <Search />
+        {open ? 'Close light details' : 'Explain a light'}
+      </button>
+      {scene && (
+        <div className="oneLight">
+          <label>
+            Prop
+            <select aria-label="Prop to explain" value={performer!.id} onChange={(e) => choose(e.target.value)}>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <LightInspector
+            scene={scene}
+            cap={show.profiles.find((p) => p.id === performer!.profileId)!.brightnessCap}
+            light={light}
+            inspect={inspect}
+            clipName={(id) => {
+              const clip = show.clips.find((c) => c.id === id)!;
+              return (
+                (clip.segments ? clip.segments.length + ' parts' : effectName(clip)) +
+                ' at beat ' +
+                +clip.start.toFixed(3)
+              );
+            }}
+          />
+          <small>At the playhead, after every track, layer and blend.</small>
+        </div>
+      )}
+    </section>
+  );
+}
 function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
+  const layerView = useSpace((s) => s.layerView);
+  // Leaving the clip must not leave anything hidden on the field.
+  useEffect(() => () => space({ layerView: null }), [c.id]);
   const show = useEditor((s) => s.show);
   const [selectedPart, focus] = useState(0);
   const part = c.segments?.[selectedPart] ? selectedPart : 0;
@@ -296,6 +355,17 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
             </div>
           </div>
         </section>
+        <section className="clipBlend">
+          <BlendControls
+            step={c}
+            change={(blend) =>
+              update((clip) => {
+                if (blend) clip.blend = blend;
+                else delete clip.blend;
+              })
+            }
+          />
+        </section>
         {c.custom && (
           <section>
             <EffectDesigner
@@ -387,7 +457,26 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
             )}
           </section>
         )}
+        <section>
+          <LayerControls
+            key={c.id}
+            step={c}
+            leds={total}
+            parts={c.segments ?? (profile?.ledCount === total ? (profile.design?.parts ?? []) : [])}
+            drawn={drawn}
+            clipId={c.id}
+            view={layerView ?? null}
+            look={(layerView) => space({ layerView })}
+            change={(layers) =>
+              update((clip) => {
+                if (layers) clip.layers = layers;
+                else delete clip.layers;
+              })
+            }
+          />
+        </section>
       </fieldset>
+      <OneLight track={t} />
       <section>
         <button className="soft wide" onClick={() => space({ tab: 'Effects' })}>
           <Sparkles />

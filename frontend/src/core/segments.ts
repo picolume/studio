@@ -2,6 +2,9 @@ import type { SequenceStep, StripSegment } from './model';
 
 export const stripLength = (parts: StripSegment[]) => parts.reduce((sum, p) => sum + p.leds, 0);
 
+/** Layers and blends cover the whole prop, so changing its parts leaves them alone. */
+const over = ({ layers, blend }: SequenceStep) => ({ ...(layers && { layers }), ...(blend && { blend }) });
+
 // Layout edits apply to all steps. Individual effects always stay local to one step.
 export function splitSegment(steps: SequenceStep[], index: number, leds: number) {
   return steps.map((s): SequenceStep => {
@@ -19,7 +22,7 @@ export function splitSegment(steps: SequenceStep[], index: number, leds: number)
       { ...p, leds: left },
       { ...p, leds: p.leds - left, name: 'Part ' + n, params: { ...p.params } },
     );
-    return { length: s.length, effect: 'segments', params: {}, segments: parts };
+    return { ...over(s), length: s.length, effect: 'segments', params: {}, segments: parts };
   });
 }
 
@@ -43,6 +46,7 @@ export function mergeSegment(steps: SequenceStep[], index: number) {
     const keep = parts[index]!;
     if (parts.length === 2)
       return {
+        ...over(s),
         length: s.length,
         effect: keep.effect,
         keys: keep.keys,

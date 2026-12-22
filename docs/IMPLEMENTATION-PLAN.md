@@ -4,7 +4,7 @@
 
 **First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
 
-**1A through 1D and 2A through 2D are implemented locally, including the phase 2 failure drill. 3A is implemented as a Studio preview. Nothing from phase 2 has been checked on a real prop. The 1D and 3A volunteer trials are pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+**1A through 1D and 2A through 2D are implemented locally, including the phase 2 failure drill. 3A and 3B are implemented as Studio previews. Nothing from phase 2 has been checked on a real prop. The 1D, 3A and 3B volunteer trials are pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
 
 ## Delivery sequence
 
@@ -110,6 +110,12 @@ Studio now compares the show before and after any hardware change. **Review hard
 **3A scope.** A custom effect is a choice beside the receiver effects, on a whole strip or one named part. Color, motion and brightness are stored separately. Every value is computed from the time since the clip started, so a direct seek and continuous playback agree. Its lap can follow seconds or counts. Colors by height use the drawn light positions and follow the path, with a notice, when nobody has drawn them.
 
 Receiver 0.3.0 cannot play these looks, so the compiler reports each one by name and blocks export. It never substitutes a native effect. A show with a custom effect is saved as format 3, which released Studio versions refuse. Format 3 development builds made before 3A do not know this effect and should not be used to resave such a show. Still open are layers and transitions in 3B, edges that soften during a clip for the 3C revision, and saving an effect or palette on its own in 3D. Splitting a clip or starting a new step restarts its motion, as it does for receiver effects. See [how to verify 3A](#verify-milestone-3a).
+
+**3B scope.** A clip or step can carry layers and an entry blend, over the whole prop and all of its parts. A layer has its own lights, look, timing and rule: replace, mix, scale brightness or add light. Its lights are listed in travel order, so 50–34 climbs the back of the leg. A blend takes over from whatever played just before on the same track, or from a lower track when there was nothing. The outgoing look keeps moving past its own end, or holds its last frame. An effect can also run from the start of the show, so splitting a clip no longer has to restart it.
+
+A hardware profile can list lights that stay dark. They are applied last, after every track, layer and blend. A profile made from a plan starts with that plan's dark runs. Receivers cannot mask lights, so export stops if a clip would light one. Splitting a clip, trimming its start or replacing part of it keeps timed layers on the same moment of the music.
+
+The field and the light inspector use one calculation. Layers and blends block export, and a show with either one, or with dark lights, is saved as format 3. Format 3 development builds made before 3B drop these fields and should not be used to resave such a show. Layer locks, holding only color or brightness, and a blend out into a gap are not included. End on a Solid black clip with a crossfade to fade out. See [how to verify 3B](#verify-milestone-3b).
 
 **Release decision.** Permit design previews for unsupported effects with a visible limitation. Export only validated output. An accepted approximation retains its original draft and lists visible differences for the next volunteer.
 
@@ -228,3 +234,16 @@ The [comparison tests](../frontend/src/core/assignment.test.ts) check the unreso
 7. Ask a volunteer who has not seen the controls to shorten only the trail and explain what stayed the same. This step is still open.
 
 The [effect tests](../frontend/src/core/customEffect.test.ts) compare both trails with the written levels, sample every part each 10 ms for two laps, and check the 5:15.500 and 5:16 head positions, the wrap at 139, color placement, tempo changes, refused files and blocked export. They use the reported 2026 addresses, not a real prop. The [editor tests](../frontend/src/ui/effectDesigner.test.ts) click the real controls.
+
+## Verify milestone 3B
+
+1. Set up the 5:10 hit and the 5:15 drive on one track with the [stationary bands](UPDATED-2026-SCENES.md#scene-19--a-complete-studio-recipe) and the [A or B shield](EFFECTS-DESIGNER.md#head-trail-and-brightness). In **Prop designer**, set **Lights kept dark** to 51–77, 140–144.
+2. Select the drive clip and set **Starts with** to **Crossfade** for 1 second. Move the playhead half a second into it and choose **Explain a light**. Enter 83. Studio should show the outgoing purple, the incoming color two lights behind the head at 82.7%, a 50% crossfade, the result and the hardware limit. For A the incoming color is lime and the result is about `#61696E` before the limit.
+3. Play from before the hit, then jump straight to the same instant. Light 83 should read the same. At the end of the blend the head should be at 92.
+4. Choose **Add layer**. Set **Lights** to 83–89, color it gold and show it for 0.3 seconds, 5 seconds after the clip starts. Lights 82 and 90 should not change. When the accent ends, the shield should be where it would have been without it.
+5. Hide the layer, then isolate it. Studio should say that the show still uses it. Turn off **In the show** and the export message about the layer should go away.
+6. Add a second layer over the whole strip in white. Lights 51–77 and 140–144 should stay black.
+7. Split the clip during the accent. The rest of the accent should play in the second half, and the second half should not crossfade again.
+8. Ask a volunteer to explain light 83 during the transition and to add and remove the accent. This step is still open.
+
+The [layer tests](../frontend/src/core/layers.test.ts) compare eight lights at 5:15.500 and 5:16 with colors recorded from the historical program, within two levels of 255 for its rounding. They also check seeking in any order, protected lights, every rule, tempo changes, saved files and blocked export. The [editor tests](../frontend/src/ui/effectDesigner.test.ts) click the real controls.

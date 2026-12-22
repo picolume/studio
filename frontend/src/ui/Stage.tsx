@@ -27,7 +27,7 @@ import type { Show } from '../core/model';
 
 const origin = { zoom: 1, dx: 0, dy: 0 };
 export function Stage() {
-  const { camera, labels, grid, propGlow, expanded, selected, mode: workspace } = useSpace();
+  const { camera, labels, grid, propGlow, expanded, selected, mode: workspace, layerView } = useSpace();
   const edit = workspace === 'Formation';
   const strips = camera === 'Strips';
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -53,7 +53,7 @@ export function Stage() {
       const { show, playheadMs } = get();
       if (!lens.current) return;
       c.drawImage(bg, 0, 0, lens.current.w, lens.current.h);
-      pins.current = render(c, lens.current, show, playheadMs, labels, selected, edit, propGlow);
+      pins.current = render(c, lens.current, show, playheadMs, labels, selected, edit, propGlow, layerView);
     };
     const resize = () => {
       const w = cv.clientWidth,
@@ -82,7 +82,7 @@ export function Stage() {
       unsub();
       cancelAnimationFrame(frame);
     };
-  }, [camera, labels, grid, selected, edit, view, propGlow]);
+  }, [camera, labels, grid, selected, edit, view, propGlow, layerView]);
   function hit(e: PointerEvent) {
     const x = e.nativeEvent.offsetX,
       y = e.nativeEvent.offsetY;

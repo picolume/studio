@@ -10,6 +10,7 @@ import { addClip } from '../state/commands';
 import { compiled, edit, loadDocument, undo, useEditor } from '../state/store';
 import { Inspector } from './Inspector';
 import { SequenceLibrary } from './SequenceEditor';
+import { split, useSpace } from './session';
 
 const get = useEditor.getState;
 let root: Root;
@@ -88,7 +89,7 @@ it('shortens only the trail in a saved sequence', () => {
   expect(levels()).toEqual(['255', '206', '156', '107', '57', '12'].map((v) => v + ' of 255'));
   const changes = [...document.querySelectorAll('.effectChanges li')].map((li) => li.textContent);
   expect(changes).toEqual(['Trail: 9 lights behind the head → 4 lights behind the head']);
-  expect(document.body.textContent).toContain('This sequence has a custom effect.');
+  expect(document.body.textContent).toContain('This sequence has a custom effect, layer or blend.');
 
   click('Save sequence');
   const expected = segments();
@@ -139,4 +140,98 @@ it('edits a placed effect, keeps its color between looks and unblocks export whe
   expect(look().custom).toBeUndefined();
   expect(look().params.color).toBe('#38ceff');
   expect(blocked()).toBe(0);
+});
+
+it('adds, times, hides and removes a layer without touching the clip under it', () => {
+  const clip = () => get().show.clips.find((c) => c.id === get().selection.clipIds[0])!;
+  addClip('solid', get().show.tracks[0]!.id, 40, 8);
+  const { layers: _, ...under } = clip();
+  act(() => root.render(createElement(Inspector)));
+  const blocked = () => compiled(get().show).diagnostics.filter((d) => d.code === 'preview-only').length;
+  click('Add layer');
+  expect(clip().layers).toHaveLength(1);
+  expect(blocked()).toBe(1);
+
+  type('Layer name', 'Gold accent');
+  type('Lights', '83-300');
+  expect(clip().layers![0]!.lights).toEqual([{ from: 1, to: 72 }]);
+  type('Lights', '83-89');
+  type('Layer shows', 'part');
+  type('Layer time unit', 'seconds');
+  type('Layer starts after', '1');
+  type('Layer lasts', '0.3');
+  expect(clip().layers![0]).toMatchObject({
+    name: 'Gold accent',
+    lights: [{ from: 83, to: 89 }],
+    mode: 'replace',
+    at: 1,
+    for: 0.3,
+    unit: 'seconds',
+  });
+  type('Over the lights below', 'mix');
+  expect(field('Layer amount').value).toBe('50');
+
+  click('Hide Gold accent in the preview');
+  expect(useSpace.getState().layerView).toMatchObject({ clipId: clip().id, hidden: [clip().layers![0]!.id] });
+  expect(document.body.textContent).toContain('They are still in the show.');
+  expect(blocked()).toBe(1);
+  click('Show everything');
+  expect(useSpace.getState().layerView).toBeNull();
+  click('Hide Gold accent in the preview');
+  click('Layer in the show');
+  expect(blocked()).toBe(0);
+  click('Layer in the show');
+
+  click('Duplicate layer');
+  expect(clip().layers!.map((l) => l.name)).toEqual(['Gold accent', 'Gold accent copy']);
+  expect(new Set(clip().layers!.map((l) => l.id)).size).toBe(2);
+  click('Move layer down');
+  expect(clip().layers!.map((l) => l.name)).toEqual(['Gold accent copy', 'Gold accent']);
+  expect(parseShow(serializeShow(get().show))).toEqual(get().show);
+  click('Delete layer');
+  act(() => document.querySelector<HTMLButtonElement>('.layerList button')!.click());
+  click('Delete layer');
+  expect(clip()).toEqual(under);
+  expect(blocked()).toBe(0);
+});
+
+it('explains a light in the middle of a blend and clears hidden layers when the clip changes', () => {
+  const track = get().show.tracks[0]!.id;
+  edit('Two looks', (d) => {
+    d.clips = [
+      { id: 'red', trackId: track, start: 0, length: 4, effect: 'solid', params: { color: '#ff0000' } },
+      { id: 'blue', trackId: track, start: 4, length: 4, effect: 'solid', params: { color: '#0000ff' } },
+    ];
+  });
+  const bpm = get().show.tempo[0]!.bpm;
+  act(() =>
+    useEditor.setState({ selection: { clipIds: ['blue'], trackId: null }, playheadMs: (5 * 60000) / bpm }),
+  );
+  act(() => root.render(createElement(Inspector)));
+  type('Starts with', 'cross');
+  type('Blend takes', '2');
+  type('Blend takes unit', 'counts');
+  click('Explain a light');
+  const lines = [...document.querySelectorAll('.lightFacts li')].map((li) => li.textContent);
+  expect(lines).toEqual([
+    'Going out · Solid at beat 0 · still moving',
+    'Solid#FF0000',
+    'Coming in · Solid at beat 4',
+    'Solid#0000FF',
+    'Crossfade 50%50% going out + 50% coming in#800080',
+    'Shownhardware limit 100%#800080',
+  ]);
+  type('The look before', 'hold');
+  expect(document.querySelector('.lightFacts li')!.textContent).toContain('holding its last frame');
+
+  click('Add layer');
+  click('Preview only Layer 1');
+  expect(useSpace.getState().layerView).not.toBeNull();
+  act(() => useEditor.setState({ selection: { clipIds: ['red'], trackId: null } }));
+  expect(useSpace.getState().layerView).toBeNull();
+
+  act(() => useEditor.setState({ selection: { clipIds: ['blue'], trackId: null } }));
+  act(() => split());
+  const [left, right] = get().show.clips.filter((c) => c.id !== 'red');
+  expect([left!.length, right!.start, !!left!.blend, !!right!.blend]).toEqual([1, 5, true, false]);
 });

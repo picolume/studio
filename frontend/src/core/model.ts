@@ -62,6 +62,13 @@ export interface HardwareProfile {
   colorOrder: number;
   /** 0-255. */
   brightnessCap: number;
+  /** Lights that stay black in every show, such as strip behind the frame. Counted from one. */
+  dark?: LightRange[];
+}
+/** Consecutive lights, counted from one at the data input. High to low travels toward the input. */
+export interface LightRange {
+  from: number;
+  to: number;
 }
 
 export const LENGTH_UNITS = ['in', 'ft', 'cm', 'mm'] as const;
@@ -256,6 +263,8 @@ export interface ColorStop {
  */
 export interface CustomEffect {
   name: string;
+  /** Runs every clock from the start of the show instead of the clip, so a new clip does not restart it. */
+  follows?: 'show';
   color: {
     stops: ColorStop[];
     /** What the stops are laid across. Head measures back from the moving light. */
@@ -302,7 +311,41 @@ export interface StripSegment {
   params: Record<string, ParamValue>;
 }
 
+/** How a layer joins what is below it on the same lights. */
+export type LayerMode = 'replace' | 'mix' | 'scale' | 'add';
+/** Another look over some of a clip's lights. No receiver plays these yet. */
+export interface LightLayer {
+  id: Id;
+  name: string;
+  /** In travel order. Empty covers the whole strip. */
+  lights: LightRange[];
+  mode: LayerMode;
+  /** Percent. Replace ignores it. */
+  amount: number;
+  /** After the clip starts. The layer's own look starts here too. */
+  at: number;
+  /** Null lasts as long as the clip. */
+  for: number | null;
+  unit: EffectClock['unit'];
+  /** Left out of the show without deleting it. */
+  off?: true;
+  effect: string;
+  params: Record<string, ParamValue>;
+  keys?: LightKey[];
+  custom?: CustomEffect;
+}
+/** How a clip takes over from what was showing. Without one it cuts. No receiver plays these yet. */
+export interface LightBlend {
+  kind: 'cross' | 'black';
+  length: EffectClock;
+  /** Freezes the outgoing look on its last frame. Otherwise it keeps moving. */
+  hold: boolean;
+}
+
 export interface SequenceStep {
+  /** Listed from the bottom up, over the whole prop and every part. */
+  layers?: LightLayer[];
+  blend?: LightBlend;
   keys?: LightKey[];
   /** Present only when the effect is "custom". */
   custom?: CustomEffect;

@@ -37,6 +37,8 @@ import { PlanEditor, type SectionEdit } from './PlanEditor';
 import { CountInput } from './planFields';
 import { setReference } from './planReference';
 import { StripLayout } from './StripLayout';
+import { LightsInput } from './Layers';
+import { withinStrip } from '../core/layers';
 import './designer.css';
 
 const useDesigner = create<{ id?: string }>(() => ({}));
@@ -248,7 +250,10 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
         : p.design.parts.length
           ? resizeParts(p.design.parts, ledCount)
           : [{ name: 'Strip', leds: ledCount }];
-    change({ ...p, ledCount, design: { points, parts } });
+    // A plan marks dark runs on its strip instead.
+    const { dark, ...rest } = p;
+    const kept = dark && ledCount !== null ? withinStrip(dark, ledCount) : [];
+    change({ ...rest, ...(kept.length && { dark: kept }), ledCount, design: { points, parts } });
   }
   function apply() {
     if (issue) return;
@@ -585,6 +590,14 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
             </>
           ) : (
             <>
+              <LightsInput
+                label="Lights kept dark"
+                lights={p.dark ?? []}
+                leds={p.ledCount!}
+                empty="None"
+                change={(dark) => change({ ...p, dark: dark.length ? dark : undefined })}
+              />
+              <p>Such as strip run behind the frame, like 51–77, 140–144. No clip may light these.</p>
               <label>
                 Assign on save
                 <select value={group} onChange={(e) => assign(e.target.value)}>

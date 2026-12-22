@@ -1,28 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2, X } from 'lucide-react';
 import { RECEIVER_MAX_EVENTS } from '../core/compile';
-import { CUSTOM, effectName, lightColor, startCustom } from '../core/customEffect';
-import { EFFECTS, paramsFor } from '../core/effects';
+import { effectName, lightColor } from '../core/customEffect';
+import { paramsFor } from '../core/effects';
 import { newId } from '../core/ids';
 import type { LightSequence, SequenceStep } from '../core/model';
 import { planSequence, saveSequence, totalBeats } from '../core/sequences';
 import { setPlaying, snapBeat, targetTrackId } from '../state/commands';
 import { edit, toast, useEditor } from '../state/store';
 import { beat, seek, select } from './session';
-import { Btn, Num, tint } from './kit';
-import { Color } from './Color';
-import { EffectDesigner } from './EffectDesigner';
+import { Btn, Num } from './kit';
+import { BlendControls, LayerControls } from './Layers';
 import { SequencePreview } from './SequencePreview';
 import { StripLayout } from './StripLayout';
 import { openDesigner } from './PropDesigner';
 import { targetProfile } from '../core/sequenceStart';
+import type { LayerView } from '../core/render';
 import { SequenceStart, TargetTrack } from './SequenceStart';
 import { forPart, stripLength, withPart } from '../core/segments';
-import { Keyframes } from './Keyframes';
+import { StepControls } from './StepControls';
 import { MAX_KEYS } from '../core/animation';
 import './sequence.css';
 
-const effects = Object.values(EFFECTS).filter((d) => d.kind === 'native' || d.id === CUSTOM);
 const count = (n: number) => +n.toFixed(3);
 
 export function SequenceLibrary() {
@@ -129,6 +128,7 @@ function SequenceEditor({
   const [index, choose] = useState(0);
   const [cue, cueAt] = useState<{ at: number }>();
   const [part, focus] = useState(0);
+  const [view, look] = useState<LayerView | null>(null);
   const selectedButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     selectedButton.current?.scrollIntoView({ block: 'nearest' });
@@ -171,6 +171,8 @@ function SequenceEditor({
     } else toast('Saved to project sequences');
   }
 
+  const patch = (over: Pick<SequenceStep, 'layers' | 'blend'>) =>
+    change(steps.map((s, i) => (i === index ? { ...s, ...over } : s)));
   function update(next: SequenceStep) {
     if (next.length !== step.length) confirm(false);
     change(steps.map((s, i) => (i === index ? withPart(step, part, next) : s)));
@@ -224,6 +226,7 @@ function SequenceEditor({
           part={part}
           profile={profile}
           cue={cue}
+          view={view}
         />
         <StripLayout steps={steps} selected={index} part={part} focus={focus} leds={leds} change={change} />
         <div className="seqColumns">
@@ -239,7 +242,8 @@ function SequenceEditor({
                   insert(
                     step.segments
                       ? {
-                          ...step,
+                          effect: 'segments',
+                          params: {},
                           length: 2,
                           segments: step.segments.map((p) => ({
                             ...p,
@@ -309,6 +313,20 @@ function SequenceEditor({
             leds={step.segments?.[part]?.leds ?? leds}
             drawn={!!profile?.design && profile.ledCount === leds}
           />
+          <div className="stepOverlays">
+            <BlendControls step={step} change={(blend) => patch({ blend })} />
+            <LayerControls
+              key={index}
+              step={step}
+              leds={leds}
+              parts={step.segments ?? (profile?.ledCount === leds ? (profile.design?.parts ?? []) : [])}
+              drawn={!!profile?.design && profile.ledCount === leds}
+              clipId={'step' + index}
+              view={view}
+              look={look}
+              change={(layers) => patch({ layers })}
+            />
+          </div>
         </div>
         <div className="seqTarget">
           <TargetTrack
@@ -348,10 +366,11 @@ function SequenceEditor({
         </div>
         {plan.previewOnly && (
           <p className="warning">
-            This sequence has a custom effect. You can place and rehearse it here, but the show will not export
-            while it is on the timeline.
+            This sequence has a custom effect, layer or blend. You can place and rehearse it here, but the show
+            will not export while it is on the timeline.
           </p>
         )}
+        {plan.dark && <p className="warning">{plan.dark}</p>}
         {plan.error ? (
           <p className="warning">{plan.error}</p>
         ) : (
@@ -399,134 +418,5 @@ function SequenceEditor({
         )}
       </div>
     </dialog>
-  );
-}
-
-export function StepControls({
-  step,
-  update,
-  shared = false,
-  onSeek,
-  hideDuration = false,
-  leds,
-  drawn,
-}: {
-  step: SequenceStep;
-  update: (s: SequenceStep) => void;
-  shared?: boolean;
-  onSeek?: (at: number) => void;
-  hideDuration?: boolean;
-  /** Lights in the part this step plays on. */
-  leds: number;
-  drawn: boolean;
-}) {
-  const params = EFFECTS[step.effect]!.params;
-  const set = (key: string, value: string | number | boolean) =>
-    update({ ...step, params: { ...step.params, [key]: value } });
-  return (
-    <div className="seqControls">
-      <div className="seqFields">
-        <div>
-          Effect
-          <select
-            aria-label="Step effect"
-            value={step.effect}
-            onChange={(e) => {
-              const effect = e.target.value;
-              if (effect === CUSTOM)
-                return update({
-                  ...step,
-                  effect,
-                  params: {},
-                  keys: undefined,
-                  custom: startCustom('Traveling light', lightColor(step, '#38ceff')),
-                });
-              const next = paramsFor(effect);
-              if (next.color && (step.params.color || step.custom)) next.color = lightColor(step);
-              update({ ...step, effect, params: next, keys: undefined, custom: undefined });
-            }}
-          >
-            {effects.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        {!hideDuration && (
-          <div>
-            {shared ? 'All parts · duration' : 'Duration'}
-            <Num
-              label="Step duration"
-              value={step.length}
-              min={0.125}
-              max={100000}
-              step={0.125}
-              unit="beats"
-              onValue={(length) => update({ ...step, length })}
-            />
-          </div>
-        )}
-      </div>
-      {(['color', 'color2'] as const).map(
-        (p) =>
-          params.includes(p) &&
-          (!step.keys || p === 'color2') && (
-            <Color
-              key={p}
-              label={p === 'color' ? 'Color' : 'Secondary'}
-              value={String(step.params[p])}
-              change={(v) => set(p, v)}
-            />
-          ),
-      )}
-      {(['speed', 'width'] as const).map((p) => {
-        if (step.keys || !params.includes(p)) return null;
-        const v = Number(step.params[p]),
-          max = p === 'speed' ? 5 : 1,
-          label = p === 'speed' ? 'Speed' : 'Width';
-        return (
-          <div key={p} className="between">
-            {label}
-            <input
-              type="range"
-              aria-label={label}
-              min=".05"
-              step=".05"
-              max={max}
-              value={v}
-              style={tint((100 * (v - 0.05)) / (max - 0.05) + '%')}
-              onChange={(e) => set(p, +e.target.value)}
-            />
-            <span className="readout">{p === 'speed' ? v.toFixed(2) + '×' : Math.round(v * 100) + '%'}</span>
-          </div>
-        );
-      })}
-      {params.includes('reverse') && (
-        <div className="between">
-          Reverse
-          <button
-            role="switch"
-            aria-label="Reverse"
-            aria-checked={!!step.params.reverse}
-            className="switch"
-            onClick={() => set('reverse', !step.params.reverse)}
-          >
-            <span />
-          </button>
-        </div>
-      )}
-      {step.custom ? (
-        <EffectDesigner
-          effect={step.custom}
-          leds={leds}
-          drawn={drawn}
-          change={(custom) => update({ ...step, custom })}
-        />
-      ) : (
-        <Keyframes step={step} onSeek={onSeek} change={(keys) => update({ ...step, keys })} />
-      )}
-      {!params.length && !step.custom && <p>{EFFECTS[step.effect]!.description}</p>}
-    </div>
   );
 }

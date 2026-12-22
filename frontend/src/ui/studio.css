@@ -776,6 +776,15 @@ input[type='range']::-webkit-slider-thumb {
 .clip.previewOnly {
   border-style: dashed;
 }
+/* A blend brings the clip in from the left. */
+.clip .blendIn {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom right, #0d1018cc 50%, transparent 50.5%);
+}
 .clip b {
   position: absolute;
   left: 0;

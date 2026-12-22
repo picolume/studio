@@ -1,6 +1,6 @@
 import { profileLights } from './drawing';
 import { EFFECTS } from './effects';
-import type { ColorStop, CustomEffect, EffectClock, Hex, PropDesign, SequenceStep } from './model';
+import type { ColorStop, CustomEffect, EffectClock, Hex, LightRange, PropDesign, SequenceStep } from './model';
 import type { TempoMap } from './tempo';
 
 /**
@@ -58,14 +58,20 @@ const heightCache = new WeakMap<PropDesign, Map<string, (number | null)[] | null
  * How high each light in a part sits, from 0 at the part's lowest light to 1 at
  * its highest. Null when nobody has drawn the prop or the part is level.
  */
-export function partHeights(design: PropDesign | undefined, total: number, offset: number, count: number) {
+export const partHeights = (design: PropDesign | undefined, total: number, offset: number, count: number) =>
+  lightHeights(design, total, [{ from: offset + 1, to: offset + count }]);
+/** The same for any chosen lights, in travel order. */
+export function lightHeights(design: PropDesign | undefined, total: number, chosen: LightRange[]) {
   if (!design) return null;
-  const key = [total, offset, count].join();
+  const key = total + ':' + chosen.map((r) => r.from + '-' + r.to).join();
   let cache = heightCache.get(design);
   if (!cache) heightCache.set(design, (cache = new Map()));
   let result = cache.get(key);
   if (result === undefined) {
-    const lights = profileLights(design, total).slice(offset, offset + count);
+    const drawn = profileLights(design, total);
+    const lights = chosen.flatMap(({ from, to }) =>
+      Array.from({ length: Math.abs(to - from) + 1 }, (_, i) => drawn[from - 1 + (to < from ? -i : i)] ?? null),
+    );
     const ys = lights.flatMap((p) => (p ? [p.y] : []));
     const top = Math.min(...ys),
       bottom = Math.max(...ys);
@@ -99,6 +105,9 @@ export const momentAt = (tm: TempoMap, startMs: number, ms: number): EffectMomen
   ms: ms - startMs,
   beats: tm.msToBeat(ms) - tm.msToBeat(startMs),
 });
+/** The time a custom effect runs on, for a clip or layer that started at startMs. */
+export const effectMoment = (effect: CustomEffect, tm: TempoMap, startMs: number, ms: number) =>
+  momentAt(tm, effect.follows === 'show' ? 0 : startMs, ms);
 const turns = (clock: EffectClock, { ms, beats }: EffectMoment) =>
   Math.max(0, clock.unit === 'counts' ? beats : ms / 1000) / clock.value;
 
@@ -248,7 +257,7 @@ const alongNames: Record<CustomEffect['color']['along'], string> = {
   head: 'on the moving head',
 };
 /** Each control in words, so two versions can be compared without reading every field. */
-function facts({ color: c, motion: m, brightness: b }: CustomEffect): Record<string, string> {
+function facts({ color: c, motion: m, brightness: b, follows }: CustomEffect): Record<string, string> {
   const moves = c.along === 'path' || c.along === 'height';
   return {
     Colors: c.stops.map((s) => (s.name || s.color.toUpperCase()) + ' ' + s.color + ' at ' + s.at + '%').join(', '),
@@ -275,7 +284,22 @@ function facts({ color: c, motion: m, brightness: b }: CustomEffect): Record<str
     Brightness: b.clock
       ? levelPercent(b.low) + '–' + levelPercent(b.high) + '%, every ' + describeClock(b.clock)
       : levelPercent(b.high) + '%',
+    Clock: follows === 'show' ? 'runs through the show' : 'starts with the clip',
   };
+}
+/** One light in words, in the order its values apply. */
+export function describeSample({ motion: m }: CustomEffect, s: EffectSample): string[] {
+  const out = ['color ' + toHex(s.color).toUpperCase()];
+  if (m) {
+    const place =
+      s.behind === null || s.behind >= m.head + m.trail
+        ? 'away from the head'
+        : s.behind < m.head
+          ? 'on the head'
+          : s.behind - m.head + 1 + ' behind the head';
+    out.push(place + ' ' + levelPercent(s.motion) + '%');
+  }
+  return [...out, 'brightness ' + levelPercent(s.brightness) + '%'];
 }
 export function customChanges(before: CustomEffect, after: CustomEffect): string[] {
   const a = facts(before),

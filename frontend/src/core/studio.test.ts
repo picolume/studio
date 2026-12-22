@@ -130,7 +130,7 @@ describe('PicoLume Studio', () => {
   it('clears a span without touching locked tracks or surrounding counts', () => {
     const s = afterglow();
     s.tracks[0]!.lock = true;
-    const result = { ...s, clips: clearSpan(s.clips, s.tracks, 2, 10) };
+    const result = { ...s, clips: clearSpan(s.clips, s.tracks, 2, 10, tempoMapOf(s.tempo)) };
     expect(result.clips.filter((c) => c.trackId === 's0')).toEqual(s.clips.filter((c) => c.trackId === 's0'));
     expect(result.clips.filter((c) => c.trackId === 's4').map((c) => [c.start, c.length])).toContainEqual([10, 6]);
     expect(compileShow(result).diagnostics.map((d) => d.code)).toEqual(['firmware-id']);
