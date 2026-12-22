@@ -4,7 +4,7 @@
 
 **First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
 
-**1A through 1D and 2A through 2D are implemented locally, including the phase 2 failure drill. 3A through 3D are implemented as Studio previews. 4A is implemented and has been tried only with a generated recording. 4B is implemented as a Studio preview, and its minute matches a simulation of the 2026 program. Nothing from phase 2 has been checked on a real prop. The 1D, 3A through 3D, 4A and 4B volunteer trials are pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+**1A through 1D and 2A through 2D are implemented locally, including the phase 2 failure drill. 3A through 3D are implemented as Studio previews. 4A is implemented and has been tried only with a generated recording. 4B is implemented as a Studio preview. 4C is implemented. The whole 2026 show has been made in Studio and matches a simulation of the original program, apart from listed differences. A second version made of receiver effects passes the export checks. Nothing from phase 2 has been checked on a real prop. The 1D, 3A through 3D and 4A through 4C volunteer trials are pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
 
 ## Delivery sequence
 
@@ -166,6 +166,20 @@ An effect can also keep level with a longer run. This lets the 17 lights behind 
 
 Receivers can play later looks made from receiver effects. Each time a part changes, the whole split takes its events again. Receivers give a strip one start time, so Studio refuses to export a clip where two parts keep moving from different starts and names them. Custom effects, layers and blends still block export. The assistant can read later looks but cannot create or edit them. **Compare looks** and the Inspector change only the look a part starts with. Later looks make a show format 3. Format 3 development builds made before 4B drop them and should not be used to resave it. See [how to verify 4B](#verify-milestone-4b).
 
+**4C scope.** **Project → Show review** goes through the show passage by passage. Passages are the phrases from the music map. Stretches between phrases are listed too. Without phrases, the rehearsal marks divide the show.
+
+For each passage Studio lists what every prop shows and flags:
+
+- props with no clip at all, as opposed to a clip that is meant to be black
+- a clip covered by another, with the props and the exact times
+- a field wipe or prism, with a picture of when it reaches each prop, and the props it misses because they are covered, have no position, have no prop or have marched elsewhere
+- a formation with missing positions or two people less than a yard apart
+- clips that receivers cannot play
+
+A phrase can say what to look for and how it differs from the design. The director can agree to a difference. Rewording it clears the agreement. The notes go on the run sheet, with the recording time of each passage, and are not sent to the assistant. The review also says when the last light goes out and how that compares with the end of the music.
+
+The review describes the exported show, so hidden and soloed tracks count. It does not judge whether a passage looks good, and it cannot tell that a difference exists unless somebody writes it down. A show with these notes is format 3. Format 3 development builds made before 4C refuse to open it. See [how to verify 4C](#verify-milestone-4c).
+
 **Separate remote decision.** The historical program’s guarded corrections, current A–D jumps, sequential advance and ten dedicated buttons need distinct tests. Evaluate compatibility across the editor, export, remote and receiver before promising any additional mode. Keep unsupported mappings visible. Use [the historical rehearsal checks](UPDATED-2026.md#rehearsal-checks-for-operator-and-receivers).
 
 ## Phase 5 · External AI access and broader coverage
@@ -299,6 +313,19 @@ The [layer tests](../frontend/src/core/layers.test.ts) compare eight lights at 5
 11. Ask a volunteer to choose one of the looks and explain what they heard that influenced the choice. This step is still open.
 
 The [comparison tests](../frontend/src/core/looks.test.ts) check that only lights 78 to 139 change between 5:15 and 5:38, that revisions leave their source alone, and that invalid assistant looks are refused. The [window tests](../frontend/src/ui/compareLooks.test.ts) switch looks and views during playback and confirm that the recording starts once.
+
+## Verify milestone 4C
+
+1. Open Field Lights and choose **Project → Show review**. It has four passages, one for each rehearsal mark.
+2. Open **Sweep**. The picture shows the wipe leaving the center at 0:17.250 and reaching the outside last. Hover over a dot for its time.
+3. Close the review. Add a group of four props and a track for it at the top. Place a red Solid over part of the wipe. Return to the review. It names the props that show Solid instead, and when.
+4. Delete a clip. The passage reads “No clip lights All props”. Put a black Solid there. The warning goes away and the passage reads “Blackout”.
+5. Choose **Make it a phrase**. Write what to look for and a difference, then tick **The director agrees to this difference**. Reword the difference. The tick clears.
+6. Choose **Export → Preview rehearsal ZIP**. The run sheet has a Passages page with your notes.
+
+`npx vitest run src/core/review.test.ts src/ui/showReview.test.ts` covers these steps. The first file also checks the [2026 show](../frontend/src/core/production.fixture.ts): 33 scenes with no gap between them, the sync points at 3:18, 5:10 and 7:54, music that ends at 8:10.773, lights that stop at 18:10.773, and a note on every scene that needs a substitute.
+
+With the 2026 sketch available, `npm run check:receiver` draws both versions of that show at about 7,700 moments. The version with Studio's own looks is compared with the original program. The version with receiver effects runs through the receiver's own code and is compared with Studio's preview.
 
 ## Verify milestone 4B
 

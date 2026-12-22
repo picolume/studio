@@ -28,6 +28,7 @@ import {
   BookOpen,
   Lightbulb,
   ClipboardList,
+  ListChecks,
 } from 'lucide-react';
 import '@fontsource/jetbrains-mono/latin-400.css';
 import './ui/utility.css';
@@ -124,6 +125,10 @@ function Header() {
           <button onClick={() => dialog('briefing')}>
             <ClipboardList />
             Rehearsal briefing
+          </button>
+          <button onClick={() => dialog('review')}>
+            <ListChecks />
+            Show review
           </button>
           {hasReport && (
             <button onClick={() => dialog('importReport')}>

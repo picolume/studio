@@ -141,6 +141,13 @@ The minute has been [authored with Studio's own looks](../frontend/src/core/minu
 | The still bands at 5:10 need the shield divided into ten parts. | None. It makes ten rows in **Part timing** during the hit. |
 | Receivers cannot play the custom effects or blends. | The minute previews in Studio and blocks export. |
 
+The rest of the show has been [made the same way](../frontend/src/core/production.fixture.ts) and [compared with the program](../frontend/scripts/receiver/checkProduction.ts). Every light is within 4 of 255 levels in all 33 scenes and the ending, except for the climb above and two differences in the finale:
+
+- From 7:54 the bands on the shield and leg glide. The program moves them a whole light at a time, so about 4 in 100 lights show the neighboring band for part of a step.
+- At 8:03 and 8:04 the outgoing bands do not reverse while they fade out. This lasts at most 0.2 s.
+
+A second version uses only receiver effects. It needs 267 of the 512 events. Each scene says what it gives up, mostly the color bands, the entry blends and the eye's lowest level. Only the hit at 5:10 needs no note.
+
 **The test for next season.** Start a blank project with a completely different drawing. First try one whole-strip animation. Then give two disconnected visible runs a name of the builder's choosing, specify their directions, and leave a hidden stretch dark. No Eye, Shield, Leg, six-part layout or 164-address default should be required. A new build with the same LED count may have entirely different wiring. Do not carry over a 2026 range, direction or hidden section automatically.
 
 ## Today and the proposed design

@@ -52,6 +52,8 @@ Use **Open show** to open a rehearsal ZIP as an editable copy. On Windows, drop 
 
 Use **Export → Check show.bin** to compare a standalone receiver file with the current show. Studio identifies differences in prop settings, lighting events and remote cues. A match covers the receiver bytes only. It cannot confirm physical playback, music or formation positions.
 
+**Project → Show review** goes through the show passage by passage. It lists what every prop shows and points out props nobody lit, clips hidden under other clips, props a field wipe misses and crowded formations. Write what to look for in each phrase and how it differs from the design. These notes appear on the run sheet and are not sent to the assistant.
+
 Use **Export → Preview rehearsal ZIP** for a printable run sheet, the editable project with music and the matching receiver file. Extract each pack into a separate folder. The run sheet includes the lighting file identifier, remote cues, prop checklist and front-sideline formation diagrams. Packing a show leaves the current save location and undo history alone.
 
 ## Try the full band demo

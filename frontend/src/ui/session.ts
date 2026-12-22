@@ -24,6 +24,7 @@ export type Dialog =
   | 'manual'
   | 'importReport'
   | 'rehearsal'
+  | 'review'
   | null;
 interface Workspace {
   mode: Mode;
@@ -41,6 +42,8 @@ interface Workspace {
   compare?: LookTarget | null;
   /** The clip whose parts are being timed, and the part to start on. */
   partTiming?: { clipId: string; part: string } | null;
+  /** The passage open in the show review. */
+  reviewAt?: string;
   newDrillSet?: boolean;
   exactFormationBeat?: number;
   onDiscard?: () => void;

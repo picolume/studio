@@ -3,18 +3,19 @@ import type { Clip, CustomEffect, PartChange, Show, StripSegment } from './model
 import { designerShow } from './studio';
 
 /** 4:25 to 5:40 of the 2026 show, authored with Studio's own looks. One beat is one second. */
-const [GREEN, LIME, PURPLE, LAVENDER, WHITE] = ['#00ff28', '#5aff00', '#7800dc', '#be37ff', '#ffffff'];
-const GOLD = '#ff8200';
+export const COLORS = ['#00ff28', '#5aff00', '#7800dc', '#be37ff', '#ffffff'] as const;
+const [GREEN, LIME, PURPLE, LAVENDER, WHITE] = COLORS;
+export const GOLD = '#ff8200';
 export const ROUTING = [
   { from: 51, to: 77 },
   { from: 140, to: 144 },
 ];
-type Look = Omit<StripSegment, 'name' | 'leds'>;
-const solid = (color: string): Look => ({ effect: 'solid', params: { color } });
-const own = (custom: CustomEffect): Look => ({ effect: 'custom', params: {}, custom });
-const seconds = (value: number) => ({ value: +value.toFixed(6), unit: 'seconds' as const });
+export type Look = Omit<StripSegment, 'name' | 'leds'>;
+export const solid = (color: string): Look => ({ effect: 'solid', params: { color } });
+export const own = (custom: CustomEffect): Look => ({ effect: 'custom', params: {}, custom });
+export const seconds = (value: number) => ({ value: +value.toFixed(6), unit: 'seconds' as const });
 
-const pulse = (every: number, color: string, toPurple = false) =>
+export const pulse = (every: number, color: string, toPurple = false) =>
   own({
     ...startCustom('Slow pulse', color),
     ...(toPurple && {
@@ -30,7 +31,7 @@ const pulse = (every: number, color: string, toPurple = false) =>
     brightness: { low: 45, high: 240, clock: seconds(every) },
   });
 /** Seven-light bands moving one way under a bright head moving the other. */
-const chase = (step: number) =>
+export const chase = (step: number) =>
   own({
     ...startCustom('Soft ribbon'),
     name: 'Chase',
@@ -43,18 +44,18 @@ const chase = (step: number) =>
       backward: true,
       // Six looping stops make a turn of 120, so these hard edges at 24, 48, 72, 96 and 120 are 7 lights apart.
       stops: [
-        { at: 20, color: GREEN!, name: 'Green' },
-        { at: 28, color: LIME!, name: 'Lime' },
-        { at: 68, color: PURPLE!, name: 'Purple' },
-        { at: 76, color: LAVENDER!, name: 'Lavender' },
-        { at: 92, color: LAVENDER!, name: 'Lavender' },
-        { at: 100, color: WHITE!, name: 'White' },
+        { at: 20, color: GREEN, name: 'Green' },
+        { at: 28, color: LIME, name: 'Lime' },
+        { at: 68, color: PURPLE, name: 'Purple' },
+        { at: 76, color: LAVENDER, name: 'Lavender' },
+        { at: 92, color: LAVENDER, name: 'Lavender' },
+        { at: 100, color: WHITE, name: 'White' },
       ],
     },
     motion: { ...startCustom('Soft ribbon').motion!, clock: seconds(62 * step), closed: true },
   });
 /** Both sides of the leg cover the same 33 heights. The return side is wired downward with 17 lights. */
-const climb = (lap: number, back: boolean) =>
+export const climb = (lap: number, back: boolean) =>
   own({
     ...startCustom('Traveling light', '#00ff00'),
     name: 'Climb',
@@ -119,11 +120,11 @@ export const minuteClips = (): Clip[] => [
     'fast',
     285,
     310,
-    { up: climb(1.155, false), back: climb(1.155, true), shield: chase(0.035), eye: pulse(0.8, PURPLE!) },
+    { up: climb(1.155, false), back: climb(1.155, true), shield: chase(0.035), eye: pulse(0.8, PURPLE) },
     0.5,
   ),
-  scene('hit', 310, 315, { up: solid('#00ff00'), shield: dark, eye: solid(PURPLE!) }, 0),
-  scene('resume', 315, 335, { up: solid('#00c800'), shield: chase(0.07), eye: pulse(1.5, PURPLE!) }, 1),
+  scene('hit', 310, 315, { up: solid('#00ff00'), shield: dark, eye: solid(PURPLE) }, 0),
+  scene('resume', 315, 335, { up: solid('#00c800'), shield: chase(0.07), eye: pulse(1.5, PURPLE) }, 1),
   scene('after', 335, 340, { up: dark, shield: dark, eye: pulse(3.8, GOLD) }, 3),
 ];
 export function minuteShow(): Show {

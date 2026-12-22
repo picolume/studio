@@ -130,7 +130,10 @@ export function describeShow(
     ),
     sequences: show.sequences?.map((s) => (full ? s : { name: s.name, id: s.id })),
     marks: focused ? undefined : show.marks,
-    phrases: focused ? undefined : show.music?.phrases,
+    // What people wrote about a phrase stays in the project.
+    phrases: focused
+      ? undefined
+      : show.music?.phrases.map(({ id, label, role, start, end }) => ({ id, label, role, start, end })),
     // Fixed moments keep their recording time through a tempo change.
     moments: focused
       ? undefined

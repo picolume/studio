@@ -2,7 +2,7 @@
 
 [All 33 scenes and exact lighting instructions](UPDATED-2026-SCENES.md) · [Discovery guide](DISCOVERY.md) · [2025 and 2026 comparison](SEASON-EXAMPLES.md)
 
-**A volunteer can lay out the complete timeline and build a recognizable approximation today.** They can reproduce the static 5:10 hit with existing effects. The faithful moving patterns, crossfades, protected wiring, clock corrections and end behavior still need work across Studio and playback hardware. Generating more AI instructions cannot add rendering behavior the receiver lacks.
+**A volunteer can lay out the complete timeline and build a recognizable approximation today.** They can reproduce the static 5:10 hit with existing effects. Studio can now also preview the faithful moving patterns, crossfades, protected wiring and ten-minute ending for [all 33 scenes](CUSTOM-PROP-DESIGN.md#what-studio-recreates-today). Receivers cannot play those yet, and the clock corrections still need work. Generating more AI instructions cannot add rendering behavior the receiver lacks.
 
 The benchmark is the **updated automatic show** in the Band Show repository. The operator starts it once, may correct its position at three musical moments and can turn it off. Every lighting change still happens if the operator makes no corrections. Use that behavior to judge a recreation. The separate manual, combined and original versions are useful comparisons only.
 

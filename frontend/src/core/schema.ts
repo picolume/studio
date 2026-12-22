@@ -437,9 +437,13 @@ const musicMap = z
             role: z.string().min(1).max(40).optional(),
             start: beat,
             end: beat,
+            brief: z.string().trim().min(1).max(500).optional(),
+            differs: z.string().trim().min(1).max(500).optional(),
+            agreed: z.literal(true).optional(),
           })
           .strict()
-          .refine((p) => p.end > p.start, 'a phrase ends before it starts'),
+          .refine((p) => p.end > p.start, 'a phrase ends before it starts')
+          .refine((p) => !p.agreed || p.differs, 'an agreed difference is missing'),
       )
       .max(MAX_PHRASES),
     rejected: z

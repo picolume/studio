@@ -279,13 +279,12 @@ export function compileShow(show: Show): CompileResult {
       if (clip.segments) {
         const whole = { startMs: tm.beatToMs(clip.start), endMs: tm.beatToMs(end) };
         const { groups, clash } = stripGroups(clip, whole, tm);
-        if (clash)
-          diagnostics.push({
-            severity: 'error',
-            code: 'part-clocks',
-            clipIds: [clip.id],
-            message: `${clash.length > 1 ? `“${clash[0]}” and “${clash[1]}”` : 'Parts'} on ${track.name} change at different times in one clip while both keep moving. Receivers would restart one of them. Line up those changes in Part timing, or make one of the looks steady.`,
-          });
+        if (clash) {
+          const message = `${clash.length > 1 ? `“${clash[0]}” and “${clash[1]}”` : 'Parts'} on ${track.name} change at different times in one clip while both keep moving. Receivers would restart one of them. Line up those changes in Part timing, or make one of the looks steady.`;
+          const same = diagnostics.find((d) => d.message === message);
+          if (same) same.clipIds!.push(clip.id);
+          else diagnostics.push({ severity: 'error', code: 'part-clocks', clipIds: [clip.id], message });
+        }
         for (const { startMs, endMs, looks } of groups) {
           let offset = 0;
           clip.segments.forEach(({ leds }, i) => {

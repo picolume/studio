@@ -27,6 +27,8 @@ A gap is the difference between a volunteer's desired result and the support obs
 
 Milestone 4A covers the stored moments, corrections and recording changes from G04, the loudness changes and silences from G05, phrase boundaries, roles and kept rejections from G06, the timing comparison from G07 and the fixed recording time from G33. Confidence levels, downbeat detection, links between repeated phrases, and a choice between trim, insert and ripple remain open. Accuracy against a listener's annotations has not been measured.
 
+Milestone 4C covers hidden clips, blackouts and placement from G11, arrival times and missed props from G13, and agreed differences from G03 and G37. Comparing brightness limits across a phrase, a note's author and review date, and approval of a whole version remain open.
+
 Milestone 4B covers part of G08 and G40. On the timeline, a part can change look at its own time while the others continue, and a revision can keep a fixed hit in place. The volunteer moves one boundary and Studio reports the consequence. Working backward from a hit, spreading free counts across several steps and changing the number of bands without dividing the part remain open.
 
 **Dependency to examine.** A phrase can span several tempo segments. An animation key is positioned by elapsed time, a clip by counts and a source hit by recording time. A percentage key at 50% may miss the middle count. Before promising exact synchronization, decide which time reference wins and how much error the listener accepts.

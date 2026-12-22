@@ -5,6 +5,7 @@ import { rehearsal, lightingHash, type Rehearsal } from '../core/rehearsal';
 import { lightingDifferences, maxLightingBytes } from '../core/binary';
 import { exportReadiness, type WireShow } from '../core/compile';
 import { RehearsalBriefing } from './RehearsalBriefing';
+import { ShowReview } from './ShowReview';
 import { guard } from './session';
 import { Download, Usb, X, Plus, Trash2, Music, CheckCircle2, Flag, Users } from 'lucide-react';
 import { compiled, edit, loadDocument, useEditor, toast } from '../state/store';
@@ -612,6 +613,7 @@ function Recovery() {
 const titles = {
   briefing: 'Rehearsal briefing',
   rehearsal: 'Rehearsal ZIP',
+  review: 'Show review',
   importReport: 'Original Studio import',
   recovery: 'Recent & recovery',
   manual: 'PicoLume Studio guide',
@@ -639,7 +641,7 @@ export function Dialogs() {
         style={
           d === 'manual' || d === 'rehearsal'
             ? { width: 'min(940px,95vw)' }
-            : d === 'music'
+            : d === 'music' || d === 'review'
               ? { width: 'min(1140px,96vw)' }
               : undefined
         }
@@ -661,6 +663,8 @@ export function Dialogs() {
             <RehearsalBriefing />
           ) : d === 'rehearsal' ? (
             <RehearsalPack />
+          ) : d === 'review' ? (
+            <ShowReview />
           ) : d === 'importReport' ? (
             <>
               <p>Review the conversion before rehearsal. The original file stays intact.</p>

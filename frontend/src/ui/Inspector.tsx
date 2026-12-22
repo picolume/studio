@@ -27,6 +27,7 @@ import { SequenceLibrary } from './SequenceEditor';
 import { StepControls } from './StepControls';
 import { SaveLayered, SavedControls } from './SavedLooks';
 import { clipPlace, putLook } from '../core/library';
+import { passagesOf } from '../core/review';
 import { BlendControls, LayerControls } from './Layers';
 import { LightInspector } from './LightInspector';
 import { forPart, withPart, stripLength } from '../core/segments';
@@ -505,6 +506,17 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
                   <option value="co">Center out</option>
                 </select>
               </label>
+            )}
+            {(c.effect === 'fieldWipe' || c.effect === 'prism') && (
+              <button
+                className="soft wide"
+                onClick={() => {
+                  const here = passagesOf(show).find((p) => c.start >= p.start && c.start < p.end);
+                  space({ dialog: 'review', reviewAt: here?.key });
+                }}
+              >
+                See who it reaches
+              </button>
             )}
           </section>
         )}

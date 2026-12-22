@@ -11,6 +11,7 @@ import { parseShow, serializeShow } from '../../src/core/schema';
 import { buildHost } from './host';
 import { checkLayers } from './checkLayers';
 import { checkMinute } from './checkMinute';
+import { checkProduction } from './checkProduction';
 import { boundary, colorDrift, fullBudget, hit, minute } from './projects';
 
 const projects = {
@@ -174,6 +175,7 @@ function study(dir: string) {
   assert.equal(direct.actual[82], 0xcccccc);
   console.log('PASS: both encoders, firmware loading and playback probes for 18 prop IDs');
   checkMinute(run, files.get('minute')!);
+  checkProduction(run);
   checkLayers(run, files, times);
 }
 

@@ -463,6 +463,12 @@ export interface Phrase {
   role?: string;
   start: Beat;
   end: Beat;
+  /** What somebody watching should see. */
+  brief?: string;
+  /** How this show departs from the design it follows. */
+  differs?: string;
+  /** Somebody looked at that difference and accepted it. */
+  agreed?: true;
 }
 export interface MusicMap {
   /** The performance this map was made from. */
