@@ -56,12 +56,30 @@ import {
   type PlanInstallation,
   type PlanLine,
   type PlanPiece,
+  type PlanSelection,
+  type PlanStroke,
   type PropDesign,
   type RoutePoint,
 } from '../core/model';
-import { describeMove, mapInstallation, movedLights, type LightMap } from '../core/installation';
-import { ledPositions, partColors } from '../core/props';
+import { describeMove, mapInstallation, movedLights } from '../core/installation';
+import {
+  addStrokes,
+  chooseLights,
+  motionFrame,
+  practiceDots,
+  previewCounts,
+  removeLights,
+  runStrokes,
+  strokeAddresses,
+  sweepTravel,
+  upwardSweep,
+  type MotionLight,
+} from '../core/motion';
+import { stripLights } from '../core/plans';
+import { partColors } from '../core/props';
+import { useEditor } from '../state/store';
 import { InstallationEditor } from './InstallationEditor';
+import { MotionEditor } from './MotionEditor';
 import { Btn, drag, Num } from './kit';
 import { LengthInput, NameInput } from './planFields';
 import {
@@ -111,6 +129,8 @@ export function PlanEditor({
   change,
   install,
   keep,
+  selections,
+  setSelections,
   leds,
   setLeds,
   parts,
@@ -126,6 +146,8 @@ export function PlanEditor({
   change: (next: PlanDrawing, edit?: SectionEdit) => void;
   install: (next: PlanInstallation) => void;
   keep: () => void;
+  selections: PlanSelection[];
+  setSelections: (next: PlanSelection[]) => void;
   leds: number | null;
   setLeds: (count: number) => void;
   parts: PropDesign['parts'];
@@ -145,10 +167,31 @@ export function PlanEditor({
   const [zoom, magnify] = useState(1);
   const [typed, type] = useState<number | null>(null);
   const [marks, mark] = useState<RoutePoint[]>();
-  const [mode, show] = useState<'shape' | 'lights'>('shape');
+  const [mode, show] = useState<'shape' | 'lights' | 'motion'>('shape');
   const [runId, pickRun] = useState<string>();
   const [light, find] = useState<number | null>(null);
   const placing = mode === 'lights';
+  const moving = mode === 'motion' && !testing;
+  const shaping = mode === 'shape';
+  const [motion, setMotion] = useState(upwardSweep);
+  const [count, seek] = useState(0);
+  const [playing, play] = useState(false);
+  const [pickedIds, pick] = useState<string[]>([]);
+  /** Lights chosen without a name. */
+  const [loose, setLoose] = useState<PlanStroke[]>([]);
+  const bpm = useEditor((s) => s.show.tempo[0]?.bpm ?? 120);
+  const length = previewCounts(motion);
+  useEffect(() => {
+    if (!playing || !moving) return;
+    let last = performance.now();
+    const timer = setInterval(() => {
+      const now = performance.now();
+      const passed = ((now - last) * bpm) / 60_000;
+      last = now;
+      seek((t) => (t + passed) % length);
+    }, 32);
+    return () => clearInterval(timer);
+  }, [playing, moving, bpm, length]);
   const reference = useReferences((s) => s[planId]);
   const [head, advance] = useState(0);
   useEffect(() => {
@@ -203,23 +246,42 @@ export function PlanEditor({
     () => movedLights(mapInstallation(kept.drawing, kept.installation, leds), map),
     [kept, map, leds],
   );
-  const lights = useMemo((): LightMap['lights'] => {
-    if (mapped) return map.lights;
-    // Without runs, one piece stands in for one evenly spaced strip.
-    const [only, ...more] = drawnPieces({ unit, pieces: shown });
-    if (leds === null || !only || more.length) return [];
-    return ledPositions(tracePiece(only), leds).map((point, i) => ({
-      address: i + 1,
-      run: '',
-      dark: false,
-      back: false,
-      pinned: false,
-      distance: null,
-      section: null,
-      corner: false,
-      point,
-    }));
-  }, [mapped, map, leds, unit, shown]);
+  const lights = useMemo(() => stripLights({ unit, pieces: shown }, map, leds), [map, leds, unit, shown]);
+  // A sketch with no known strip can still show a motion on evenly spaced dots.
+  const rough = !lights.some((l) => l.point);
+  const dots = useMemo(
+    (): MotionLight[] => (rough ? practiceDots({ unit, pieces: shown }) : lights),
+    [rough, lights, unit, shown],
+  );
+  const picked = selections.filter((v) => pickedIds.includes(v.id));
+  const strokes = rough ? null : picked.length ? picked.flatMap((v) => v.path) : loose.length ? loose : null;
+  const time = Math.min(count, length);
+  const frame = moving ? motionFrame(drawing, dots, strokes, motion, time) : undefined;
+  const taking = moving ? new Set(chooseLights(dots, strokes).lights.map((l) => l.address)) : undefined;
+  const travel = moving ? sweepTravel(drawing, chooseLights(dots, strokes).lights, motion) : null;
+  function choose(next: PlanStroke[]) {
+    const [only, ...more] = picked;
+    if (more.length) return;
+    if (!only) setLoose(next);
+    // Deleting is a separate, named action.
+    else if (next.length)
+      setSelections(selections.map((v) => (v === only ? { ...v, path: next, checked: false } : v)));
+  }
+  /** Adds or removes every active light on a section of the drawing. */
+  function toggleSection(id: string) {
+    const here = lights.filter((l) => l.section === id && !l.dark);
+    if (!here.length || picked.length > 1) return;
+    const now = strokes ?? [];
+    const have = new Set(now.flatMap(strokeAddresses));
+    choose(
+      here.every((l) => have.has(l.address))
+        ? removeLights(
+            now,
+            here.map((l) => l.address),
+          )
+        : addStrokes(now, runStrokes(here), lights),
+    );
+  }
   const flaggedLights = new Set([
     ...map.issues.flatMap((i) => (i.kind === 'conflict' && i.address ? [i.address] : [])),
     ...moves.flatMap((m) => Array.from({ length: m.last - m.first + 1 }, (_, i) => m.first + i)),
@@ -408,30 +470,42 @@ export function PlanEditor({
       ))}
     </div>
   );
+  const touched = new Set(
+    moves.flatMap((m) => Array.from({ length: m.last - m.first + 1 }, (_, i) => m.first + i)),
+  );
+  const affected = selections.filter((v) => v.path.some((t) => strokeAddresses(t).some((a) => touched.has(a))));
+  // The guide is a level line across the travel direction, wider than any view.
+  const turn = (motion.angle * Math.PI) / 180;
+  const dir = { x: Math.cos(turn), y: Math.sin(turn) };
+  const across = (at: number, side: number): RoutePoint => {
+    const middle = -(view.x + view.w / 2) * dir.y + (view.y + view.h / 2) * dir.x;
+    return { x: dir.x * at - dir.y * (middle + side), y: dir.y * at + dir.x * (middle + side) };
+  };
   let group = 0,
     ends = parts[0]?.leds ?? 0;
   return (
-    <div className={placing ? 'planEditor placing' : 'planEditor'}>
+    <div className={shaping ? 'planEditor' : 'planEditor placing'}>
       <div className="inline planTools">
         <div className="planModes" role="group" aria-label="What to edit">
-          {(['shape', 'lights'] as const).map((m) => (
+          {(['shape', 'lights', 'motion'] as const).map((m) => (
             <button
               key={m}
               aria-pressed={mode === m}
               className={mode === m ? 'active' : 'soft'}
-              disabled={m === 'lights' && !pieces.length}
+              disabled={m !== 'shape' && !pieces.length}
               onClick={() => {
                 show(m);
                 draw(undefined);
                 mark(undefined);
                 report(undefined);
+                play(false);
               }}
             >
-              {m === 'shape' ? 'Shape' : 'Lights'}
+              {{ shape: 'Shape', lights: 'Lights', motion: 'Motion' }[m]}
             </button>
           ))}
         </div>
-        {!placing && (
+        {shaping && (
           <>
             <button
               className={drawingNow ? 'active' : 'soft'}
@@ -527,7 +601,7 @@ export function PlanEditor({
               <g key={piece.id}>
                 {spans.map((points, i) => {
                   const picked =
-                    !placing && chosen?.piece === piece.id && chosen.kind === 'section' && chosen.index === i;
+                    shaping && chosen?.piece === piece.id && chosen.kind === 'section' && chosen.index === i;
                   const middle = points[Math.floor(points.length / 2)]!;
                   const at =
                     points.length === 2
@@ -564,11 +638,13 @@ export function PlanEditor({
                         strokeWidth={8 * k}
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        style={{ cursor: drawingNow || placing ? undefined : 'move' }}
+                        style={{ cursor: drawingNow || !shaping ? undefined : 'move' }}
                         onPointerDown={(e) => {
                           if (drawingNow) return;
-                          if (placing) {
+                          if (!shaping) {
                             const id = piece.kind === 'line' ? piece.sections[i]!.id : piece.id;
+                            if (moving) toggleSection(id);
+                            if (!placing) return;
                             const run = installation.runs.find((r) => r.path.some((l) => l.section === id));
                             if (run) pickRun(run.id);
                             return;
@@ -599,8 +675,8 @@ export function PlanEditor({
                 {piece.kind === 'line' &&
                   piece.corners.map((c, i) => {
                     const picked =
-                      !placing && chosen?.piece === piece.id && chosen.kind === 'corner' && chosen.index === i;
-                    const r = (placing ? 2 : picked ? 6 : 4.5) * k;
+                      shaping && chosen?.piece === piece.id && chosen.kind === 'corner' && chosen.index === i;
+                    const r = (!shaping ? 2 : picked ? 6 : 4.5) * k;
                     return (
                       <rect
                         key={i}
@@ -614,7 +690,7 @@ export function PlanEditor({
                         stroke={flagged(piece.id, 'corner', i) ? '#ff8b7a' : '#81c1ff'}
                         strokeWidth={1.8 * k}
                         style={{ cursor: 'grab' }}
-                        pointerEvents={placing ? 'none' : undefined}
+                        pointerEvents={shaping ? undefined : 'none'}
                         onPointerDown={(e) => {
                           if (drawingNow) return;
                           select({ piece: piece.id, kind: 'corner', index: i });
@@ -646,38 +722,66 @@ export function PlanEditor({
             );
           })}
           <g pointerEvents={placing && !marks ? undefined : 'none'}>
-            {lights.map((l, i) => {
-              while (l.address > ends && group < parts.length - 1) ends += parts[++group]!.leds;
-              if (!l.point) return null;
-              const colors = mapped && (placing || parts.length < 2);
-              const color = colors ? installation.runs.findIndex((r) => r.id === l.run) : group;
-              const found = placing && l.address === light;
-              const on = testing ? (head - i / lights.length + 1) % 1 < 0.11 : colors || part === group;
-              const fill = l.dark ? '#4a5468' : partColors[color % partColors.length];
-              const wrong = flaggedLights.has(l.address);
-              // Lights on the back show as rings around any in front of them.
-              return (
-                <circle
-                  key={l.address + l.run}
-                  data-light={l.address}
-                  cx={l.point.x}
-                  cy={-l.point.y}
-                  r={(found ? 4.6 : l.back ? 4 : on ? 2.8 : 2.3) * k}
-                  fill={found ? '#fff' : l.back ? 'none' : fill}
-                  stroke={wrong ? '#ff8b7a' : found ? '#81c1ff' : l.pinned ? '#ffbc64' : l.back ? fill : 'none'}
-                  strokeWidth={(wrong || found || l.pinned ? 1.6 : 1.1) * k}
-                  opacity={on || found || wrong ? 1 : testing ? 0.15 : 0.6}
-                  style={{ cursor: placing ? 'pointer' : undefined }}
-                  onPointerDown={() => {
-                    if (!placing) return;
-                    find(l.address);
-                    pickRun(l.run);
-                  }}
-                >
-                  <title>{'Light ' + l.address}</title>
-                </circle>
-              );
-            })}
+            {frame &&
+              dots.map((l) => {
+                if (!l.point) return null;
+                const level = frame.lit.get(l.address);
+                const back = 'back' in l && !!l.back;
+                const color = l.dark
+                  ? '#4a5468'
+                  : level !== undefined
+                    ? '#ffd166'
+                    : taking!.has(l.address)
+                      ? '#7fa9d6'
+                      : '#18202e';
+                return (
+                  <circle
+                    key={l.address + l.run}
+                    data-light={l.address}
+                    data-lit={level === undefined ? undefined : +level.toFixed(2)}
+                    cx={l.point.x}
+                    cy={-l.point.y}
+                    r={(back ? 4.4 : level === undefined ? 2 : 3.4) * k}
+                    fill={back ? 'none' : color}
+                    stroke={back ? color : 'none'}
+                    strokeWidth={(level === undefined ? 1 : 2) * k}
+                    opacity={level === undefined ? 0.75 : 0.35 + 0.65 * level}
+                  />
+                );
+              })}
+            {!frame &&
+              lights.map((l, i) => {
+                while (l.address > ends && group < parts.length - 1) ends += parts[++group]!.leds;
+                if (!l.point) return null;
+                const colors = mapped && (placing || parts.length < 2);
+                const color = colors ? installation.runs.findIndex((r) => r.id === l.run) : group;
+                const found = placing && l.address === light;
+                const on = testing ? (head - i / lights.length + 1) % 1 < 0.11 : colors || part === group;
+                const fill = l.dark ? '#4a5468' : partColors[color % partColors.length];
+                const wrong = flaggedLights.has(l.address);
+                // Lights on the back show as rings around any in front of them.
+                return (
+                  <circle
+                    key={l.address + l.run}
+                    data-light={l.address}
+                    cx={l.point.x}
+                    cy={-l.point.y}
+                    r={(found ? 4.6 : l.back ? 4 : on ? 2.8 : 2.3) * k}
+                    fill={found ? '#fff' : l.back ? 'none' : fill}
+                    stroke={wrong ? '#ff8b7a' : found ? '#81c1ff' : l.pinned ? '#ffbc64' : l.back ? fill : 'none'}
+                    strokeWidth={(wrong || found || l.pinned ? 1.6 : 1.1) * k}
+                    opacity={on || found || wrong ? 1 : testing ? 0.15 : 0.6}
+                    style={{ cursor: placing ? 'pointer' : undefined }}
+                    onPointerDown={() => {
+                      if (!placing) return;
+                      find(l.address);
+                      pickRun(l.run);
+                    }}
+                  >
+                    <title>{'Light ' + l.address}</title>
+                  </circle>
+                );
+              })}
             {placing &&
               lights
                 .filter((l) => l.point && (l.address === light || flaggedLights.has(l.address)))
@@ -695,7 +799,7 @@ export function PlanEditor({
                   </text>
                 ))}
           </g>
-          {open && section !== null && !drawingNow && !placing && (
+          {open && section !== null && !drawingNow && shaping && (
             <circle
               data-curve
               cx={pointOnSection(line(transient) ?? open, section, 0.5).x}
@@ -711,6 +815,51 @@ export function PlanEditor({
             >
               <title>Drag to curve this section</title>
             </circle>
+          )}
+          {frame && frame.guide !== null && travel && (
+            <g>
+              {[
+                { stroke: '#ffd166', width: motion.width, opacity: 0.12 },
+                { stroke: '#fff', width: 1.2 * k, opacity: 0.9 },
+              ].map(({ stroke, width, opacity }) => (
+                <line
+                  key={stroke}
+                  x1={across(frame.guide!, -2 * view.w).x}
+                  y1={-across(frame.guide!, -2 * view.w).y}
+                  x2={across(frame.guide!, 2 * view.w).x}
+                  y2={-across(frame.guide!, 2 * view.w).y}
+                  stroke={stroke}
+                  strokeWidth={width}
+                  strokeDasharray={width === motion.width ? undefined : `${6 * k} ${4 * k}`}
+                  opacity={opacity}
+                  pointerEvents="none"
+                />
+              ))}
+              {[-0.42, 0.42].map((side) => {
+                const p = across(frame.guide!, side * (Math.abs(dir.y) > 0.7 ? view.w : view.h));
+                return (
+                  <path
+                    key={side}
+                    data-guide
+                    d="M-8 -9 L10 0 L-8 9 Z"
+                    fill="#fff"
+                    style={{ cursor: 'grab' }}
+                    transform={`translate(${p.x} ${-p.y}) rotate(${-motion.angle}) scale(${k})`}
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      play(false);
+                      drag(e, (_, __, event) => {
+                        const at = location(event, true);
+                        const gone = (at.x * dir.x + at.y * dir.y - travel.from) / (travel.to - travel.from || 1);
+                        seek(Math.max(0, Math.min(1, gone)) * motion.counts);
+                      });
+                    }}
+                  >
+                    <title>Drag to move the band</title>
+                  </path>
+                );
+              })}
+            </g>
           )}
         </g>
         {marks?.map((p, i) => (
@@ -758,6 +907,7 @@ export function PlanEditor({
               <span key={m.first}>{describeMove(m, kept.drawing, drawing)} </span>
             ))}
             {moves.length > 4 && moves.length - 4 + ' more changes. '}
+            {affected.length > 0 && 'Used in ' + affected.map((v) => v.name).join(', ') + '. '}
             Check the part boundaries before you keep this, or undo it.
           </span>
           <button className="soft" onClick={keep}>
@@ -781,8 +931,32 @@ export function PlanEditor({
           find={find}
         />
       )}
+      {mode === 'motion' && testing && <p>Stop the test chase to preview a motion.</p>}
+      {frame && (
+        <MotionEditor
+          drawing={drawing}
+          lights={dots}
+          rough={rough}
+          estimated={mapped && map.estimated}
+          strokes={strokes}
+          choose={choose}
+          dropDraft={() => setLoose([])}
+          parts={parts}
+          selections={selections}
+          setSelections={setSelections}
+          picked={picked}
+          pick={pick}
+          motion={motion}
+          setMotion={setMotion}
+          frame={frame}
+          count={time}
+          seek={seek}
+          playing={playing}
+          play={play}
+        />
+      )}
       {drawingNow && nextRow}
-      {!placing && open && open.sections.length > 0 && (
+      {shaping && open && open.sections.length > 0 && (
         <div className="planSections" role="group" aria-label="Sections">
           {open.sections.map((s, i) => (
             <button
@@ -800,7 +974,7 @@ export function PlanEditor({
           ))}
         </div>
       )}
-      {!placing && open && section !== null && (
+      {shaping && open && section !== null && (
         <div className="planFields">
           <NameInput
             label="Section name"
@@ -861,7 +1035,7 @@ export function PlanEditor({
           )}
         </div>
       )}
-      {!placing && open && corner !== null && (
+      {shaping && open && corner !== null && (
         <div className="planFields">
           <LengthInput
             label="Right from origin"
@@ -898,7 +1072,7 @@ export function PlanEditor({
           </button>
         </div>
       )}
-      {!placing && current?.kind === 'oval' && (
+      {shaping && current?.kind === 'oval' && (
         <div className="planFields">
           <NameInput label="Oval name" value={current.name} onValue={(name) => replace({ ...current, name })} />
           {(['width', 'height'] as const).map((key) => (
@@ -935,8 +1109,8 @@ export function PlanEditor({
           ))}
         </div>
       )}
-      {!placing && !drawingNow && nextRow}
-      {!placing && current && bounds && (
+      {shaping && !drawingNow && nextRow}
+      {shaping && current && bounds && (
         <div className="inline planActions">
           <button className="soft" onClick={() => replace(reversePiece(current), 'reverse')}>
             Reverse path
@@ -983,7 +1157,7 @@ export function PlanEditor({
           </button>
         </div>
       )}
-      <div className="planReference" hidden={placing}>
+      <div className="planReference" hidden={!shaping}>
         <h4>Reference picture</h4>
         <input
           ref={files}

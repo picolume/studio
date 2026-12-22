@@ -1,9 +1,9 @@
 import type { HardwareProfile, PropDesign, RoutePoint, SequenceStep } from './model';
-import { routeLength } from './drawing';
+import { ledPositions, routeLength } from './drawing';
 import { paramsFor } from './effects';
 import { profileSchema } from './schema';
 
-export { routeLength };
+export { ledPositions, routeLength };
 export const partColors = ['#47d5ff', '#ba8aff', '#ffbc64', '#50edaf', '#ff789e', '#7a9eff'];
 const path = (...pairs: number[][]): RoutePoint[] => pairs.map(([x, y]) => ({ x: x!, y: y! }));
 function radial(n: number, inner = 1) {
@@ -43,24 +43,6 @@ export const routes = {
     [240, 245],
   ),
 };
-
-// Sample by physical distance, independent of how many corners the user drew.
-export function ledPositions(points: RoutePoint[], count: number) {
-  if (!points.length) return [];
-  const lengths = routeLength(points);
-  const total = lengths.at(-1)!;
-  const closed =
-    points.length > 2 && !Math.hypot(points[0]!.x - points.at(-1)!.x, points[0]!.y - points.at(-1)!.y);
-  let j = 1;
-  return Array.from({ length: count }, (_, i) => {
-    const d = (total * i) / Math.max(1, closed ? count : count - 1);
-    while (j < points.length - 1 && lengths[j]! < d) j++;
-    const a = points[j - 1]!,
-      b = points[j] ?? a;
-    const t = (d - lengths[j - 1]!) / (lengths[j]! - lengths[j - 1]! || 1);
-    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-  });
-}
 
 /** One position per light. Null means nobody has drawn where that light is. */
 export function profileLights(design: PropDesign, count: number): (RoutePoint | null)[] {

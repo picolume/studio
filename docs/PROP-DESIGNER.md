@@ -31,6 +31,15 @@ Choose **Lights** to describe the strip on that drawing:
 - **Find light** shows where a number lands. Enter where you measured it, then choose **Record position**.
 - If a change to the shape moves a light to another section, Studio names it. Choose **Keep** or undo.
 
+Choose **Motion** to see how light would travel:
+
+- **Level sweep** moves a band across the whole prop. Lights at the same height light together. Pick a direction, or drag a white arrow to move the band yourself.
+- **Follow a path** moves along the lights in the order you choose. Several paths can move together, or two heads can meet in the middle.
+- Click sections, add a named part or enter light numbers to choose who takes part. **Save selection** keeps that choice with the plan.
+- After you light the first, middle and last lights on the real prop, mark **Checked on the real prop**. Studio clears the mark if one of those lights moves.
+
+Motion is a preview. It is not added to a sequence or show.bin, and its settings are not saved.
+
 Lights on the back appear as rings. Dark lights are gray. **Create profile from plan** copies every light’s position into the profile. A plan with separate pieces needs runs before it can become a profile.
 
 A hardware profile gives an approximate drawing and an address list. Unless it came from a mapped plan, Studio distributes LEDs by distance along one path. A bend cannot hold a specific address when other lines change length. Changing the route or count of a mapped profile returns it to even spacing. Neither a dark run nor a range named “Keep dark” enforces a blackout, so leave those lights black in each sequence. Profiles have no reference picture or dimension entry, and neither profiles nor plans have a separate rear view. The built-in assistant can edit named ranges on an existing profile and optionally use a preset route.

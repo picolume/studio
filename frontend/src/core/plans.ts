@@ -1,6 +1,6 @@
-import { canvasFit, canvasRoute, drawnPieces } from './drawing';
-import { mapInstallation, traceRuns, unresolvedMap, type LightMap } from './installation';
-import type { HardwareProfile, PropDesign, PropPlan, Show } from './model';
+import { canvasFit, canvasRoute, drawnPieces, ledPositions, tracePiece } from './drawing';
+import { mapInstallation, traceRuns, unresolvedMap, type Light, type LightMap } from './installation';
+import type { HardwareProfile, PlanDrawing, PropDesign, PropPlan, Show } from './model';
 
 /**
  * A plan records a prop before its strip is installed. It lives beside the
@@ -22,6 +22,24 @@ export function unresolvedPlan(plan: Omit<PropPlan, 'id' | 'name'>): string[] {
 
 export const planLights = (plan: Omit<PropPlan, 'id' | 'name'>) =>
   mapInstallation(plan.drawing, plan.installation, plan.ledCount);
+
+/** Every known light. Without runs, one drawn piece stands in for one evenly spaced strip. */
+export function stripLights(drawing: PlanDrawing, map: LightMap, ledCount: number | null): Light[] {
+  if (map.runs.length) return map.lights;
+  const [only, ...more] = drawnPieces(drawing);
+  if (ledCount === null || !only || more.length) return [];
+  return ledPositions(tracePiece(only), ledCount).map((point, i) => ({
+    address: i + 1,
+    run: '',
+    dark: false,
+    back: false,
+    pinned: false,
+    distance: null,
+    section: null,
+    corner: false,
+    point,
+  }));
+}
 
 /** The mapped position of every light, plus an outline within the profile's point limit. */
 function mappedDesign(plan: PropPlan, ledCount: number): Pick<PropDesign, 'points' | 'lights'> {

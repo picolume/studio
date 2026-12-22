@@ -143,6 +143,17 @@ const installation = z
     (i) => i.runs.every((r) => new Set(r.path.map((l) => l.section)).size === r.path.length),
     'a run repeats a section',
   );
+const selection = z
+  .object({
+    id,
+    name: sectionName,
+    path: z
+      .array(z.object({ from: address, to: address }).strict())
+      .min(1)
+      .max(64),
+    checked: z.boolean(),
+  })
+  .strict();
 // Strict, unlike the rest of the show. A field this build cannot keep must block
 // opening instead of disappearing on the next save.
 export const planSchema = z
@@ -151,6 +162,7 @@ export const planSchema = z
     name: z.string().trim().min(1).max(80),
     drawing,
     installation,
+    selections: z.array(selection).max(64),
     ledCount: z.number().int().min(1).max(4096).nullable(),
     ledType: z.number().int().min(0).max(255).nullable(),
     colorOrder: z.number().int().min(0).max(255).nullable(),
@@ -159,6 +171,10 @@ export const planSchema = z
   })
   .strict()
   .refine((p) => uniqueNames(p.parts), 'duplicate part names')
+  .refine(
+    (p) => uniqueNames(p.selections) && new Set(p.selections.map((s) => s.id)).size === p.selections.length,
+    'duplicate selections',
+  )
   .refine((p) => {
     const drawn = new Set(
       p.drawing.pieces.flatMap((v) => (v.kind === 'oval' ? [v.id] : v.sections.map((s) => s.id))),
@@ -379,6 +395,11 @@ function installable(plan: unknown) {
     installation: { runs: [], pins: [] },
   };
 }
+/** Plans saved before milestone 2D have no named selections. */
+function selectable(plan: unknown) {
+  const old = z.object({ selections: z.undefined() }).passthrough().safeParse(plan);
+  return old.success ? { ...old.data, selections: [] } : plan;
+}
 /** Development builds of format 3 kept a plan's canvas points. Later ones measure the drawing. */
 function measurePlans(data: { plans?: unknown }) {
   if (!Array.isArray(data.plans)) return data;
@@ -389,9 +410,9 @@ function measurePlans(data: { plans?: unknown }) {
         .object({ points: z.array(routePoint.strict()).max(128), drawing: z.undefined() })
         .passthrough()
         .safeParse(plan);
-      if (!old.success) return installable(plan);
+      if (!old.success) return selectable(installable(plan));
       const { points, drawing: _, ...rest } = old.data;
-      return installable({ ...rest, drawing: sketchDrawing(points, 'sketch') });
+      return selectable(installable({ ...rest, drawing: sketchDrawing(points, 'sketch') }));
     }),
   };
 }

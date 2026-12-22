@@ -54,6 +54,7 @@ it('recovers an unfinished plan and returns to format 2 once no plans remain', a
         name: 'Arch',
         drawing: { unit: 'in', pieces: [] },
         installation: { runs: [], pins: [] },
+        selections: [],
         ledCount: null,
         ledType: null,
         colorOrder: null,

@@ -18,11 +18,13 @@ import type {
   HardwareProfile,
   PlanDrawing,
   PlanInstallation,
+  PlanSelection,
   PropDesign,
   PropPlan,
   RoutePoint,
 } from '../core/model';
-import { planLights, planProfile, savePlan, unresolvedPlan } from '../core/plans';
+import { recheckSelections } from '../core/motion';
+import { planLights, planProfile, savePlan, stripLights, unresolvedPlan } from '../core/plans';
 import { planSchema, profileSchema } from '../core/schema';
 import { edit, toast, useEditor } from '../state/store';
 import { setPlaying } from '../state/commands';
@@ -48,6 +50,7 @@ type DraftProp = Omit<HardwareProfile, 'ledCount' | 'ledType' | 'colorOrder' | '
     design: PropDesign;
     drawing: PlanDrawing;
     installation: PlanInstallation;
+    selections: PlanSelection[];
     /** The last drawing and strip somebody accepted. Edits after it are reviewed against it. */
     kept: { drawing: PlanDrawing; installation: PlanInstallation };
   };
@@ -63,6 +66,7 @@ const emptyPlan = (): PropPlan => ({
   name: 'New plan',
   drawing: { unit: 'in', pieces: [] },
   installation: emptyInstallation(),
+  selections: [],
   ledCount: null,
   ledType: null,
   colorOrder: null,
@@ -83,6 +87,7 @@ function makeDraft(profile?: HardwareProfile): DraftProp {
     ...base,
     kind: 'profile',
     ...blank,
+    selections: [],
     kept: blank,
     design: base.design ?? { points: routes.Staff, parts: [{ name: 'Strip', leds: base.ledCount }] },
   };
@@ -178,7 +183,9 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
   function change(next: DraftProp) {
     history([...past.slice(-59), p]);
     ahead([]);
-    set(next);
+    const lights = (v: DraftProp) => stripLights(v.drawing, planLights(toPlan(v)), v.ledCount);
+    const recheck = planning && next.selections.some((s) => s.checked);
+    set(recheck ? { ...next, selections: recheckSelections(next.selections, lights(p), lights(next)) } : next);
     notify('');
   }
   /** Keeps the accepted map until somebody has reviewed every light that changed section. */
@@ -374,6 +381,8 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
               change={changeDrawing}
               install={(installation) => changePlan(p.drawing, installation, true)}
               keep={() => change({ ...p, kept: { drawing: p.drawing, installation: p.installation } })}
+              selections={p.selections}
+              setSelections={(selections) => change({ ...p, selections })}
               leds={p.ledCount}
               setLeds={resize}
               parts={parts}

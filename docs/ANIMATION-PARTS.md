@@ -4,7 +4,7 @@
 
 **When a volunteer says “make the lights go up,” show a horizontal line sweeping up the whole prop first.** This is the designer’s stated preference. Keep **Follow a path** one click away. The line is a guide on the drawing. Only actual light positions can glow.
 
-The proposed workflow starts with the dimensions of this season’s prop. A volunteer can try motion on the sketch, then check it against the installed strip. The controls, example timing and conflict rules here are paper designs. See [what Studio already does](#what-studio-already-does) for the current limits.
+The proposed workflow starts with the dimensions of this season’s prop. A volunteer can try motion on the sketch, then check it against the installed strip. Studio now previews sweeps, paths and named selections on a [prop plan](PROP-DESIGNER.md#what-you-can-do-in-studio-today). Using them in a sequence, the conflict rules and the first volunteer trial are still paper designs. See [what Studio already does](#what-studio-already-does) for the current limits.
 
 ## The first minute in the editor
 
@@ -139,7 +139,9 @@ Source for this paper comparison is `Updated Show 2026/picolume_v5_receiver_show
 
 A volunteer can try a limited version on the practice arch today. Set up the three contiguous ranges in [Prop Designer](PROP-DESIGNER.md#what-you-can-do-in-studio-today). On a track using that profile, choose **New sequence → Use prop profile**. Within the same step, set Left and Right to **Wipe**, turn **Reverse** on only for Right, and give Top a gold **Solid**. Scrub the step. This approximates two rising fills. The preview uses local address order within each range.
 
-Studio also offers **Reverse** for Chase and Meteor. The **Mirrored chase** starter divides a strip into two roughly equal parts. It does not discover the uprights around an intervening top section. **Reverse path** in Prop Designer changes the drawn wiring traversal. **Field Wipe** uses performer positions across the field. None of those controls supplies the proposed moving horizontal band on one custom prop.
+Studio also offers **Reverse** for Chase and Meteor. The **Mirrored chase** starter divides a strip into two roughly equal parts. It does not discover the uprights around an intervening top section. **Reverse path** in Prop Designer changes the drawn wiring traversal. **Field Wipe** uses performer positions across the field. None of those controls supplies the moving horizontal band on one custom prop.
+
+A mapped plan can preview that band under **Motion**. It can also follow a path, move several paths together and save selections such as Uprights and Tips. These previews do not become sequences or receiver output yet. Motion settings are not saved. Timed pauses between pieces and extra paired landmarks are not available.
 
 ## First volunteer trial
 

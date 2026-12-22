@@ -230,3 +230,19 @@ dialog.propDesigner[open]:has(.planEditor) {
 .planEditor.placing .routeCanvas {
   height: clamp(220px, 38vh, 420px);
 }
+.motionPlay input[type='range'] {
+  flex: 1;
+}
+.motionPlay span {
+  min-width: 11ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.motionNow {
+  min-height: 1.4em;
+  font-variant-numeric: tabular-nums;
+}
+.planRuns .planActions .numBox {
+  width: 90px;
+  flex: none;
+}

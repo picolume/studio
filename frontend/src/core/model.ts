@@ -146,6 +146,21 @@ export interface PlanInstallation {
   pins: PlanPin[];
 }
 
+/** Consecutive lights in travel order. A start above the end travels toward lower numbers. */
+export interface PlanStroke {
+  from: number;
+  to: number;
+}
+/** Lights somebody named to use again. Selections may overlap and never change wiring. */
+export interface PlanSelection {
+  id: Id;
+  name: string;
+  /** Separate stretches in the order a path visits them. */
+  path: PlanStroke[];
+  /** Somebody checked its first, middle and last lights on the real prop. */
+  checked: boolean;
+}
+
 /** A prop drawn before installation. Null means nobody has confirmed the value. */
 export interface PropPlan {
   id: Id;
@@ -153,6 +168,7 @@ export interface PropPlan {
   /** May be empty while planning. */
   drawing: PlanDrawing;
   installation: PlanInstallation;
+  selections: PlanSelection[];
   ledCount: number | null;
   ledType: number | null;
   colorOrder: number | null;

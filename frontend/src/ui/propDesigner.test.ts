@@ -399,6 +399,17 @@ it('creates a profile with the mapped positions and drops them when its route ch
   expect(document.body.textContent).toContain('30 lights · 18 active · 12 kept dark');
   click('Use 30 as the LED count');
   click('Use one part per run');
+  click('Split part');
+  click('Motion');
+  // The dark part is not offered.
+  expect([...field('Named part').querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+    'Add…',
+    'Run 1',
+    'Part 3',
+  ]);
+  enter('Named part', '1');
+  expect(document.body.textContent).toContain('9 lights selected · 9 left out');
+  click('Undo design');
   click('Create profile from plan');
   click('Save profile');
   const { profiles } = get().show;
@@ -423,3 +434,105 @@ function planLineDraftOption(name: string) {
   return [...field('Add a section to this run').querySelectorAll('option')].find((o) => o.textContent === name)!
     .value;
 }
+
+const lit = () => [...document.querySelectorAll('[data-lit]')].map((e) => +e.getAttribute('data-light')!);
+const now = () => document.querySelector('.motionNow')!.textContent;
+function press(section: number) {
+  const line = document.querySelectorAll('[data-section]')[section]!;
+  act(() => line.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })));
+}
+const seek = (count: string) => enter('Motion time', count);
+const check = (label: string) => act(() => (field(label) as HTMLInputElement).click());
+
+it('sweeps up by default and follows the outline one light at a time', () => {
+  placeArch();
+  enter('Counted lights', '48');
+  click('Motion');
+  expect(field('Motion').value).toBe('sweep');
+  expect(button('Up').getAttribute('aria-pressed')).toBe('true');
+  seek('2');
+  expect(now()).toBe('18 in from the start · Lights 9–10, 39–40');
+  seek('4');
+  expect(lit()).toEqual(Array.from({ length: 14 }, (_, i) => 18 + i));
+  enter('Motion', 'path');
+  enter('Lights in the tail', '1');
+  // The same moment, with only the motion changed.
+  expect(now()).toBe('Light 48');
+  enter('Motion length', '47');
+  seek('20');
+  expect(now()).toBe('Light 21');
+  expect(document.body.textContent).toContain('Preview only');
+});
+
+it('saves overlapping selections, counts shared lights once and removes one without touching the other', () => {
+  placeArch();
+  enter('Counted lights', '48');
+  click('Motion');
+  press(0);
+  press(2);
+  expect(document.body.textContent).toContain('36 lights selected · 12 left out');
+  click('Start each at the bottom');
+  enter('Selection name', 'Uprights');
+  click('Save selection');
+  click('All active lights');
+  enter('From light', '15');
+  enter('To light', '18');
+  click('Add lights');
+  enter('From light', '34');
+  enter('To light', '31');
+  click('Add lights');
+  enter('Selection name', 'Tips');
+  click('Save selection');
+  click('Uprights · 36');
+  expect(document.body.textContent).toContain('36 lights selected · 12 left out');
+  click('Uprights · 36');
+  expect(document.body.textContent).toContain('First 15 / 34 · middle 17 / 32 · last 18 / 31.');
+  check('Checked on the real prop');
+  click('Save plan');
+  const plan = get().show.plans[0]!;
+  expect(plan.selections.map((s) => [s.name, s.path, s.checked])).toEqual([
+    [
+      'Uprights',
+      [
+        { from: 1, to: 18 },
+        { from: 48, to: 31 },
+      ],
+      false,
+    ],
+    [
+      'Tips',
+      [
+        { from: 15, to: 18 },
+        { from: 34, to: 31 },
+      ],
+      true,
+    ],
+  ]);
+  act(() => loadDocument(parseShow(serializeShow(get().show)), null, 'next'));
+  act(() => openDesigner(plan.id));
+  // Widening the top moves light 31, so the check no longer holds.
+  click('Section 2 · 24 in');
+  enter('Length', '26');
+  expect(alertText()).toContain('Light 31 moved from Section 3 to Section 2. Used in Uprights, Tips.');
+  click('Motion');
+  click('Tips · 8');
+  expect((field('Checked on the real prop') as HTMLInputElement).checked).toBe(false);
+  click('Delete selection');
+  expect(document.querySelector('[aria-label="Selections"]')!.textContent).toBe('All active lightsUprights · 36');
+  click('Undo design');
+  click('Undo design');
+  click('Tips · 8');
+  expect((field('Checked on the real prop') as HTMLInputElement).checked).toBe(true);
+});
+
+it('shows a sweep on a sketch before the strip is known', () => {
+  click('New plan');
+  enter('Next section', '36');
+  click('Add section up');
+  click('Finish');
+  click('Motion');
+  seek('2');
+  expect(now()).toContain('Practice dots');
+  expect(lit().length).toBeGreaterThan(0);
+  expect(document.querySelector('[aria-label="Selections"]')).toBeNull();
+});

@@ -19,6 +19,7 @@ const sketch = (): PropPlan => ({
   name: 'Arch',
   drawing: sketchDrawing(points, 'sketch'),
   installation: { runs: [], pins: [] },
+  selections: [],
   ledCount: null,
   ledType: null,
   colorOrder: null,
@@ -97,6 +98,26 @@ describe('project format', () => {
     expect(() => parseShow(JSON.stringify(broken))).toThrow(/damaged/);
     broken.plans[0] = { ...sketch(), installation: { runs: [], pins: [], outputs: 2 } };
     expect(() => parseShow(JSON.stringify(broken))).toThrow(/plan details from a newer Studio/);
+  });
+
+  it('opens a milestone 2C plan without selections and keeps the ones saved later', () => {
+    const data = JSON.parse(serializeShow(planned()));
+    delete data.plans[0].selections;
+    expect(parseShow(JSON.stringify(data)).plans).toEqual([sketch()]);
+    const selection = { id: 's', name: 'Tips', path: [{ from: 34, to: 31 }], checked: true };
+    const show = planned();
+    show.plans[0]!.selections = [selection];
+    expect(parseShow(serializeShow(show))).toEqual(show);
+    expect(bytes(show)).toBe(bytes(openingShow()));
+    for (const bad of [
+      [selection, { ...selection, id: 't', name: 'TIPS' }],
+      [{ ...selection, path: [] }],
+      [{ ...selection, path: [{ from: 0, to: 4 }] }],
+      [{ ...selection, pause: 2 }],
+    ]) {
+      data.plans[0].selections = bad;
+      expect(() => parseShow(JSON.stringify(data))).toThrow();
+    }
   });
 
   it('refuses light positions that do not cover the strip', () => {

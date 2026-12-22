@@ -4,7 +4,7 @@
 
 **First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
 
-**1A through 1D and 2A through 2C are implemented locally. The 1D volunteer trial is pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+**1A through 1D and 2A through 2D are implemented locally. Nothing from phase 2 has been checked on a real prop. The 1D volunteer trial is pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
 
 ## Delivery sequence
 
@@ -86,7 +86,11 @@
 
 **2C light maps.** A plan also stores its runs in signal order and any measured lights. A run is one length of strip that shows light, stays dark or is plain wire. Spacing without a count gives a prediction. Spacing with a count keeps the count and reports what is left over or does not fit. A count without spacing spreads the lights evenly. A recorded light keeps its measured position, and Studio reports any disagreement with the spacing. Nothing is renumbered to hide a conflict. When a drawing change moves a light to another section, the notice stays until someone keeps or undoes it.
 
-A profile made from a mapped plan stores a position for every light, or none where the route is not drawn. Such a profile also needs format 3, even after its plan is deleted. Positions affect only the drawing, not receiver bytes. 2A and 2B development builds refuse a 2C plan. They do open a show whose only addition is light positions, and drop those positions on save, so do not edit such a show with them. Released format 2 builds refuse both. Dark runs are labels for now: Studio does not force them off. See [how to verify 2C](#verify-milestone-2c). The failure drill below is still open.
+A profile made from a mapped plan stores a position for every light, or none where the route is not drawn. Such a profile also needs format 3, even after its plan is deleted. Positions affect only the drawing, not receiver bytes. 2A and 2B development builds refuse a 2C plan. They do open a show whose only addition is light positions, and drop those positions on save, so do not edit such a show with them. Released format 2 builds refuse both. Dark runs are labels for now: Studio does not force them off. See [how to verify 2C](#verify-milestone-2c).
+
+**2D motion.** A plan can name selections of lights. Each selection stores ranges of light numbers in travel order, so 50 to 34 climbs the return run of the 2026 leg. Selections may overlap, and removing one changes nothing else. A drawing change that moves a selected light to another section names the selections that use it. A mark that somebody checked a selection on the prop clears when one of its lights moves.
+
+Motion is a preview in the plan. An upward request starts as a level sweep across the whole prop. The other choice follows the chosen ranges in order, together or between the ends and the middle. Dark runs never light. The motion settings are not saved, and no motion reaches a sequence, a profile or show.bin, because [the current receiver](RECEIVER-FEASIBILITY.md) cannot play a sweep. Saved effects belong to 3A and selected-light overlays to 3B. A 2C build refuses a 2D plan. See [how to verify 2D](#verify-milestone-2d). The failure drill below is still open.
 
 **Failure drill.** Assign a shorter or reversed build. Show the affected sequences and unresolved targets. Keep the other builds and prior assignments intact on cancel. Verify the light map in the designer, sequence and detailed test views.
 
@@ -183,3 +187,14 @@ The [geometry tests](../frontend/src/core/drawing.test.ts) cover typed lengths, 
 6. Choose **Use 164 as the LED count**, then **Use one part per run**. Fill in the LED type and color order and choose **Create profile from plan**. Assign the profile and check the shape under **Strips**. Runs without a drawn path have no lights in the picture.
 
 The [light map tests](../frontend/src/core/installation.test.ts) cover the numbers above, the 17-light corner, measured positions, and splitting, joining and reversing sections. The [plan tests](../frontend/src/core/plans.test.ts) cover the upgrade from 2B, refused files and unchanged receiver bytes. The [designer tests](../frontend/src/ui/propDesigner.test.ts) click the real controls.
+
+## Verify milestone 2D
+
+1. Map the 48-light arch from 2C and choose **Motion**. It should start on **Level sweep** and **Up**. Move **Motion time** to count 2. Lights 9–10 and 39–40 should be lit. At count 4 the whole top should light together with 18 and 31.
+2. Change **Motion** to **Follow a path** and move the time again. The spark should cross the top one light at a time and go down the right side.
+3. Click the two uprights on the drawing. Studio should report 36 lights selected and 12 left out. Choose **Start each at the bottom** and save the selection as Uprights.
+4. Choose **All active lights**. Add 15 to 18 and 34 to 31, then save them as Tips. Select Uprights and Tips together. The count should still be 36. Delete Tips and check that Uprights is unchanged.
+5. Open the 2026 plan from 2C. Click both leg sections, choose **Start each at the bottom** and save the selection as Leg. It should list 1 / 50 first, 17 / 42 in the middle and 33 / 34 last.
+6. On the real prop, light those pairs. Choose **Checked on the real prop** only if they match. This step is still open.
+
+The [motion tests](../frontend/src/core/motion.test.ts) cover every row of the [arch table](ANIMATION-PARTS.md#prove-what-up-means-on-the-arch), the 2026 climb, shared lights, jumps, endings and dark runs. The [plan tests](../frontend/src/core/plans.test.ts) cover the upgrade from 2C and unchanged receiver bytes. The [designer tests](../frontend/src/ui/propDesigner.test.ts) click the real controls.

@@ -100,6 +100,23 @@ export function routeLength(points: RoutePoint[]) {
     return length;
   });
 }
+// Sample by physical distance, independent of how many corners the user drew.
+export function ledPositions(points: RoutePoint[], count: number) {
+  if (!points.length) return [];
+  const lengths = routeLength(points);
+  const total = lengths.at(-1)!;
+  const closed =
+    points.length > 2 && !Math.hypot(points[0]!.x - points.at(-1)!.x, points[0]!.y - points.at(-1)!.y);
+  let j = 1;
+  return Array.from({ length: count }, (_, i) => {
+    const d = (total * i) / Math.max(1, closed ? count : count - 1);
+    while (j < points.length - 1 && lengths[j]! < d) j++;
+    const a = points[j - 1]!,
+      b = points[j] ?? a;
+    const t = (d - lengths[j - 1]!) / (lengths[j]! - lengths[j - 1]! || 1);
+    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+  });
+}
 export const straightLength = (line: PlanLine, i: number) => distance(...sectionEnds(line, i));
 /** Direction between the ends. 0 points right and 90 points up. */
 export function sectionDirection(line: PlanLine, i: number) {
