@@ -4,7 +4,7 @@
 
 **First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
 
-**1A through 1D and 2A through 2D are implemented, including the phase 2 failure drill. 3A through 3D are implemented as Studio previews. 4A is implemented and has been tried only with a generated recording. 4B is implemented as a Studio preview. 4C is implemented. The whole 2026 show has been made in Studio and matches a simulation of the original program, apart from listed differences. A second version made of receiver effects passes the export checks. 4D is implemented, and its simulated remote matches the remote and receiver programs. Nobody has rehearsed with it on real equipment. Nothing from phase 2 has been checked on a real prop. The 1D, 3A through 3D and 4A through 4D volunteer trials are pending. 5A is implemented. It was tested with Studio's own test client and not yet with a commercial AI app. 5B has not been started. For 5C, [every feature has a recorded status](AI-COVERAGE.md) and the three software checks pass, without volunteers.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+**1A through 1D and 2A through 2D are implemented, including the phase 2 failure drill. 3A through 3D are implemented as Studio previews. 4A is implemented and has been tried only with a generated recording. 4B is implemented as a Studio preview. 4C is implemented. The whole 2026 show has been made in Studio and matches a simulation of the original program, apart from listed differences. A second version made of receiver effects passes the export checks. 4D is implemented, and its simulated remote matches the remote and receiver programs. Nobody has rehearsed with it on real equipment. Nothing from phase 2 has been checked on a real prop. The 1D, 3A through 3D and 4A through 4D volunteer trials are pending. 5A is implemented. It was tested with Studio's own test client and [with OpenAI's Codex](#verify-milestone-5a), without volunteers. 5B has not been started. For 5C, [every feature has a recorded status](AI-COVERAGE.md) and the three software checks pass, without volunteers.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
 
 ## Delivery sequence
 
@@ -206,7 +206,7 @@ Studio does not record which version was approved, who may approve one, or what 
 
 **5A scope.** **Project → Connect an AI app** lets one AI app on the same computer read the open show after a person allows it. It is off whenever Studio starts. Names and positions are separate choices. The [AI access page](AI-ACCESS.md#what-5a-does) lists the choices and limits. See [how to verify 5A](#verify-milestone-5a).
 
-**Before 5B.** Drafts from an outside app would let another program put changes in front of a volunteer. Try 5A with a real AI app first. Then decide whether outside drafts are wanted.
+**Before 5B.** Drafts from an outside app would let another program put changes in front of a volunteer. 5A has been tried with one real AI app. Watch a volunteer use it, then decide whether outside drafts are wanted.
 
 **Handoff scope.** A battery estimate needs measured equipment data. A failed prop needs an operator decision. Where evidence is missing, report unknowns and leave the task open. Do not turn every inventory row into a separate external tool.
 
@@ -339,10 +339,12 @@ Use the desktop app and an AI app that supports local MCP servers.
 3. Choose **Turn on** and ask again. Studio names the app and waits. Choose **Allow**.
 4. Ask when cue D is. Move cue D without saving and ask again. The new time comes back as an unsaved change.
 5. Ask for the performers' names with **Names** off. The app only has numbers. Turn **Names** on and ask again.
-6. Open another show. The connection ends and Studio says so.
+6. Open another show. The connection ends and Studio says so. **Names** is off again.
 7. Turn access on again and choose **Do not allow** when asked. Access turns off.
 
 `npx vitest run src/core/access.test.ts src/state/access.test.ts` and `go test ./internal/access` cover the same rules. `PicoLumeStudio.exe --self-test` runs steps 2, 3, 4 and 6 in the desktop app.
+
+**Trial with Codex, December 22, 2026.** Codex CLI 0.153.4 went through steps 2 to 7 on Field Lights in a build of the desktop app. No volunteer took part. An assistant clicked the controls in Studio, so this says nothing about whether the question is clear to a person. Codex gave the right time for cue D before and after an unsaved move, and it did not claim that any prop had been checked. The trial found three problems, since fixed. **Names** stayed on for the next show. Studio asked about “codex-mcp-client” instead of “Codex”. With **Names** off, Codex said that Studio never shares names. Positions were not tried.
 
 ## Verify milestone 4D
 

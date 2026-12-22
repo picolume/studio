@@ -1,6 +1,6 @@
 # Opening PicoLume Studio to AI assistants
 
-**5A is built.** An AI app on the same computer can read the open show through `studio_overview`, `studio_inspect` and `studio_check_show`. Access is off until somebody turns it on, and nothing an app sends can change a show. The choices are listed under [What 5A does](#what-5a-does). Drafts and previews from an outside app are still planned. No commercial AI app has been tried with it yet.
+**5A is built.** An AI app on the same computer can read the open show through `studio_overview`, `studio_inspect` and `studio_check_show`. Access is off until somebody turns it on, and nothing an app sends can change a show. The choices are listed under [What 5A does](#what-5a-does). Drafts and previews from an outside app are still planned. OpenAI's Codex has read the Field Lights sample through it. No volunteer has tried it yet.
 
 **Planning status** — The rest of this document describes a candidate external interface. Use the [architecture review](ARCHITECTURE-REVIEW.md) and [implementation plan](IMPLEMENTATION-PLAN.md) for the recommended delivery order. The milestones below describe the external connection within that plan. The [four inventories](DISCOVERY.md) track the broader scope.
 
@@ -53,9 +53,9 @@ Label these as team instructions or preferences only when a volunteer has suppli
 |---|---|
 | How does an app reach Studio? | The app launches `PicoLumeStudio.exe --ai-helper`, which speaks MCP over stdin and stdout. The helper opens a named pipe that only the same Windows account can use, on the same computer, and checks who made the pipe. Nothing listens on a network port. |
 | Which show? | One Studio window at a time can be open to apps, and one app at a time can connect. A second window or app is told so. |
-| Who agrees? | The first read makes Studio ask. The app's name comes from the app, and Studio says so. A person has two minutes to choose **Allow**. A refusal turns access off. |
+| Who agrees? | The first read makes Studio ask. The app's name comes from the app, and Studio says so. Studio shows the title an app gives for people when there is one. A person has two minutes to choose **Allow**. A refusal turns access off. |
 | When does it end? | On Disconnect, when another show opens, when Studio closes, or when the app closes. The next connection asks again. Nothing is remembered between runs. |
-| What is shared? | Times, counts, effects, colors, group membership by number, prop IDs, light counts and the show check. **Names** and **Positions** are separate choices, off at first, and take effect on the next read. |
+| What is shared? | Times, counts, effects, colors, group membership by number, prop IDs, light counts and the show check. **Names** and **Positions** are separate choices, off at first, and take effect on the next read. Both turn off again when the app leaves, access ends or another show opens. While one is off, the answers tell the app that the user can turn it on. |
 | What is never shared? | Phrase descriptions, notes, field notes, saved look notes, the recording and its file name, paths, other projects and AI keys. |
 | How are items named? | clip3 or person12, by order in that revision. Saved IDs can come from an import and contain names, so they are never sent. |
 | What about long lists? | 50 items a page with the full count on every page. A cursor only continues the same question, revision and sharing choices. |

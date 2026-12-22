@@ -81,6 +81,8 @@ export const plainIssues: Record<string, string> = {
 };
 
 const round = (n: number, places = 3) => +n.toFixed(places);
+const canShare = (choice: string) =>
+  `The user can turn on ${choice} in PicoLume Studio under Project, Connect an AI app.`;
 const say = (ok: boolean, name: string | undefined) => (ok && name ? { name } : {});
 
 function refs(show: Show) {
@@ -432,8 +434,8 @@ export function answerAccess(tool: string, raw: unknown, sharing: Sharing, snaps
       selected: { clips: report.selection.clipCount, performers: report.selection.performerCount },
       canExport: report.readiness.canExport,
       notShared: [
-        ...(names ? [] : ['names and labels']),
-        ...(positions ? [] : ['positions and distances']),
+        ...(names ? [] : ['names and labels. ' + canShare('Names')]),
+        ...(positions ? [] : ['positions and distances. ' + canShare('Positions')]),
         'notes, phrase descriptions and field notes',
         'the recording and its file name',
         'file locations, other projects and AI keys',
@@ -498,11 +500,7 @@ export function answerAccess(tool: string, raw: unknown, sharing: Sharing, snaps
   if (tool !== 'studio_inspect') throw bad('Studio does not have that tool.');
   const q = query(args);
   if (q.topic === 'positions' && !positions)
-    throw new AccessError(
-      'not_shared',
-      'The user has not shared positions.',
-      'Ask the user to turn on Positions under Project, Connect an AI app.',
-    );
+    throw new AccessError('not_shared', 'The user has not shared positions.', canShare('Positions'));
   let items = list(show, q, sharing);
   if (q.refs && q.topic !== 'positions') {
     const known = new Set(items.map((x) => x.ref));
@@ -533,6 +531,7 @@ export function answerAccess(tool: string, raw: unknown, sharing: Sharing, snaps
   return {
     ...base,
     topic: q.topic,
+    ...(names ? {} : { names: 'Not shared. ' + canShare('Names') }),
     total: items.length,
     first: page.length ? start + 1 : 0,
     last: next,

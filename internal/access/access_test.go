@@ -151,6 +151,34 @@ func TestOlderAndNewerApps(t *testing.T) {
 	has(t, b.read(), `"resultType":"complete"`)
 }
 
+func TestShowsTheTitleAnAppGivesForPeople(t *testing.T) {
+	for _, c := range []struct{ info, want string }{
+		{`{"name":"codex-mcp-client","title":"Codex","version":"1"}`, "Codex"},
+		{`{"name":"plain-client","version":"1"}`, "plain-client"},
+		{`{"name":"plain-client","title":" \u0007 ","version":"1"}`, "plain-client"},
+		{`{"name":"x","title":"Two\nlines","version":"1"}`, "Two lines"},
+		{`{"version":"1"}`, "An unnamed program"},
+	} {
+		s, dial := newStudio(t)
+		a := newApp(t, dial, 5*time.Second)
+		a.ask(`{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":` + c.info + `}}`)
+		a.send(overview)
+		if got := <-s.names; got != c.want {
+			t.Errorf("%s: showed %q, want %q", c.info, got, c.want)
+		}
+		_ = s.Allow(<-s.asked, false)
+		a.read()
+	}
+	s, dial := newStudio(t)
+	a := newApp(t, dial, 5*time.Second)
+	a.send(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"studio_overview","arguments":{},"_meta":{"io.modelcontextprotocol/protocolVersion":"` + modern + `","io.modelcontextprotocol/clientInfo":{"name":"new-client","title":"New app","version":"2"}}}}`)
+	if got := <-s.names; got != "New app" {
+		t.Errorf("newer protocol showed %q", got)
+	}
+	_ = s.Allow(<-s.asked, false)
+	a.read()
+}
+
 func TestNothingIsReadWithoutPermission(t *testing.T) {
 	s, dial := newStudio(t)
 	a := newApp(t, dial, 50*time.Millisecond)

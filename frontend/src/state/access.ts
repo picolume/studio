@@ -14,7 +14,9 @@ interface AccessState {
   last: string;
 }
 const closed = { phase: 'off', app: null, reads: 0, last: '' } as const;
-export const useAccess = create<AccessState>(() => ({ ...closed, sharing: { names: false, positions: false } }));
+/** Choices cover one connection to one show. They never carry over to the next. */
+const unshared = (): Sharing => ({ names: false, positions: false });
+export const useAccess = create<AccessState>(() => ({ ...closed, sharing: unshared() }));
 const get = useAccess.getState;
 const set = useAccess.setState;
 
@@ -46,7 +48,7 @@ export async function openAccess() {
 export function closeAccess(why?: string) {
   if (get().phase === 'off') return;
   grant = null;
-  set(closed);
+  set({ ...closed, sharing: unshared() });
   void api?.stop().catch(() => {});
   if (why) toast(why);
 }
@@ -96,6 +98,7 @@ function answer(tool: string, args: string) {
 export function startAccessWatch(access: Access | undefined, show: () => void) {
   if (!access) return () => {};
   api = access;
+  let session = useEditor.getState().sessionId;
   const stops = [
     access.onAsking((app) => {
       if (get().phase !== 'waiting') return;
@@ -124,13 +127,18 @@ export function startAccessWatch(access: Access | undefined, show: () => void) {
         return closeAccess();
       }
       if (get().app?.connection !== connection) return;
-      if (get().phase === 'connected') toast(get().app!.name + ' disconnected');
+      if (get().phase === 'connected') {
+        toast(get().app!.name + ' disconnected');
+        set({ sharing: unshared() });
+      }
       set({ phase: 'waiting', app: null, reads: 0, last: '' });
     }),
     // Permission covers one show. Another one needs a new decision.
     useEditor.subscribe((s) => {
-      if (grant && s.sessionId !== grant.session)
-        closeAccess('Another show opened. AI apps can no longer read it.');
+      if (s.sessionId === session) return;
+      session = s.sessionId;
+      if (grant) closeAccess('Another show opened. AI apps can no longer read it.');
+      else set({ sharing: unshared() });
     }),
   ];
   return () => {

@@ -111,6 +111,37 @@ describe('permission for an AI app', () => {
     expect(useAccess.getState().phase).toBe('off');
   });
 
+  it('forgets the sharing choices when the access they were made for ends', async () => {
+    const none = { names: false, positions: false };
+    const all = { names: true, positions: true };
+    const sharing = () => useAccess.getState().sharing;
+    // Chosen before turning on, for this show.
+    share(all);
+    await connect();
+    expect(sharing()).toEqual(all);
+    loadDocument(afterglow(), null, 'sample');
+    expect(sharing()).toEqual(none);
+    await connect();
+    expect(read()!.name).toBeUndefined();
+
+    share(all);
+    closeAccess();
+    expect(sharing()).toEqual(none);
+
+    await connect();
+    share(all);
+    gone({ connection: 1 });
+    expect(sharing()).toEqual(none);
+    closeAccess();
+
+    // Chosen, but never turned on before another show opened.
+    share(all);
+    edit('Rename', (d) => void (d.name = 'Same show'));
+    expect(sharing()).toEqual(all);
+    loadDocument(openingShow(), null, 'sample');
+    expect(sharing()).toEqual(none);
+  });
+
   it('stays off when Studio cannot listen', async () => {
     api.start.mockRejectedValueOnce(Error('Another Studio window is open to AI apps.'));
     await openAccess();
