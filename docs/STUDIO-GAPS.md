@@ -25,6 +25,8 @@ A gap is the difference between a volunteer's desired result and the support obs
 | G13 · Extend | Field effects assign positions to fixed bands at clip start. There is no arbitrary journey between moving endpoints. | Compare sampled positions, direction, order and timed arrivals. Explore staged sweeps sized to the event budget. | Show where a proposed wave reaches each group. Flag missing dots, unlit endpoints and unachievable timing before drafting. |
 | G14 · Research | Studio previews proposals but has no agreed measure of visual quality or way to compare several creative interpretations at once. | Compare alternatives by emphasis, coverage, contrast, motion, repetition, darkness and adherence to a brief. Keep aesthetic judgments explainable. | Ask a director to choose between options and explain why. Preserve deliberate repetition and let the director dismiss a suggestion. |
 
+Milestone 4A covers the stored moments, corrections and recording changes from G04, the loudness changes and silences from G05, phrase boundaries, roles and kept rejections from G06, the timing comparison from G07 and the fixed recording time from G33. Confidence levels, downbeat detection, links between repeated phrases, and a choice between trim, insert and ripple remain open. Accuracy against a listener's annotations has not been measured.
+
 **Dependency to examine.** A phrase can span several tempo segments. An animation key is positioned by elapsed time, a clip by counts and a source hit by recording time. A percentage key at 50% may miss the middle count. Before promising exact synchronization, decide which time reference wins and how much error the listener accepts.
 
 ## Project, people and handoff
@@ -150,7 +152,7 @@ Milestone 3D covers saved palettes from G56 and the saved effects, layered looks
 - Should a dedicated button jump anywhere in rehearsal but require an eligible time window during a performance? What should a wrong or repeated press do?
 - Should all ten buttons be available for destinations, with separate Start and Off controls? Which cues need manual holds, and which should simply correct the clock?
 
-- Would an ordinary mark plus a listener's tap handle most phrases, or must musical anchors be stored independently?
+- 4A stores musical anchors apart from rehearsal marks, because a mark only knows its beat. Do volunteers understand why there are two?
 - Should volunteers make alternative versions inside one project, or would a named copy and a clear comparison be easier?
 - Which notes belong inside a portable show, and which equipment observations should remain private to the band?
 - Does a volunteer prefer being taught one step at a time, receiving a complete draft or switching between those modes?

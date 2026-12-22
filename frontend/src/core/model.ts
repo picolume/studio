@@ -420,6 +420,45 @@ export interface AudioRef {
   offsetMs: number;
 }
 
+/** One performance of the music, recognized by its contents rather than its file name. */
+export interface Recording {
+  id: string;
+  name: string;
+  durationMs: number;
+}
+/** A point somebody listens for. */
+export interface Moment {
+  id: Id;
+  label: string;
+  kind: 'hit' | 'start' | 'release' | 'end';
+  /** What stays put when the tempo changes. */
+  keeps: 'time' | 'count';
+  /** Milliseconds into the recording when it keeps time, or a beat when it keeps its count. */
+  at: number;
+  /** The recording it was last checked against. */
+  recording?: string;
+  /** Studio suggested it and somebody accepted it. */
+  suggested?: true;
+}
+/** A counted passage. It always follows its beats. */
+export interface Phrase {
+  id: Id;
+  label: string;
+  role?: string;
+  start: Beat;
+  end: Beat;
+}
+export interface MusicMap {
+  /** The performance this map was made from. */
+  recording?: Recording;
+  /** Where beat one falls, kept while no music is attached. */
+  offsetMs?: number;
+  moments: Moment[];
+  phrases: Phrase[];
+  /** Suggestions somebody turned down, in recording time. */
+  rejected: { at: number; recording?: string }[];
+}
+
 export interface Show {
   schemaVersion: typeof SCHEMA_VERSION;
   name: string;
@@ -444,6 +483,7 @@ export interface Show {
   sequences?: LightSequence[];
   library?: SavedItem[];
   audio: AudioRef | null;
+  music?: MusicMap;
 }
 
 export const FIELD = { length: 100, width: 53.33 } as const;

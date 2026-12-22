@@ -8,7 +8,9 @@ import { parseShow, serializeShow } from '../core/schema';
 import { afterglow, openingShow, lightCheck } from '../core/studio';
 import { tempoMapOf } from '../core/tempo';
 import { getBackend } from '../platform/backend';
-import { startClock, useAudio, type Clock } from './audio';
+import { clickAhead, resetClicks, startClock, useAudio, type Clock } from './audio';
+import { hitBeats, mapIsEmpty } from '../core/music';
+import { changeTiming } from './timing';
 import {
   compiled,
   edit,
@@ -38,6 +40,9 @@ let interval: ReturnType<typeof setInterval> | undefined;
 function restartClock(ms: number) {
   clock?.stop();
   clock = startClock(ms);
+  resetClicks();
+  // The count it starts on would be over by the first step.
+  clickAhead(ms, tm(), get().show.lengthBeats);
 }
 
 export function seekMs(ms: number) {
@@ -73,6 +78,7 @@ function step() {
     return;
   }
   set({ playheadMs: t });
+  clickAhead(t, tm(), get().show.lengthBeats);
 }
 
 function frame() {
@@ -88,7 +94,7 @@ export function setPlaying(on: boolean, previewEndBeat: number | null = null) {
   if (on && previewEndBeat === null && get().playheadMs >= lengthMs() - 5) set({ playheadMs: 0 });
   set({ playing: on, previewEndBeat: on ? previewEndBeat : null });
   if (on) {
-    clock = startClock(get().playheadMs);
+    restartClock(get().playheadMs);
     raf = requestAnimationFrame(frame);
     interval = setInterval(step, 100);
   }
@@ -142,7 +148,10 @@ export const toggleLoop = () => (get().loop.on ? set((s) => ({ loop: { ...s.loop
 export function snapBeat(b: number, free = false): number {
   const snap = get().ui.snap;
   if (free || !snap) return Math.round(b * 100) / 100;
-  return Math.round(b / snap) * snap;
+  const grid = Math.round(b / snap) * snap;
+  // A hit between counts can be landed on exactly.
+  const hit = hitBeats(get().show).reduce((a, h) => (Math.abs(h - b) < Math.abs(a - b) ? h : a), grid);
+  return Math.abs(hit - b) < Math.abs(grid - b) ? hit : grid;
 }
 
 export function targetTrackId(): Id | null {
@@ -328,10 +337,15 @@ export async function importMusic() {
     if (!ref) return;
     const had = get().show.audio;
     edit(had ? 'Replace music' : 'Add music', (d) => {
-      d.audio = { file: ref.file, name: ref.name, offsetMs: 0 };
+      // A new mix of a mapped performance usually starts in the same place.
+      const offsetMs = mapIsEmpty(d.music) ? 0 : (d.audio?.offsetMs ?? d.music?.offsetMs ?? 0);
+      d.audio = { file: ref.file, name: ref.name, offsetMs };
     });
     toast(
-      `${had ? 'Replaced the music with' : 'Added'} ${ref.name}. Set where beat 1 falls in the Music section.`,
+      `${had ? 'Replaced the music with' : 'Added'} ${ref.name}. ` +
+        (mapIsEmpty(get().show.music)
+          ? 'Set where beat 1 falls in Soundtrack.'
+          : 'Check the music map in Soundtrack.'),
     );
   } catch (e) {
     reportError('Adding music', e);
@@ -341,15 +355,20 @@ export async function importMusic() {
 export function removeMusic() {
   if (!get().show.audio) return;
   edit('Remove music', (d) => {
+    if (d.music && d.audio) d.music.offsetMs = d.audio.offsetMs;
     d.audio = null;
   });
 }
 
 /** Sets where beat 1 (show time 0) falls in the music file, in ms. */
-export function setMusicOffset(ms: number) {
+export function setMusicOffset(ms: number, done?: () => void) {
   if (!get().show.audio || !Number.isFinite(ms)) return;
-  edit('Align music', (d) => {
-    if (d.audio) d.audio.offsetMs = Math.round(ms);
+  changeTiming({
+    label: 'Align music',
+    recipe: (d) => {
+      if (d.audio) d.audio.offsetMs = Math.round(ms);
+    },
+    done,
   });
 }
 
@@ -359,9 +378,10 @@ export function setBeatOneAtPlayhead() {
   if (!show.audio) return;
   const audioMs = playheadMs + show.audio.offsetMs;
   if (playing) setPlaying(false);
-  setMusicOffset(audioMs);
-  seekMs(0);
-  toast(`Measure 1 now starts ${(audioMs / 1000).toFixed(2)} s into the music`);
+  setMusicOffset(audioMs, () => {
+    seekMs(0);
+    toast(`Measure 1 now starts ${(audioMs / 1000).toFixed(2)} s into the music`);
+  });
 }
 
 /** Extends or trims the show to the end of the music, rounded up to a whole measure. */
@@ -391,8 +411,11 @@ export function setTempoAt(beat: number, bpm: number) {
   segs.forEach((s, i) => {
     if (beat >= s.startBeat) idx = i;
   });
-  edit('Change tempo', (d) => {
-    d.tempo[idx]!.bpm = v;
+  changeTiming({
+    label: 'Change tempo',
+    recipe: (d) => {
+      d.tempo[idx]!.bpm = v;
+    },
+    done: () => toast(`Tempo from measure ${tm().position(segs[idx]!.startBeat).measure} set to ${v}`),
   });
-  toast(`Tempo from measure ${tm().position(segs[idx]!.startBeat).measure} set to ${v}`);
 }

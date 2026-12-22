@@ -38,8 +38,10 @@ Sources include [project menu](../frontend/src/main.tsx), [dialogs](../frontend/
 | T03 · Tempo map and meter changes | `tempo` adds or replaces a segment | Draft add, change or remove. Show resulting cue times and preserve count positions. |
 | T04 · Add, rename, move or delete rehearsal marks | `marker` creates or renames at a beat | Draft mark edits with linked cues and resulting loop boundaries. |
 | T05 · Assign or clear remote slots A–D | `marker` can assign a slot | Read all four slots, including empty ones. Draft changes showing the former and new mark. No remote commands. |
+| T06 · Mark moments and phrases, answer suggestions and check a replaced recording | Context for moments and phrases. Editing is manual | Read what each moment keeps and whether it was checked with this recording. Draft moments for a listener to confirm. |
+| T07 · Review a tempo or first-beat change against the music map | `tempo` keeps fixed hits and lists it | Read old and new times and conflicts before drafting. |
 
-Sources include [music and project settings](../frontend/src/ui/Dialogs.tsx), [pulse analysis](../frontend/src/core/pulse.ts), [tempo map](../frontend/src/core/tempo.ts) and [audio state](../frontend/src/state/audio.ts).
+Sources include [project settings](../frontend/src/ui/Dialogs.tsx), [the soundtrack window](../frontend/src/ui/MusicMap.tsx), [the music map](../frontend/src/core/music.ts), [suggestions](../frontend/src/core/landmarks.ts), [pulse analysis](../frontend/src/core/pulse.ts), [tempo map](../frontend/src/core/tempo.ts) and [audio state](../frontend/src/state/audio.ts).
 
 ## People, targeting and hardware design
 
@@ -133,7 +135,7 @@ These details supplement the workflow list. They describe the checked-out Studio
 
 | Location | Records and relationships | What changes on handoff |
 |---|---|---|
-| Editable .lum · P01–P05 | Schema 2 manifest (schema 3 when the show has prop plans or profiles with mapped light positions), name, subtitle, length, tempo, marks, cue references, roster, profiles, groups, drill, tracks, clips, optional sequences and audio references plus packaged recordings | Carries design data. The format has no dedicated records for musical intent, confirmed hits, rehearsal observations or sequence placement lineage. |
+| Editable .lum · P01–P05 | Schema 2 manifest (schema 3 when the show has prop plans, profiles with mapped light positions, custom effects, saved items or a music map), name, subtitle, length, tempo, marks, cue references, roster, profiles, groups, drill, tracks, clips, optional sequences and audio references plus packaged recordings | Carries design data. The format has no dedicated records for musical intent, confirmed hits, rehearsal observations or sequence placement lineage. |
 | Editing session · P06–P08 | Project identity, path, source, import notices, dirty state, selected clips, track and performers, current mode, snap, playhead, loop, camera and undo history | Opening another document replaces editor history. History holds up to 300 entries. A drag can preview many positions and commit once. Recovery copies have no original save path. |
 | Local installation · P06, R07, A01, H01 | Profile library, recovery copies, desktop recent paths, provider configuration, credentials and device observations | A colleague opening the same project elsewhere does not inherit these. Windows has eight recent projects, five draft sessions and previous saves for up to five projects. Browser recovery uses the current site's storage. |
 | Receiver file · E01–E03 | v5 output, per-address hardware settings, ordered events with optional LED ranges and animation keys, optional cue times | No music, performer labels, drill diagrams or editable templates. A change to movement can still alter position-based lighting. |
@@ -143,7 +145,7 @@ See the [show model](../frontend/src/core/model.ts), [workspace](../frontend/src
 
 ### Timing and sound · T01–T05, V01–V02
 
-- **Three clocks.** Show beat 0 is measure 1, count 1. Show milliseconds come from the tempo map. Recording time is show time plus the signed music offset. Replacing music resets the offset to zero. Aligning beat one uses the current recording position and seeks to show time zero.
+- **Three clocks.** Show beat 0 is measure 1, count 1. Show milliseconds come from the tempo map. Recording time is show time plus the signed music offset. Replacing music resets the offset to zero unless the show has a music map. Aligning beat one uses the current recording position and seeks to show time zero.
 - **Pulse and tapping.** The estimator considers up to the first 90 seconds, requires at least five seconds, searches 72–200 BPM in half-BPM increments and can return no estimate. The UI offers half, normal and double. Tap tempo needs at least four taps and uses the median of recent eligible gaps. These operations suggest a tempo for human application.
 - **Tempo editing.** BPM ranges from 20 to 400 and meter from 1 to 32 counts. The first segment starts at zero. The settings dialog adds changes at measure starts. The assistant can specify a beat. Beat positions survive tempo edits while their wall times change. Fit show to music accounts for the offset and rounds up to a measure boundary.
 - **Cues.** A mark has its own ID, label and beat. Each remote slot points to a mark ID or is empty. One mark can serve several slots. The offline player groups labels at the same beat, adds a start section if needed and ignores marks at or beyond the end. A playback loop ends at the next mark or show end.

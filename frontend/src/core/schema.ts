@@ -1,3 +1,4 @@
+import { MAX_MOMENTS, MAX_PHRASES, MAX_REJECTED, mapIsEmpty } from './music';
 import { z } from 'zod';
 import { CUSTOM, MAX_STOPS } from './customEffect';
 import { EFFECTS } from './effects';
@@ -392,6 +393,52 @@ const library = z
   )
   .max(500);
 
+const recordingId = z.string().min(1).max(100);
+const musicMap = z
+  .object({
+    recording: z
+      .object({ id: recordingId, name: z.string(), durationMs: z.number().finite().nonnegative() })
+      .strict()
+      .optional(),
+    offsetMs: z.number().finite().optional(),
+    moments: z
+      .array(
+        z
+          .object({
+            id,
+            label: z.string().trim().min(1).max(60),
+            kind: z.enum(['hit', 'start', 'release', 'end']),
+            keeps: z.enum(['time', 'count']),
+            at: z.number().finite().nonnegative(),
+            recording: recordingId.optional(),
+            suggested: z.literal(true).optional(),
+          })
+          .strict(),
+      )
+      .max(MAX_MOMENTS),
+    phrases: z
+      .array(
+        z
+          .object({
+            id,
+            label: z.string().trim().min(1).max(60),
+            role: z.string().min(1).max(40).optional(),
+            start: beat,
+            end: beat,
+          })
+          .strict()
+          .refine((p) => p.end > p.start, 'a phrase ends before it starts'),
+      )
+      .max(MAX_PHRASES),
+    rejected: z
+      .array(z.object({ at: z.number().finite().nonnegative(), recording: recordingId.optional() }).strict())
+      .max(MAX_REJECTED),
+  })
+  .strict()
+  .refine(
+    (m) => new Set([...m.moments, ...m.phrases].map((x) => x.id)).size === m.moments.length + m.phrases.length,
+    'duplicate IDs',
+  );
 export const showSchema = z
   .object({
     schemaVersion: z.literal(SCHEMA_VERSION),
@@ -489,6 +536,7 @@ export const showSchema = z
           .optional(),
       })
       .nullable(),
+    music: musicMap.optional(),
   })
   .superRefine((s, ctx) => {
     for (const key of [
@@ -634,7 +682,7 @@ export function parseShow(json: string): Show {
 /**
  * Writes the oldest format that keeps everything. Format 2 builds discard fields
  * they do not know, so any plan, exact light position, dark light, custom effect,
- * layer, blend or saved look requires format 3, which those builds refuse.
+ * layer, blend, saved look or music map requires format 3, which those builds refuse.
  */
 export function serializeShow(show: Show): string {
   const steps = [...show.clips, ...(show.sequences ?? []).flatMap((s) => s.steps)];
@@ -642,10 +690,11 @@ export function serializeShow(show: Show): string {
   if (
     designed ||
     show.library?.length ||
+    !mapIsEmpty(show.music) ||
     show.plans.length ||
     show.profiles.some((p) => p.design?.lights || p.dark)
   )
     return JSON.stringify(show, null, 2);
-  const { plans: _, ...rest } = show;
+  const { plans: _, music: __, ...rest } = show;
   return JSON.stringify({ ...rest, schemaVersion: 2 }, null, 2);
 }

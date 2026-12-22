@@ -6,6 +6,7 @@ import { animations } from './animation';
 import { shapes } from './studio';
 import { routes } from './props';
 import type { Show } from './model';
+import { momentBeat } from './music';
 import { tempoMapOf } from './tempo';
 
 export const studioInstructions = [
@@ -128,6 +129,16 @@ export function describeShow(
     ),
     sequences: show.sequences?.map((s) => (full ? s : { name: s.name, id: s.id })),
     marks: focused ? undefined : show.marks,
+    phrases: focused ? undefined : show.music?.phrases,
+    // Fixed moments keep their recording time through a tempo change.
+    moments: focused
+      ? undefined
+      : show.music?.moments.map((m) => ({
+          label: m.label,
+          kind: m.kind,
+          beat: +momentBeat(show, m).toFixed(3),
+          fixed: m.keeps === 'time',
+        })),
     cues: focused ? undefined : show.cues,
     audioPeaks: levels ? { beatsPerSample: stride, percent: levels } : undefined,
     events: result.eventCount,

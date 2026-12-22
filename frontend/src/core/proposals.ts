@@ -10,6 +10,7 @@ import { animationKeys, showSchema } from './schema';
 import { planSequence, saveSequence, totalBeats } from './sequences';
 import { placeSet, shapes } from './studio';
 import { sortedSets, moveDuration, countsForSeconds } from './drill';
+import { clockOf, holdHits } from './music';
 import { tempoMapOf } from './tempo';
 import { insertionInfo, type NewSetTiming } from './drillEdit';
 
@@ -340,12 +341,16 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
       }
       case 'tempo': {
         if (a.beat >= show.lengthBeats) throw Error('Tempo must start before the end.');
+        const before = clockOf(show);
         const meter = a.meter ?? tempoMapOf(show.tempo).position(a.beat).beatsPerMeasure;
         show.tempo = show.tempo
           .filter((t) => t.startBeat !== a.beat)
           .concat({ startBeat: a.beat, bpm: a.bpm, beatsPerMeasure: meter })
           .sort((a, b) => a.startBeat - b.startBeat);
         changes.push(a.bpm + ' BPM · ' + meter + ' beats per measure from beat ' + a.beat);
+        const problems = holdHits(show, before);
+        const fixed = show.music?.moments.filter((m) => m.keeps === 'time').length;
+        if (fixed) changes.push('Keep fixed hits and the lights on them at their recording time', ...problems);
         break;
       }
       case 'layout': {

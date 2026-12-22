@@ -42,7 +42,9 @@ import { activeLayers, blendNames, clockMs, retimeLayers } from '../core/layers'
 import { EFFECTS } from '../core/effects';
 import { peakRange } from '../core/audio';
 import { useAudio, toggleMute, setVolume } from '../state/audio';
+import { exactTime, momentBeat, momentShowMs } from '../core/music';
 import { Btn, Menu, drag, tint } from './kit';
+import './music.css';
 import { DrillTimeline } from './DrillTimeline';
 import {
   get,
@@ -471,12 +473,43 @@ export const Timeline = memo(function Timeline() {
           <div className="lane" onPointerDown={(e) => scrub(e, ms)}>
             {show.audio ? (
               <Wave w={w} ms={ms} offset={show.audio.offsetMs} />
-            ) : (
+            ) : show.music?.moments.length ? null : (
               <button onClick={cmd.importMusic}>
                 <Music />
                 Add soundtrack
               </button>
             )}
+            {show.music?.phrases.map((p) => (
+              <div key={p.id} className="phrase" style={{ left: x(p.start), width: x(p.end) - x(p.start) - 1 }}>
+                {p.label}
+              </div>
+            ))}
+            {show.music?.moments.map((m) => {
+              const at = momentShowMs(show, m);
+              if (at < 0 || at > ms) return null;
+              return (
+                <button
+                  key={m.id}
+                  className={'moment ' + m.keeps}
+                  style={{ left: (at / ms) * w }}
+                  title={
+                    m.label +
+                    ' · ' +
+                    (m.keeps === 'time'
+                      ? 'stays at ' + exactTime(m.at) + ' in the recording'
+                      : 'follows its count')
+                  }
+                  aria-label={m.label}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    seek(momentBeat(show, m));
+                  }}
+                  onDoubleClick={() => dialog('music')}
+                >
+                  <span>{m.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
         {drill ? (

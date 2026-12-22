@@ -4,7 +4,7 @@
 
 **First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
 
-**1A through 1D and 2A through 2D are implemented locally, including the phase 2 failure drill. 3A through 3D are implemented as Studio previews. Nothing from phase 2 has been checked on a real prop. The 1D and 3A through 3D volunteer trials are pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+**1A through 1D and 2A through 2D are implemented locally, including the phase 2 failure drill. 3A through 3D are implemented as Studio previews. 4A is implemented and has been tried only with a generated recording. Nothing from phase 2 has been checked on a real prop. The 1D, 3A through 3D and 4A volunteer trials are pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
 
 ## Delivery sequence
 
@@ -146,6 +146,16 @@ The library belongs to one show. A collection to carry between shows is still a 
 | 4C · Review the full production | Phrase coverage, group and formation checks, references and a volunteer run sheet | Account for all 33 scenes, three sync points, the 8:10.773 music endpoint and the 18:10.773 lighting stop. Label all substitutions. On a different design, show who is affected by a field effect or obscured by an overlay. |
 | 4D · Rehearse and hand off | Offline pack, current A–D cue checks, simulated operator scenarios and rollback | Reopen the pack and compare its lighting with direct export. Rehearse missed, repeated, early and late corrections and Off. A successor identifies which behavior is simulated, which is programmed and which was observed. |
 
+**4A scope.** A show has one music map. It holds the recording's identity, moments, phrases and rejected suggestions. A moment keeps either its time in the recording or its count. A phrase always keeps its counts. Rehearsal marks and cues stay separate, but a mark placed on a fixed hit stays with it.
+
+A recording is recognized by its contents, so renaming the file changes nothing. Replacing it keeps the map and the first-beat offset, then asks whether it is the same performance.
+
+Every tempo, meter-section or first-beat change is compared before it is applied. When a mapped moment or phrase is affected, **Review timing change** shows old and new times for the map, cues, clips, drill sets and the end of the show. Lights that start or end on a fixed hit stay on it unless the volunteer turns that off. A locked track, an overlap or a clip that would become too short is listed as a conflict. Drill sets always follow their counts. Assistant tempo drafts use the same rule.
+
+Suggestions come only from changes in loudness. Studio does not claim to find downbeats, phrases or instruments. **Lands here** solves the tempo of one section from a count somebody heard.
+
+Links between repeated phrases and a map shared by several shows are not included. A show with a map is format 3. Format 3 development builds made before 4A drop the map and should not be used to resave it. See [how to verify 4A](#verify-milestone-4a).
+
 **Separate remote decision.** The historical program’s guarded corrections, current A–D jumps, sequential advance and ten dedicated buttons need distinct tests. Evaluate compatibility across the editor, export, remote and receiver before promising any additional mode. Keep unsupported mappings visible. Use [the historical rehearsal checks](UPDATED-2026.md#rehearsal-checks-for-operator-and-receivers).
 
 ## Phase 5 · External AI access and broader coverage
@@ -279,6 +289,21 @@ The [layer tests](../frontend/src/core/layers.test.ts) compare eight lights at 5
 11. Ask a volunteer to choose one of the looks and explain what they heard that influenced the choice. This step is still open.
 
 The [comparison tests](../frontend/src/core/looks.test.ts) check that only lights 78 to 139 change between 5:15 and 5:38, that revisions leave their source alone, and that invalid assistant looks are refused. The [window tests](../frontend/src/ui/compareLooks.test.ts) switch looks and views during playback and confirm that the recording starts once.
+
+## Verify milestone 4A
+
+Use a show with a recording that has a clear hit at 5:10, and lights that start on it.
+
+1. Open **Soundtrack**. Choose **Beat one is at the playhead** on the first downbeat, then turn on **Count clicks** and listen.
+2. Mark the hit at 5:10. It reads “Keeps its time”. If your tap was early or late, **Move to the sound** offers a correction. Use the headphones button to hear two seconds before it.
+3. Add a phrase that ends on the hit.
+4. Reject one suggested moment.
+5. In **Show settings**, change the tempo of the section before the hit. The review lists the hit at 5:10.000, the phrase's old and new times and the gap between them under “These no longer line up”.
+6. Cancel. Nothing changes. Repeat and apply. The hit and the edge of the lights on it stay at 5:10.000. The phrase keeps its counts. One undo restores the original.
+7. Open **Soundtrack** again and choose **Find more**. The rejected moment stays away until you choose **Suggest again**.
+8. Replace the recording. Studio says how its length differs and asks whether it is the same performance. Choosing “Different” flags each moment until you confirm it.
+
+`npx vitest run src/core/music.test.ts src/ui/musicMap.test.ts` covers these steps with generated sound.
 
 ## Verify milestone 3D
 

@@ -1,0 +1,203 @@
+.musicMap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+}
+.musicMain,
+.musicSide {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.musicSide {
+  gap: 20px;
+}
+.musicMap section,
+.timingReview section {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 9px;
+  grid-template-columns: minmax(0, 1fr);
+}
+:is(.musicMap, .timingReview) :is(p, h4, ul) {
+  margin: 0;
+}
+.musicMap label:not(.numBox) {
+  margin: 0;
+}
+.musicMap b {
+  overflow-wrap: anywhere;
+}
+.musicWave {
+  width: 100%;
+  height: 150px;
+  border-radius: 6px;
+  background: #16171d;
+  cursor: crosshair;
+  touch-action: none;
+}
+.musicWave.whole {
+  height: 46px;
+}
+.musicTransport {
+  flex-wrap: wrap;
+}
+.musicNow b {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.musicNow {
+  color: var(--fg-3);
+}
+.momentRow {
+  display: grid;
+  grid-template-columns: 32px minmax(90px, 1.4fr) minmax(82px, 0.8fr) minmax(100px, 1.2fr) minmax(98px, 1fr) 32px;
+  gap: 7px;
+  align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.momentRow > * {
+  min-width: 0;
+  margin: 0;
+}
+.momentRow > small {
+  grid-column: 2 / span 2;
+  color: var(--fg-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.momentRow > small ~ button {
+  grid-column: 4 / -1;
+  justify-self: start;
+  font-size: 12px;
+}
+.landing {
+  align-items: end;
+}
+.landing label {
+  flex: 1;
+  min-width: 0;
+}
+.suggestions {
+  list-style: none;
+  padding: 0;
+  max-height: 300px;
+  overflow: auto;
+}
+.suggestions li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.suggestions li > span {
+  flex: 1;
+  min-width: 0;
+}
+.suggestions li > button:first-child {
+  font-variant-numeric: tabular-nums;
+}
+.musicSide summary {
+  cursor: pointer;
+  color: var(--fg-3);
+  font-size: 12px;
+}
+dialog.timingReview[open] {
+  width: min(720px, 95vw);
+}
+.timingReview .dialogBody {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.timingReview ul {
+  padding-left: 18px;
+}
+.timingReview li + li {
+  margin-top: 5px;
+}
+.timingReview table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.timingReview :is(th, td) {
+  padding: 7px 10px 7px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.timingReview :is(thead, tbody) th {
+  background: none;
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+.timingReview tr:last-child th[scope='row'] {
+  border-bottom: 0;
+}
+.timingReview thead th {
+  color: var(--fg-3);
+  font-weight: 500;
+}
+.timingReview tbody th {
+  max-width: 180px;
+  color: var(--fg);
+  white-space: normal;
+}
+.moment {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 9px;
+  height: auto;
+  margin-left: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(#3ddc84, #3ddc84) center / 2px 100% no-repeat;
+}
+.moment.count {
+  background-image: linear-gradient(var(--accent), var(--accent));
+}
+.moment span {
+  position: absolute;
+  left: 8px;
+  top: 2px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #16171dd0;
+  color: #a6efc4;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.moment.count span {
+  color: var(--accent-hover);
+}
+.phrase {
+  position: absolute;
+  bottom: 0;
+  height: 14px;
+  padding: 0 5px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--accent-panel);
+  color: var(--accent-hover);
+  font-size: 10px;
+  line-height: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+@media (max-width: 900px) {
+  .musicMap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
