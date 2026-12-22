@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { compatible, receiverIssue, type ReceiverScan, type ReceiverInfo } from '../core/fleet';
+import { compatible, declared, receiverIssue, type ReceiverScan, type ReceiverInfo } from '../core/fleet';
 import { profileLights, routes } from '../core/props';
 import { getBackend } from '../platform/backend';
 import { rescan } from '../state/devices';
@@ -102,9 +102,7 @@ export function ReceiverTools({ mode, scan, busy, setBusy }: Props) {
               <span>
                 {r.drive} · {r.propId ? 'Prop #' + r.propId : 'Unknown prop'}
               </span>
-              <span>
-                {r.firmware || 'Unreported'} {r.format ? ' · v' + r.format : ''}
-              </span>
+              <span>{[r.firmware || 'Unreported', declared(r)].filter(Boolean).join(' · ')}</span>
               <b className={compatible(r) ? 'ready' : 'warning'}>{receiverIssue(r) ?? 'Compatible'}</b>
             </div>
           ))}

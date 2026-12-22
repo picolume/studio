@@ -11,7 +11,7 @@ This is the 5C record for every row of the feature map. It covers an outside AI 
 | **Deferred** | It needs reviewed drafts (5B) or information that is not shared yet. |
 | **Person** | It stays in Studio with a person. |
 
-“Topic” means a topic of `studio_inspect`. [access.test.ts](../frontend/src/core/access.test.ts) tests them unless another test is named. No row has been tried by a volunteer or with a commercial AI app.
+“Topic” means a topic of `studio_inspect`. [access.test.ts](../frontend/src/core/access.test.ts) tests them unless another test is named. No row has been tried by a volunteer. OpenAI's Codex has read the overview, the performers and the show check of Field Lights. The other topics have not been tried with a commercial AI app.
 
 ## Projects, music and timing
 

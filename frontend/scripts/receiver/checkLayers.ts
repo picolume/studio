@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import type { buildHost } from './host';
+import { trialText } from './board';
 import { layeredBinary, layeredBudget, layeredMinute, type Program } from './layers';
 
-export function checkLayers(run: ReturnType<typeof buildHost>, v5: ReadonlyMap<string, Buffer>, times: number[]) {
+export function checkLayers(
+  run: ReturnType<typeof buildHost>,
+  onBoard: (sketch: string) => ReturnType<typeof buildHost>,
+  v5: ReadonlyMap<string, Buffer>,
+  times: number[],
+) {
   for (const [name, bytes] of v5) {
     const samples = name === 'keys1024' || name === 'drift' ? [0, 500, 999, 1000, 511999] : times;
     const released = run(bytes, samples);
@@ -93,5 +99,18 @@ export function checkLayers(run: ReturnType<typeof buildHost>, v5: ReadonlyMap<s
       assert.equal(run(invalid, [], true), null, 'accepted invalid byte at ' + at);
     }
   }
+  // The sketch built for a board must agree with both players it combines.
+  const trial = onBoard(trialText());
+  for (const [name, bytes] of v5) {
+    const samples = name === 'keys1024' || name === 'drift' ? [0, 500, 999, 1000, 511999] : times;
+    assert.deepEqual(trial(bytes, samples, true), run(bytes, samples), 'trial v5 regression in ' + name);
+  }
+  for (const name of ['plain', 'seven', 'whole', 'budget'] as const) {
+    const bytes = Buffer.from(layeredBinary(cases[name]));
+    assert.deepEqual(trial(bytes, times, true), run(bytes, times, true), 'trial differs in ' + name);
+    assert.equal(trial(bytes.subarray(0, -1), [], true), null);
+  }
+  assert(trial(Buffer.from(layeredBinary(plain)), ['sweep'], true));
+  console.log('PASS: the sketch for a board trial matches the released and layered players');
   console.log('PASS: v5 replay, experimental parity, 3,151 frames per prop, cues, seek, masks and overlays');
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { showBinary } from '../../src/core/binary';
@@ -178,7 +178,16 @@ function study(dir: string) {
   checkMinute(run, files.get('minute')!);
   checkProduction(run);
   checkRemote(dir);
-  checkLayers(run, files, times);
+  checkLayers(
+    run,
+    (sketch) => {
+      const trial = join(dir, 'trial');
+      mkdirSync(trial);
+      return buildHost(trial, sketch);
+    },
+    files,
+    times,
+  );
 }
 
 const dir = mkdtempSync(join(tmpdir(), 'picolume-study-'));

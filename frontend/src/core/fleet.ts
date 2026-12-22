@@ -11,15 +11,37 @@ import type { Show } from './model';
 
 import { RECEIVER_FORMAT } from './compile';
 
-// Today's device file advertises one format. A higher version alone promises
-// neither v5 playback nor any particular layered effect.
-export function receiverIssue(r: ReceiverInfo): string | null {
+/** What a show file asks of a receiver. */
+export interface Needs {
+  format: number;
+  features?: readonly string[];
+}
+/** Every show Studio exports today. */
+const exported: Needs = { format: RECEIVER_FORMAT };
+
+const versions = (r: ReceiverInfo) => r.formats ?? (r.format ? [r.format] : []);
+/** What a receiver declares, such as "v5, v6 · L1". */
+export const declared = (r: ReceiverInfo) =>
+  [
+    versions(r)
+      .map((n) => 'v' + n)
+      .join(', '),
+    ...(r.features ?? []),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+// Only a version or feature that firmware names counts. A higher version alone
+// promises neither v5 playback nor any particular layered effect.
+export function receiverIssue(r: ReceiverInfo, needs = exported): string | null {
   if (r.mode !== 'upload') return 'Reconnect in upload mode';
   if (r.idSource !== 'device' || r.propId == null || !r.board) return 'Receiver identity unconfirmed';
   if (!r.firmware) return 'Firmware version missing';
   if (!r.format) return 'Show format unconfirmed';
-  if (r.format !== RECEIVER_FORMAT) return `Reports v${r.format}, needs v${RECEIVER_FORMAT}`;
-  return null;
+  if (!versions(r).includes(needs.format))
+    return `Plays ${declared({ ...r, features: [] })}, needs v${needs.format}`;
+  const missing = needs.features?.find((f) => !r.features?.includes(f));
+  return missing ? 'Does not play ' + missing : null;
 }
 
 export function compatible(r: ReceiverInfo) {
@@ -37,6 +59,9 @@ export interface LightRequest {
 }
 export interface ReceiverInfo {
   format?: number;
+  /** Every show file version and extra feature the firmware says it plays. */
+  formats?: number[] | null;
+  features?: string[] | null;
   board?: string;
   testPort?: string;
   drive: string;

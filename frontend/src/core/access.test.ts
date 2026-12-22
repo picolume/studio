@@ -175,6 +175,19 @@ describe('reads for an outside AI app', () => {
     expect(all(show, { topic: 'drill' })[1]!.withoutPosition).toBe(18);
   });
 
+  it('says that names and positions are the choice of the user', () => {
+    const show = snap(openingShow());
+    const hidden = ask(show, 'studio_overview', {}).notShared.join('\n');
+    expect(hidden).toMatch(/names and labels\. The user can turn on Names/);
+    expect(hidden).toMatch(/positions and distances\. The user can turn on Positions/);
+    expect(ask(show, 'studio_overview', {}, open).notShared.join('\n')).not.toMatch(/turn on/);
+    const people = { ...pin, topic: 'performers' };
+    expect(ask(show, 'studio_inspect', people).names).toMatch(/Not shared\. The user can turn on Names/);
+    expect(ask(show, 'studio_inspect', people, open)).not.toHaveProperty('names');
+    const args = { ...pin, topic: 'positions', refs: ['set1'] };
+    expect(refusal(() => ask(show, 'studio_inspect', args)).next).toMatch(/turn on Positions/);
+  });
+
   it('pages through 120 people without losing one', () => {
     const show = snap(afterglow());
     const people = all(show, { topic: 'performers' });

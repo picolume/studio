@@ -28,7 +28,16 @@ const instructions = "Reads the light show open in PicoLume Studio on this compu
 
 type person struct {
 	Name    string `json:"name"`
+	Title   string `json:"title"`
 	Version string `json:"version"`
+}
+
+// called is the name to show a person. Title is meant for people, and older apps lack it.
+func (p person) called() string {
+	if label(p.Title, 60) != "" {
+		return p.Title
+	}
+	return p.Name
 }
 
 type request struct {
@@ -226,7 +235,7 @@ func (h *helper) start(ctx context.Context, id json.RawMessage, p params, now bo
 	h.mu.Unlock()
 	go func() {
 		defer cancel()
-		result, failure := h.link.call(call, client.Name, client.Version, p.Name, p.Arguments)
+		result, failure := h.link.call(call, client.called(), client.Version, p.Name, p.Arguments)
 		out := map[string]any{}
 		if failure != nil {
 			result, _ = json.Marshal(map[string]any{"error": failure})

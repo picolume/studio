@@ -193,7 +193,7 @@ For an independent conversion comparison, run `npm run check:migration -- "path/
 
 The [Milestone 1E receiver study](docs/RECEIVER-FEASIBILITY.md) compares the 2026 lighting reference with v5 playback. Run `npm run check:receiver` in `frontend` with the two source checkouts and toolchain listed there. The experiment uses simulated LEDs and leaves devices untouched.
 
-The same command runs the [Milestone 1F compatibility prototype](docs/RECEIVER-COMPATIBILITY.md). It replays v5 files and checks layered playback against the 2026 reference. Studio still exports and uploads v5 only.
+The same command runs the [Milestone 1F compatibility prototype](docs/RECEIVER-COMPATIBILITY.md). It replays v5 files and checks layered playback against the 2026 reference. Studio still exports and uploads v5 only. `npm run check:board -- <folder>` compiles [a trial receiver image](docs/RECEIVER-COMPATIBILITY.md#time-the-layered-player-on-a-board) and reports its memory use. It does not touch a device.
 
 From a clean Studio Git checkout, run `./release-local.ps1 -Install` to build and test the Windows package, then collect it alongside the matching source ZIP, revision, guide, field checklist, samples and SHA-256 checksums under `build/bin/release`. This command does not publish anything. To rebuild from the source ZIP, extract it and run `./build-windows.ps1 -Install -Package` followed by `./test-package.ps1` with the tools below.
 

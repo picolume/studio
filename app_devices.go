@@ -113,20 +113,19 @@ func (a *App) UploadShow(show showbin.Show, reviewed []device.Receiver) (*Upload
 		expected[r.Drive] = r
 	}
 	seen := make(map[int]bool)
+	need := device.Needs{Format: showbin.FormatVersion}
 	for _, r := range targets {
 		if !reflect.DeepEqual(expected[r.Drive], r) {
 			return nil, changed
 		}
 		delete(expected, r.Drive)
-		if r.Format != showbin.FormatVersion || r.Firmware == "" || r.PropID == nil || r.Board == "" {
-			return nil, fmt.Errorf("%s needs a receiver reporting v%d before upload", r.Drive, showbin.FormatVersion)
+		if why := r.Missing(need); why != "" {
+			return nil, fmt.Errorf("nothing was uploaded. %s %s", r.Drive, why)
 		}
-		if r.PropID != nil {
-			if seen[*r.PropID] {
-				return nil, fmt.Errorf("duplicate prop #%d. Check receiver tags", *r.PropID)
-			}
-			seen[*r.PropID] = true
+		if seen[*r.PropID] {
+			return nil, fmt.Errorf("duplicate prop #%d. Check receiver tags", *r.PropID)
 		}
+		seen[*r.PropID] = true
 	}
 	var written []string
 	for _, r := range targets {
