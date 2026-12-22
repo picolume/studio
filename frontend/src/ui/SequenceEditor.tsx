@@ -19,6 +19,8 @@ import type { LayerView } from '../core/render';
 import { SequenceStart, TargetTrack } from './SequenceStart';
 import { forPart, stripLength, withPart } from '../core/segments';
 import { StepControls } from './StepControls';
+import { PartMap, SavedLibrary, applyMapping, buildOf, mapped, startMapping, type Mapping } from './SavedLooks';
+import { fitsBuild } from '../core/library';
 import { MAX_KEYS } from '../core/animation';
 import './sequence.css';
 
@@ -96,6 +98,7 @@ export function SequenceLibrary() {
           )}
         </div>
       ))}
+      <SavedLibrary />
       {starting && (
         <SequenceStart
           close={() => setup(false)}
@@ -123,6 +126,9 @@ function SequenceEditor({
     el.showModal();
     return () => el.close();
   }, []);
+  // Fitting a sequence to another prop makes a new one. The saved sequence stays.
+  const [id, identify] = useState(source.id);
+  const [fitting, fit] = useState<Mapping | null>(null);
   const [name, rename] = useState(source.name);
   const [steps, change] = useState(source.steps);
   const [index, choose] = useState(0);
@@ -147,9 +153,7 @@ function SequenceEditor({
     () => planSequence(show, steps, trackId, start, repeats),
     [show, steps, trackId, start, repeats],
   );
-  const duplicate = show.sequences?.some(
-    (s) => s.id !== source.id && s.name.toLowerCase() === name.trim().toLowerCase(),
-  );
+  const duplicate = show.sequences?.some((s) => s.id !== id && s.name.toLowerCase() === name.trim().toLowerCase());
   const names = step.segments?.map((p) => p.name.trim().toLowerCase()) ?? [];
   const badParts = names.includes('') || new Set(names).size !== names.length;
   const invalid = !name.trim() || duplicate || badParts;
@@ -158,7 +162,7 @@ function SequenceEditor({
 
   function save(place: boolean) {
     if (invalid || (place && (!plan.clips || (plan.overlaps && !replace)))) return;
-    const sequence = { id: source.id, name: name.trim(), steps };
+    const sequence = { id, name: name.trim(), steps };
     edit((place ? 'Place ' : 'Save ') + sequence.name, (d) => {
       if (dirty || !source.name) saveSequence(d, sequence);
       if (place && plan.clips) d.clips = plan.clips;
@@ -171,6 +175,20 @@ function SequenceEditor({
     } else toast('Saved to project sequences');
   }
 
+  const build = profile && buildOf(profile);
+  const misfit = !!build && !fitsBuild(step, build);
+  function useFit() {
+    if (!build || !fitting) return;
+    change(applyMapping(steps, leds, build, fitting).steps);
+    focus(0);
+    confirm(false);
+    fit(null);
+    if (id === source.id && source.name) {
+      identify(newId('seq'));
+      const end = ' · ' + build.leds + ' lights';
+      rename(name.trim().slice(0, 80 - end.length) + end);
+    }
+  }
   const patch = (over: Pick<SequenceStep, 'layers' | 'blend'>) =>
     change(steps.map((s, i) => (i === index ? { ...s, ...over } : s)));
   function update(next: SequenceStep) {
@@ -334,6 +352,7 @@ function SequenceEditor({
             change={(id) => {
               target(id);
               confirm(false);
+              fit(null);
             }}
           />
           <div>
@@ -364,6 +383,32 @@ function SequenceEditor({
             )}
           </div>
         </div>
+        {misfit && (
+          <div className="saveForm" role="group" aria-label="Fit to this prop">
+            {fitting ? (
+              <>
+                <PartMap steps={steps} leds={leds} build={build} value={fitting} change={fit} />
+                <div className="inline">
+                  <button className="soft" onClick={() => fit(null)}>
+                    Cancel
+                  </button>
+                  <button className="active" disabled={!mapped(fitting)} onClick={useFit}>
+                    Fit all steps
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="between">
+                <span>
+                  The parts here do not match {profile.name}. {source.name && 'Fitting makes a copy.'}
+                </span>
+                <button className="soft" onClick={() => fit(startMapping(steps[0]!, build))}>
+                  Fit to {profile.name}…
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         {plan.previewOnly && (
           <p className="warning">
             This sequence has a custom effect, layer or blend. You can place and rehearse it here, but the show

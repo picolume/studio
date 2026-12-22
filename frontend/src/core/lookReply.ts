@@ -53,6 +53,8 @@ export const lookInstructions = [
 ].join('\n');
 
 /** Only the part, the looks being compared and how loud the music is. */
+/** Library links mean nothing outside Studio. */
+const plain = ({ saved: _, ...look }: Look) => look;
 export function describeLooks(
   show: Show,
   target: LookTarget,
@@ -74,8 +76,8 @@ export function describeLooks(
     lights: count,
     heightsDrawn: !!profile && !!partHeights(profile.design, profile.ledCount, first, count),
     clip: { seconds: seconds(endMs - startMs), counts: clip.length },
-    lookInShow: look,
-    options: options.map(({ tag, name, look }) => ({ tag, name, look })),
+    lookInShow: plain(look),
+    options: options.map(({ tag, name, look }) => ({ tag, name, look: plain(look) })),
     selected: chosen?.tag ?? 'the look in the show',
     room: MAX_AI_LOOKS,
     music:

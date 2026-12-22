@@ -205,6 +205,7 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
         const step = effectStep(a.light, clip.length);
         const replaced = target.custom?.name;
         delete target.custom;
+        delete target.saved;
         target.effect = step.effect;
         target.params = step.params;
         if (step.keys) target.keys = step.keys;

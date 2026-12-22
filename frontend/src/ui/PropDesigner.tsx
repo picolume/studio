@@ -37,7 +37,7 @@ import { PlanEditor, type SectionEdit } from './PlanEditor';
 import { CountInput } from './planFields';
 import { setReference } from './planReference';
 import { StripLayout } from './StripLayout';
-import { LightsInput } from './Layers';
+import { LightsInput } from './LightsInput';
 import { withinStrip } from '../core/layers';
 import './designer.css';
 

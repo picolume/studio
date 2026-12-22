@@ -10,7 +10,7 @@ import type { TempoMap } from './tempo';
  * Alternatives for one part of one clip. An option holds only that part's look, so
  * the rest of the clip, its timing, layers and blend cannot change with it.
  */
-export type Look = Pick<StripSegment, 'effect' | 'params' | 'keys' | 'custom'>;
+export type Look = Pick<StripSegment, 'effect' | 'params' | 'keys' | 'custom' | 'saved'>;
 export interface LookTarget {
   clipId: Id;
   /** The named part, or null when one look covers the whole strip. */
@@ -29,29 +29,33 @@ export interface LookOption {
 }
 export const MAX_LOOKS = 8;
 
-const pick = ({ effect, params, keys, custom }: Look): Look => ({
+export const lookOf = ({ effect, params, keys, custom, saved }: Look): Look => ({
   effect,
   params,
   ...(keys && { keys }),
   ...(custom && { custom }),
+  ...(saved && { saved }),
 });
-export const sameLook = (a: Look, b: Look) => JSON.stringify(pick(a)) === JSON.stringify(pick(b));
+/** Where a look was saved does not change what it plays. */
+const content = (look: Look) => JSON.stringify({ ...lookOf(look), saved: undefined });
+export const sameLook = (a: Look, b: Look) => content(a) === content(b);
 
 /** Null when the clip or part is gone. */
 export function targetLook(show: Show, { clipId, part }: LookTarget) {
   const clip = show.clips.find((c) => c.id === clipId);
   const track = clip && show.tracks.find((t) => t.id === clip.trackId);
   if (!clip || !track) return null;
-  if (!clip.segments) return part === null ? { clip, track, first: 0, leds: null, look: pick(clip) } : null;
+  if (!clip.segments) return part === null ? { clip, track, first: 0, leds: null, look: lookOf(clip) } : null;
   const i = clip.segments.findIndex((p) => p.name === part);
   if (i < 0) return null;
   const first = clip.segments.slice(0, i).reduce((n, p) => n + p.leds, 0);
-  return { clip, track, first, leds: clip.segments[i]!.leds, look: pick(clip.segments[i]!) };
+  return { clip, track, first, leds: clip.segments[i]!.leds, look: lookOf(clip.segments[i]!) };
 }
 /** Everything outside the chosen part is the same object as before. */
 export function withLook(show: Show, target: LookTarget, look: Look): Show {
   if (!targetLook(show, target)) throw Error('That clip or part is no longer in the show.');
-  const swap = <T extends Look>({ keys: _, custom: __, ...rest }: T) => ({ ...rest, ...pick(look) }) as T;
+  const swap = <T extends Look>({ keys: _, custom: __, saved: ___, ...rest }: T) =>
+    ({ ...rest, ...lookOf(look) }) as T;
   return {
     ...show,
     clips: show.clips.map((c): Clip => {

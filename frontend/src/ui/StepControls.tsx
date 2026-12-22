@@ -1,10 +1,12 @@
 import { CUSTOM, lightColor, startCustom } from '../core/customEffect';
 import { EFFECTS, paramsFor } from '../core/effects';
+import type { Place } from '../core/library';
 import type { SequenceStep } from '../core/model';
 import { Color } from './Color';
 import { EffectDesigner } from './EffectDesigner';
 import { Keyframes } from './Keyframes';
 import { Num, tint } from './kit';
+import { SavedControls } from './SavedLooks';
 
 const effects = Object.values(EFFECTS).filter((d) => d.kind === 'native' || d.id === CUSTOM);
 
@@ -16,6 +18,7 @@ export function StepControls({
   hideDuration = false,
   leds,
   drawn,
+  place,
 }: {
   step: SequenceStep;
   update: (s: SequenceStep) => void;
@@ -25,6 +28,8 @@ export function StepControls({
   /** Lights in the part this step plays on. */
   leds: number;
   drawn: boolean;
+  /** Where this look sits in the show, when it is not a draft. */
+  place?: Place;
 }) {
   const params = EFFECTS[step.effect]!.params;
   const set = (key: string, value: string | number | boolean) =>
@@ -45,11 +50,12 @@ export function StepControls({
                   effect,
                   params: {},
                   keys: undefined,
+                  saved: undefined,
                   custom: startCustom('Traveling light', lightColor(step, '#38ceff')),
                 });
               const next = paramsFor(effect);
               if (next.color && (step.params.color || step.custom)) next.color = lightColor(step);
-              update({ ...step, effect, params: next, keys: undefined, custom: undefined });
+              update({ ...step, effect, params: next, keys: undefined, custom: undefined, saved: undefined });
             }}
           >
             {!effects.some((d) => d.id === step.effect) && (
@@ -77,6 +83,14 @@ export function StepControls({
           </div>
         )}
       </div>
+      <SavedControls
+        look={step}
+        leds={leds}
+        place={place}
+        change={({ effect, params, keys, custom, saved }) =>
+          update({ ...step, effect, params, keys, custom, saved })
+        }
+      />
       {(['color', 'color2'] as const).map(
         (p) =>
           params.includes(p) &&

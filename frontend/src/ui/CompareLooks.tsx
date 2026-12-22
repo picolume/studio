@@ -30,6 +30,7 @@ import { Btn } from './kit';
 import { LightInspector } from './LightInspector';
 import { PassageControls, passageRange, usePassage } from './Passage';
 import { NameInput } from './planFields';
+import { savedChoices } from './SavedLooks';
 import { space, useSpace } from './session';
 import { render, scenery } from './stadium';
 import { StepControls } from './StepControls';
@@ -124,6 +125,7 @@ function Comparison({ target, api, close }: { target: LookTarget; api?: Assistan
     [profile],
   );
   const scenes = new Map(shown.map((s) => [s, propScene(buildFrameContext(s.show, tm, ms), index)!]));
+  const saved = savedChoices(show.library, leds);
   const place = target.part ?? 'Whole strip';
   const full = options.length >= MAX_LOOKS;
 
@@ -140,6 +142,10 @@ function Comparison({ target, api, close }: { target: LookTarget; api?: Assistan
   function start(value: string) {
     const [kind, id] = value.split(':') as [string, string];
     if (kind === 'copy') return add(effectName(original), original);
+    if (kind === 'saved') {
+      const choice = saved.find((s) => s.key === value.slice(6))!;
+      return add(choice.name, choice.look);
+    }
     const color = lightColor(original, '#38ceff');
     if (kind === 'custom') {
       const custom = startCustom(id as CustomStart, color === '#000000' ? '#38ceff' : color);
@@ -215,6 +221,16 @@ function Comparison({ target, api, close }: { target: LookTarget; api?: Assistan
             >
               <option value="">Add a look…</option>
               <option value="copy:">Copy of the look in the show</option>
+              {saved.length > 0 && (
+                <optgroup label="Saved looks">
+                  {saved.map((s) => (
+                    <option key={s.key} value={'saved:' + s.key}>
+                      {s.name}
+                      {s.hint && ' (' + s.hint + ')'}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
               <optgroup label="Receivers can play">
                 {Object.values(EFFECTS)
                   .filter((d) => d.kind === 'native')
@@ -358,7 +374,7 @@ function Comparison({ target, api, close }: { target: LookTarget; api?: Assistan
               </button>
             </>
           ) : (
-            'Looks stay here until you close this show. They are not saved with it.'
+            'Looks stay here until you close this show. To keep one, choose Save look.'
           )}
         </span>
         <button className="primary" disabled={!option || track.lock} onClick={use}>
@@ -536,7 +552,9 @@ function Selected({
         leds={leds}
         drawn={drawn}
         hideDuration
-        update={({ effect, params, keys, custom }) => change({ look: { effect, params, keys, custom } })}
+        update={({ effect, params, keys, custom, saved }) =>
+          change({ look: { effect, params, keys, custom, saved } })
+        }
       />
     </>
   );

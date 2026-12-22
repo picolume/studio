@@ -4,7 +4,7 @@
 
 **First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
 
-**1A through 1D and 2A through 2D are implemented locally, including the phase 2 failure drill. 3A, 3B and 3C are implemented as Studio previews. Nothing from phase 2 has been checked on a real prop. The 1D, 3A, 3B and 3C volunteer trials are pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+**1A through 1D and 2A through 2D are implemented locally, including the phase 2 failure drill. 3A through 3D are implemented as Studio previews. Nothing from phase 2 has been checked on a real prop. The 1D and 3A through 3D volunteer trials are pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
 
 ## Delivery sequence
 
@@ -109,7 +109,7 @@ Studio now compares the show before and after any hardware change. **Review hard
 
 **3A scope.** A custom effect is a choice beside the receiver effects, on a whole strip or one named part. Color, motion and brightness are stored separately. Every value is computed from the time since the clip started, so a direct seek and continuous playback agree. Its lap can follow seconds or counts. Colors by height use the drawn light positions and follow the path, with a notice, when nobody has drawn them.
 
-Receiver 0.3.0 cannot play these looks, so the compiler reports each one by name and blocks export. It never substitutes a native effect. A show with a custom effect is saved as format 3, which released Studio versions refuse. Format 3 development builds made before 3A do not know this effect and should not be used to resave such a show. Still open are layers and transitions in 3B, edges that soften during a clip in 3C, and saving an effect or palette on its own in 3D. Splitting a clip or starting a new step restarts its motion, as it does for receiver effects. See [how to verify 3A](#verify-milestone-3a).
+Receiver 0.3.0 cannot play these looks, so the compiler reports each one by name and blocks export. It never substitutes a native effect. A show with a custom effect is saved as format 3, which released Studio versions refuse. Format 3 development builds made before 3A do not know this effect and should not be used to resave such a show. Layers and transitions follow in 3B, edges that soften during a clip in 3C, and saving an effect or palette on its own in 3D. Splitting a clip or starting a new step restarts its motion, as it does for receiver effects. See [how to verify 3A](#verify-milestone-3a).
 
 **3B scope.** A clip or step can carry layers and an entry blend, over the whole prop and all of its parts. A layer has its own lights, look, timing and rule: replace, mix, scale brightness or add light. Its lights are listed in travel order, so 50–34 climbs the back of the leg. A blend takes over from whatever played just before on the same track, or from a lower track when there was nothing. The outgoing look keeps moving past its own end, or holds its last frame. An effect can also run from the start of the show, so splitting a clip no longer has to restart it.
 
@@ -123,7 +123,15 @@ The passage starts two seconds before the previous clip when that clip began wit
 
 A custom effect can now change how soft its color edges are while it plays. A show that uses this is saved as format 3, and earlier format 3 development builds refuse it.
 
-In the desktop app, an assistant can draft up to three looks at a time, including custom effects. Studio checks each reply strictly, refuses it whole if any look is invalid, and only adds options. The request contains the part's looks, its light count, its timing and music levels. Options stay in memory until the show is closed. Saving them belongs to 3D. Comparing layers, blends, several clips or saved sequence steps is not included. See [how to verify 3C](#verify-milestone-3c).
+In the desktop app, an assistant can draft up to three looks at a time, including custom effects. Studio checks each reply strictly, refuses it whole if any look is invalid, and only adds options. The request contains the part's looks, its light count, its timing and music levels. Options stay in memory until the show is closed, unless one is saved with **Save look**. Comparing layers, blends, several clips or saved sequence steps is not included. See [how to verify 3C](#verify-milestone-3c).
+
+**3D scope.** A show has its own library of palettes, effects and layered looks. Sequences stay in their existing list. Saving changes no placed lighting. Saving again under the same name adds a version, and earlier versions stay. A saved item needs no prop, so it opens after its original prop is gone.
+
+A placed effect is a full copy with a note of the version it came from. Studio lists what was changed in that copy, can put it back, and can move it to another version. Uses are updated only when somebody selects them. Copies that were changed locally are listed and start unselected. Uses on locked tracks cannot be selected. Removing an item leaves every copy as it is. Palettes, layered looks and sequences are copied without that note, so later versions do not reach them. Effects inside a layered look or sequence do keep it.
+
+On a different light count, the volunteer chooses the same lap time or the same pace, and whether trails keep their length or scale. Each choice shows its result. They also choose how the trail ends and which end it starts from. A layered look or sequence asks what plays on each part of the new prop. Only parts with the same name are filled in. Nothing can be placed until every part has a choice. Layer lights move with their part and can be corrected. Fitting a saved sequence makes a second sequence.
+
+The library belongs to one show. A collection to carry between shows is still a proposal. Field-wide effects cannot be saved. Studio does not suggest receiver substitutes for a look, so the approximation in the release decision below is still open. A show with saved items is format 3. Format 3 development builds made before 3D drop the library or refuse the show, and should not be used to resave it. See [how to verify 3D](#verify-milestone-3d).
 
 **Release decision.** Permit design previews for unsupported effects with a visible limitation. Export only validated output. An accepted approximation retains its original draft and lists visible differences for the next volunteer.
 
@@ -271,3 +279,16 @@ The [layer tests](../frontend/src/core/layers.test.ts) compare eight lights at 5
 11. Ask a volunteer to choose one of the looks and explain what they heard that influenced the choice. This step is still open.
 
 The [comparison tests](../frontend/src/core/looks.test.ts) check that only lights 78 to 139 change between 5:15 and 5:38, that revisions leave their source alone, and that invalid assistant looks are refused. The [window tests](../frontend/src/ui/compareLooks.test.ts) switch looks and views during playback and confirm that the recording starts once.
+
+## Verify milestone 3D
+
+1. Place a clip with a 62-light Shield part and set that part to the Soft ribbon custom effect. Choose **Save look**, then **Save to library**. The clip looks the same and reads “version 1 · as saved”.
+2. Use the saved look on a second clip. Set its trail to 4. Only that clip changes, and the Inspector lists the difference. **Back to saved** restores it.
+3. Set the trail to 4 again and save. The button offers version 2. The first clip still has nine trailing lights.
+4. Open **Effects → Custom → Soft ribbon**. Update the first clip to version 2. Undo restores it.
+5. Assign a profile with a 31-light Shield, save the show and reopen it. Soft ribbon still opens, with both versions.
+6. Select a clip on the 31-light part and choose **Compare looks**. Add Soft ribbon with the same lap time and again with the same pace. They read 4.34 seconds at 140 ms per light and 2.17 seconds at 70 ms per light.
+7. Save a clip with several parts as one look. Place it on the new prop. **Place** stays off until each part has a choice.
+8. Remove Soft ribbon from the library. Every placed clip stays the same.
+
+`npx vitest run src/core/library.test.ts src/ui/savedLooks.test.ts` covers these steps with simulated lights.

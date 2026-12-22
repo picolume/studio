@@ -24,6 +24,8 @@ import { Btn, Num, tint } from './kit';
 import { Color } from './Color';
 import { SequenceLibrary } from './SequenceEditor';
 import { StepControls } from './StepControls';
+import { SaveLayered, SavedControls } from './SavedLooks';
+import { clipPlace, putLook } from '../core/library';
 import { BlendControls, LayerControls } from './Layers';
 import { LightInspector } from './LightInspector';
 import { forPart, withPart, stripLength } from '../core/segments';
@@ -276,6 +278,7 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
                   c.effect = e.target.value;
                   delete c.keys;
                   delete c.custom;
+                  delete c.saved;
                   if (c.effect === CUSTOM) {
                     c.params = {};
                     c.custom = startCustom('Traveling light', color);
@@ -319,6 +322,7 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
               leds={c.segments[part]!.leds}
               drawn={drawn}
               hideDuration
+              place={clipPlace(c.id, part)}
               update={(next) =>
                 update((clip) => {
                   clip.segments = withPart(c, part, next).segments;
@@ -364,6 +368,17 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
             </div>
           </div>
         </section>
+        {!c.segments && (
+          <section>
+            <SavedControls
+              key={c.id}
+              look={c}
+              leds={total}
+              place={clipPlace(c.id)}
+              change={(next) => update((clip) => putLook(clip, next))}
+            />
+          </section>
+        )}
         <section className="clipBlend">
           <BlendControls
             step={c}
@@ -474,6 +489,7 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
             parts={c.segments ?? (profile?.ledCount === total ? (profile.design?.parts ?? []) : [])}
             drawn={drawn}
             clipId={c.id}
+            placed
             view={layerView ?? null}
             look={(layerView) => space({ layerView })}
             change={(layers) =>
@@ -483,6 +499,7 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
               })
             }
           />
+          <SaveLayered key={c.id + ':save'} clip={c} leds={total} />
         </section>
       </fieldset>
       <OneLight track={t} />

@@ -239,10 +239,27 @@ export const customEffectSchema = z
   })
   .strict()
   .refine((e) => e.motion || e.color.along !== 'head', 'colors follow a head that does not move');
+// Strict, so a fit this build cannot keep is refused instead of dropped.
+const savedLink = z
+  .object({
+    id,
+    version: z.number().int().min(1).max(50),
+    fit: z
+      .object({
+        leds: lights.min(1),
+        lap: z.enum(['time', 'step']),
+        sizes: z.enum(['keep', 'scale']),
+        closed: z.boolean().optional(),
+        flip: z.literal(true).optional(),
+      })
+      .strict(),
+  })
+  .strict();
 /** A custom effect carries its own controls. Every other effect must not. */
 const ownControls = (step: { effect: string; custom?: unknown; keys?: unknown }) =>
   (step.effect === CUSTOM) === !!step.custom && !(step.custom && step.keys);
 const stripEffect = {
+  saved: savedLink.optional(),
   keys: animationKeys.optional(),
   custom: customEffectSchema.optional(),
   effect: id.refine(
@@ -316,6 +333,65 @@ const sequenceStep = z.union([
   z.object({ effect: z.literal('segments'), params: z.object({}), length, segments, ...overlays }),
 ]);
 
+const { saved: _, ...savedEffect } = stripEffect;
+const savedBase = { id, name: z.string().trim().min(1).max(80), note: z.string().max(240) };
+const versions = <T extends z.ZodTypeAny>(content: T) => z.array(content).min(1).max(50);
+const library = z
+  .array(
+    z.discriminatedUnion('kind', [
+      z
+        .object({
+          ...savedBase,
+          kind: z.literal('palette'),
+          versions: versions(
+            z
+              .object({
+                colors: z
+                  .array(z.object({ color: hex, name: z.string().max(32) }).strict())
+                  .min(1)
+                  .max(MAX_STOPS),
+              })
+              .strict(),
+          ),
+        })
+        .strict(),
+      z
+        .object({
+          ...savedBase,
+          kind: z.literal('effect'),
+          versions: versions(
+            z
+              .object({
+                leds: lights.min(1),
+                look: z
+                  .object(savedEffect)
+                  .strict()
+                  .refine(hasControls, 'missing effect controls')
+                  .refine(ownControls, 'invalid custom effect'),
+              })
+              .strict(),
+          ),
+        })
+        .strict(),
+      z
+        .object({
+          ...savedBase,
+          kind: z.literal('layered'),
+          versions: versions(
+            z
+              .object({ leds: lights.min(1), step: sequenceStep })
+              .strict()
+              .refine(
+                ({ leds, step }) => !step.segments || step.segments.reduce((n, p) => n + p.leds, 0) === leds,
+                'part lengths must cover the saved strip',
+              ),
+          ),
+        })
+        .strict(),
+    ]),
+  )
+  .max(500);
+
 export const showSchema = z
   .object({
     schemaVersion: z.literal(SCHEMA_VERSION),
@@ -375,6 +451,7 @@ export const showSchema = z
           }, 'segment layouts differ across steps'),
       )
       .optional(),
+    library: library.optional(),
     clips: z.array(
       z
         .object({
@@ -387,6 +464,7 @@ export const showSchema = z
           segments: segments.optional(),
           keys: animationKeys.optional(),
           custom: customEffectSchema.optional(),
+          saved: savedLink.optional(),
           ...overlays,
         })
         .refine(ownControls, 'invalid custom effect')
@@ -416,6 +494,7 @@ export const showSchema = z
     for (const key of [
       'clips',
       'sequences',
+      'library',
       'marks',
       'performers',
       'profiles',
@@ -555,12 +634,17 @@ export function parseShow(json: string): Show {
 /**
  * Writes the oldest format that keeps everything. Format 2 builds discard fields
  * they do not know, so any plan, exact light position, dark light, custom effect,
- * layer or blend requires format 3, which those builds refuse.
+ * layer, blend or saved look requires format 3, which those builds refuse.
  */
 export function serializeShow(show: Show): string {
   const steps = [...show.clips, ...(show.sequences ?? []).flatMap((s) => s.steps)];
   const designed = steps.some((s) => s.custom || s.layers || s.blend || s.segments?.some((p) => p.custom));
-  if (designed || show.plans.length || show.profiles.some((p) => p.design?.lights || p.dark))
+  if (
+    designed ||
+    show.library?.length ||
+    show.plans.length ||
+    show.profiles.some((p) => p.design?.lights || p.dark)
+  )
     return JSON.stringify(show, null, 2);
   const { plans: _, ...rest } = show;
   return JSON.stringify({ ...rest, schemaVersion: 2 }, null, 2);

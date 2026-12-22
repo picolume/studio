@@ -4,7 +4,7 @@
 
 **The designer wants volunteers to see a few looks on the same music first.** Give them something specific to watch and a way to say “keep that part.” Let them open the controls for anything they want to change. The same controls should work without AI.
 
-This is a paper walkthrough. Three choices, the comparison controls and the proposed saving behavior are recommendations for a volunteer trial. Only the [current Studio exercise](#try-a-smaller-version-in-studio-today) describes existing controls. The source timings come from the updated 2026 receiver. The alternatives are original practice designs. No recording was auditioned or hardware tested for this exercise.
+This is a paper walkthrough. Three choices, the comparison controls and the saving behavior are recommendations for a volunteer trial. Milestones 3A through 3D build most of them as Studio previews. Only the [current Studio exercise](#try-a-smaller-version-in-studio-today) describes existing controls. The source timings come from the updated 2026 receiver. The alternatives are original practice designs. No recording was auditioned or hardware tested for this exercise.
 
 ## 1 · Start with a musical decision
 
@@ -171,7 +171,7 @@ Milestone 3A added **Custom effect** for the color, trail and brightness control
 3. On the two leg runs, choose steady green. Set both routing ranges explicitly to Solid black in every step. Review other clips because the current profile does not enforce a permanent blackout mask.
 4. Scrub or loop in the editor. Use **Save sequence** for a project template. Place a copy for timeline review with the chosen recording. Save the show to retain the template in the `.lum` file. Editing the template leaves placed copies alone.
 
-Current Studio supports native effects, per-part parameters, animation presets and custom keys. Its built-in assistant can draft a sequence with a name during placement. An assistant relight replaces that part’s lighting settings, so inspect any keys it would remove. You can compare the original with one assistant draft, or several looks for one part, on the same recording. Custom effects with their own colors and trail preview in Studio without exporting. So do layers and moving crossfades. Saving an effect independently is a proposed capability. See [current effects and controls](STUDIO-CAPABILITIES.md#effect-reference--l03l04-l10l11).
+Current Studio supports native effects, per-part parameters, animation presets and custom keys. Its built-in assistant can draft a sequence with a name during placement. An assistant relight replaces that part’s lighting settings, so inspect any keys it would remove. You can compare the original with one assistant draft, or several looks for one part, on the same recording. Custom effects with their own colors and trail preview in Studio without exporting. So do layers and moving crossfades. Palettes, effects and layered looks can be saved in the show and fitted to another prop. A collection that travels between shows is a proposed capability. See [current effects and controls](STUDIO-CAPABILITIES.md#effect-reference--l03l04-l10l11).
 
 ## First volunteer trial
 

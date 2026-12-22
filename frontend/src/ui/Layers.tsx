@@ -2,62 +2,16 @@ import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, Focus, Plus, Trash2 } from 'luci
 import { useState } from 'react';
 import { effectName, lightColor } from '../core/customEffect';
 import { newId } from '../core/ids';
-import {
-  MAX_LAYERS,
-  blendNames,
-  countLights,
-  formatLights,
-  layerModes,
-  newLayer,
-  parseLights,
-} from '../core/layers';
-import type { LayerMode, LightBlend, LightLayer, LightRange, PropDesign, SequenceStep } from '../core/model';
+import { MAX_LAYERS, blendNames, countLights, formatLights, layerModes, newLayer } from '../core/layers';
+import type { LayerMode, LightBlend, LightLayer, PropDesign, SequenceStep } from '../core/model';
 import type { LayerView } from '../core/render';
 import { ClockInput } from './EffectDesigner';
+import { clipPlace } from '../core/library';
 import { Btn, Num } from './kit';
+import { LightsInput } from './LightsInput';
 import { NameInput } from './planFields';
 import { StepControls } from './StepControls';
 import './effect.css';
-
-/** Takes "83–89, 100". Keeps the last good value until the text makes sense. */
-export function LightsInput({
-  label,
-  lights,
-  leds,
-  empty,
-  change,
-}: {
-  label: string;
-  lights: LightRange[];
-  leds: number;
-  /** What no numbers means here. */
-  empty: string;
-  change: (lights: LightRange[]) => void;
-}) {
-  const [text, input] = useState<string | null>(null);
-  const read = text === null ? lights : parseLights(text, leds);
-  return (
-    <label>
-      {label}
-      <input
-        aria-label={label}
-        aria-invalid={!read}
-        placeholder={empty}
-        value={text ?? formatLights(lights)}
-        onChange={(e) => input(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur();
-          if (e.key === 'Escape') input(null);
-        }}
-        onBlur={() => {
-          if (text !== null && read && formatLights(read) !== formatLights(lights)) change(read);
-          input(null);
-        }}
-      />
-      {!read && <small role="alert">Use numbers from 1 to {leds}, like 83–89, 100. List each light once.</small>}
-    </label>
-  );
-}
 
 export function BlendControls({ step, change }: { step: SequenceStep; change: (blend?: LightBlend) => void }) {
   const { blend } = step;
@@ -114,6 +68,7 @@ export function LayerControls({
   parts,
   drawn,
   clipId,
+  placed = false,
   view,
   look,
   change,
@@ -123,6 +78,8 @@ export function LayerControls({
   parts: PropDesign['parts'];
   drawn: boolean;
   clipId: string;
+  /** The step is a clip in the show, not a draft. */
+  placed?: boolean;
   view: LayerView | null;
   look: (view: LayerView | null) => void;
   change: (layers?: LightLayer[]) => void;
@@ -376,12 +333,14 @@ export function LayerControls({
               params: layer.params,
               keys: layer.keys,
               custom: layer.custom,
+              saved: layer.saved,
               length: step.length,
             }}
             leds={layer.lights.length ? countLights(layer.lights) : leds}
             drawn={drawn}
             hideDuration
-            update={({ effect, params, keys, custom }) => update({ effect, params, keys, custom })}
+            place={placed ? clipPlace(clipId, null, layer.id) : undefined}
+            update={({ effect, params, keys, custom, saved }) => update({ effect, params, keys, custom, saved })}
           />
         </div>
       )}

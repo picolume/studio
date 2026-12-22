@@ -18,6 +18,7 @@ import { useEditor } from '../state/store';
 import { Color } from './Color';
 import { Btn, Num, drag, tint } from './kit';
 import { NameInput } from './planFields';
+import { PaletteControls } from './SavedLooks';
 import './effect.css';
 
 type Stops = CustomEffect['color']['stops'];
@@ -343,6 +344,7 @@ export function EffectDesigner({
       </div>
       <Group title="Color">
         <StopEditor color={c} change={(stops) => color({ stops })} />
+        <PaletteControls color={c} change={color} />
         <div className="effectFields">
           <Choice
             label="Where colors go"

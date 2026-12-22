@@ -303,7 +303,28 @@ export interface CustomEffect {
   brightness: { high: number; low: number; clock: EffectClock | null };
 }
 
+/** How a saved look was fitted to the lights it plays on. */
+export interface LookFit {
+  leds: number;
+  /** Keep the time of one lap, or the time between lights. */
+  lap: 'time' | 'step';
+  /** Keep the head, trail and pattern in lights, or scale them with the part. */
+  sizes: 'keep' | 'scale';
+  /** Whether the light wraps from the end to the start. Absent follows the saved look. */
+  closed?: boolean;
+  /** Starts from the other end. */
+  flip?: true;
+}
+/** The library effect a look was copied from. The copy is independent of it. */
+export interface SavedLink {
+  id: Id;
+  /** Counts from one. */
+  version: number;
+  fit: LookFit;
+}
+
 export interface StripSegment {
+  saved?: SavedLink;
   keys?: LightKey[];
   /** Present only when the effect is "custom". */
   custom?: CustomEffect;
@@ -317,6 +338,7 @@ export interface StripSegment {
 export type LayerMode = 'replace' | 'mix' | 'scale' | 'add';
 /** Another look over some of a clip's lights. No receiver plays these yet. */
 export interface LightLayer {
+  saved?: SavedLink;
   id: Id;
   name: string;
   /** In travel order. Empty covers the whole strip. */
@@ -348,6 +370,7 @@ export interface SequenceStep {
   /** Listed from the bottom up, over the whole prop and every part. */
   layers?: LightLayer[];
   blend?: LightBlend;
+  saved?: SavedLink;
   keys?: LightKey[];
   /** Present only when the effect is "custom". */
   custom?: CustomEffect;
@@ -364,6 +387,22 @@ export interface LightSequence {
   name: string;
   steps: SequenceStep[];
 }
+
+export interface PaletteColor {
+  color: Hex;
+  /** May be empty. */
+  name: string;
+}
+/** Kept in the project apart from the timeline. Saving again adds a version and keeps the others. */
+export type SavedItem = { id: Id; name: string; note: string } & (
+  | { kind: 'palette'; versions: { colors: PaletteColor[] }[] }
+  /** Leds is the count each version was set up on. */
+  | {
+      kind: 'effect';
+      versions: { leds: number; look: Pick<StripSegment, 'effect' | 'params' | 'keys' | 'custom'> }[];
+    }
+  | { kind: 'layered'; versions: { leds: number; step: SequenceStep }[] }
+);
 
 export interface Clip extends SequenceStep {
   id: Id;
@@ -403,6 +442,7 @@ export interface Show {
   tracks: Track[];
   clips: Clip[];
   sequences?: LightSequence[];
+  library?: SavedItem[];
   audio: AudioRef | null;
 }
 

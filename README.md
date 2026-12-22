@@ -124,6 +124,12 @@ Select a clip, choose a part and choose **Compare looks**. Studio sets the passa
 
 **Revise** copies B to B2 and leaves B alone. **Take one detail from** borrows one thing, such as color edges, from another look. **Use** puts a look in the show in one undo step and keeps the one it replaced as an option. Only the chosen part's look changes. Options last until you close the show and are not saved with it. In the desktop app you can also ask your AI provider for looks. Its replies are only added as new options.
 
+### Save and reuse looks
+
+Choose **Save look** on any effect, **Save colors** under its color stops, or **Save all parts as one look** on a clip with parts or layers. Saved items are in **Effects → Custom** and stay in the .lum file. Every use is an independent copy. Saving again under the same name adds a version. Open the item to choose which uses to update.
+
+On a prop with a different number of lights, choose whether to keep the lap time or the pace, and whether trails keep their length. For a look with several parts, choose what plays on each part. Studio fills in matching names only. If a saved sequence does not match the prop, choose **Fit to** in the sequence editor. That makes a copy.
+
 ### Protect hidden strip
 
 In **Prop designer**, enter **Lights kept dark** for strip that must never show, such as a run behind the frame. Studio keeps those lights black under everything and blocks export if a receiver would light them.
