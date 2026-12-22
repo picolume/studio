@@ -6,6 +6,8 @@ import { lightingDifferences, maxLightingBytes } from '../core/binary';
 import { exportReadiness, type WireShow } from '../core/compile';
 import { RehearsalBriefing } from './RehearsalBriefing';
 import { ShowReview } from './ShowReview';
+import { PracticeRemote } from './PracticeRemote';
+import { Handoff } from './Handoff';
 import { guard } from './session';
 import { Download, Usb, X, Plus, Trash2, Music, CheckCircle2, Flag, Users } from 'lucide-react';
 import { compiled, edit, loadDocument, useEditor, toast } from '../state/store';
@@ -614,6 +616,8 @@ const titles = {
   briefing: 'Rehearsal briefing',
   rehearsal: 'Rehearsal ZIP',
   review: 'Show review',
+  remote: 'Practice the remote',
+  handoff: 'Handoff',
   importReport: 'Original Studio import',
   recovery: 'Recent & recovery',
   manual: 'PicoLume Studio guide',
@@ -639,9 +643,9 @@ export function Dialogs() {
     >
       <dialog
         style={
-          d === 'manual' || d === 'rehearsal'
+          d === 'manual' || d === 'rehearsal' || d === 'handoff'
             ? { width: 'min(940px,95vw)' }
-            : d === 'music' || d === 'review'
+            : d === 'music' || d === 'review' || d === 'remote'
               ? { width: 'min(1140px,96vw)' }
               : undefined
         }
@@ -665,6 +669,10 @@ export function Dialogs() {
             <RehearsalPack />
           ) : d === 'review' ? (
             <ShowReview />
+          ) : d === 'remote' ? (
+            <PracticeRemote />
+          ) : d === 'handoff' ? (
+            <Handoff />
           ) : d === 'importReport' ? (
             <>
               <p>Review the conversion before rehearsal. The original file stays intact.</p>

@@ -12,6 +12,7 @@ import { buildHost } from './host';
 import { checkLayers } from './checkLayers';
 import { checkMinute } from './checkMinute';
 import { checkProduction } from './checkProduction';
+import { checkRemote } from './checkRemote';
 import { boundary, colorDrift, fullBudget, hit, minute } from './projects';
 
 const projects = {
@@ -176,6 +177,7 @@ function study(dir: string) {
   console.log('PASS: both encoders, firmware loading and playback probes for 18 prop IDs');
   checkMinute(run, files.get('minute')!);
   checkProduction(run);
+  checkRemote(dir);
   checkLayers(run, files, times);
 }
 

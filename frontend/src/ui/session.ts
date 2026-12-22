@@ -25,6 +25,8 @@ export type Dialog =
   | 'importReport'
   | 'rehearsal'
   | 'review'
+  | 'remote'
+  | 'handoff'
   | null;
 interface Workspace {
   mode: Mode;

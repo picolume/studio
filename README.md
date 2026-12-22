@@ -54,6 +54,10 @@ Use **Export → Check show.bin** to compare a standalone receiver file with the
 
 **Project → Show review** goes through the show passage by passage. It lists what every prop shows and points out props nobody lit, clips hidden under other clips, props a field wipe misses and crowded formations. Write what to look for in each phrase and how it differs from the design. These notes appear on the run sheet and are not sent to the assistant.
 
+**Project → Practice the remote** shows what happens when a cue is missed, early, late, repeated or stopped, and lets you try the buttons with the music. It follows the remote and receiver programs without using either.
+
+**Project → Handoff** separates what is programmed, what is simulated and what people saw on real props. Write field notes there, compare the show with an earlier ZIP or .lum file, and go back to that version if you need to.
+
 Use **Export → Preview rehearsal ZIP** for a printable run sheet, the editable project with music and the matching receiver file. Extract each pack into a separate folder. The run sheet includes the lighting file identifier, remote cues, prop checklist and front-sideline formation diagrams. Packing a show leaves the current save location and undo history alone.
 
 ## Try the full band demo

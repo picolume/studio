@@ -481,6 +481,26 @@ export interface MusicMap {
   rejected: { at: number; recording?: string }[];
 }
 
+/** What somebody saw on real props. Studio never writes one by itself. */
+export interface Observation {
+  id: Id;
+  /** The day, as YYYY-MM-DD. */
+  on: string;
+  /** Code of the lighting file that was loaded, from the top of its run sheet. */
+  lighting: string;
+  result: 'good' | 'problem';
+  /** The passage, as it was called then. */
+  where?: string;
+  note: string;
+  /** Which props, where and under what conditions. */
+  setup?: string;
+  /** What to try or check next. */
+  next?: string;
+  by?: string;
+  /** Somebody saw the problem gone. */
+  solved?: true;
+}
+
 export interface Show {
   schemaVersion: typeof SCHEMA_VERSION;
   name: string;
@@ -506,6 +526,7 @@ export interface Show {
   library?: SavedItem[];
   audio: AudioRef | null;
   music?: MusicMap;
+  observations?: Observation[];
 }
 
 export const FIELD = { length: 100, width: 53.33 } as const;

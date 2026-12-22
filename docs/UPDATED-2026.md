@@ -119,6 +119,8 @@ For faithful operation, the remote must show the next or armed point, ignore out
 
 ### Rehearsal checks for operator and receivers
 
+**Project → Practice the remote** simulates the general Studio remote, which differs from the guarded 2026 remote described here. With the Studio remote a second press replays the hit, a press outside the window still jumps, and Play/Pause after Stop starts from the beginning. The checks below describe the 2026 behavior.
+
 - **No correction.** Start once and touch nothing. The full timeline, both holds and automatic blackout still occur. A skipped 3:18 correction does not block 5:10.
 - **Early and late.** At clock 5:08 or 5:12, a valid press at the actual hit should land at 5:10. Test each on a fresh run. A second press in the same window should not replay the hit.
 - **Boundaries.** The first eligibility window includes 3:08 and 3:28. A press just outside is ignored. The last window includes 8:04. Check with the director whether a backward jump from that late point is desirable before changing the historical rule.

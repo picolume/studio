@@ -29,6 +29,8 @@ import {
   Lightbulb,
   ClipboardList,
   ListChecks,
+  RadioTower,
+  Handshake,
 } from 'lucide-react';
 import '@fontsource/jetbrains-mono/latin-400.css';
 import './ui/utility.css';
@@ -129,6 +131,14 @@ function Header() {
           <button onClick={() => dialog('review')}>
             <ListChecks />
             Show review
+          </button>
+          <button onClick={() => dialog('remote')}>
+            <RadioTower />
+            Practice the remote
+          </button>
+          <button onClick={() => dialog('handoff')}>
+            <Handshake />
+            Handoff
           </button>
           {hasReport && (
             <button onClick={() => dialog('importReport')}>

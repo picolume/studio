@@ -4,7 +4,7 @@
 
 **First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
 
-**1A through 1D and 2A through 2D are implemented locally, including the phase 2 failure drill. 3A through 3D are implemented as Studio previews. 4A is implemented and has been tried only with a generated recording. 4B is implemented as a Studio preview. 4C is implemented. The whole 2026 show has been made in Studio and matches a simulation of the original program, apart from listed differences. A second version made of receiver effects passes the export checks. Nothing from phase 2 has been checked on a real prop. The 1D, 3A through 3D and 4A through 4C volunteer trials are pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+**1A through 1D and 2A through 2D are implemented, including the phase 2 failure drill. 3A through 3D are implemented as Studio previews. 4A is implemented and has been tried only with a generated recording. 4B is implemented as a Studio preview. 4C is implemented. The whole 2026 show has been made in Studio and matches a simulation of the original program, apart from listed differences. A second version made of receiver effects passes the export checks. 4D is implemented, and its simulated remote matches the remote and receiver programs. Nobody has rehearsed with it on real equipment. Nothing from phase 2 has been checked on a real prop. The 1D, 3A through 3D and 4A through 4D volunteer trials are pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
 
 ## Delivery sequence
 
@@ -180,6 +180,18 @@ A phrase can say what to look for and how it differs from the design. The direct
 
 The review describes the exported show, so hidden and soloed tracks count. It does not judge whether a passage looks good, and it cannot tell that a difference exists unless somebody writes it down. A show with these notes is format 3. Format 3 development builds made before 4C refuse to open it. See [how to verify 4C](#verify-milestone-4c).
 
+**4D scope.** **Project → Practice the remote** shows what happens around a chosen cue: one press for the whole show, a missed cue, a press with the lights early or late, a press at the wrong time, twice or on the wrong button, Stop, Play/Pause, a prop that loses the remote, and a press after the show. Each row gives the remote's display before and after, what the props show and how far the lights are from the band. **Try the buttons** runs the band and the lights on separate clocks, with the recording if there is one. A second prop can stop hearing the remote.
+
+The simulation covers button timing, the clock updates sent ten times a second and what a prop does between them. `npm run check:receiver` runs the same scenarios through the unmodified loops of the remote and receiver programs. Radio range, delays on the air, batteries and reaction time are not simulated.
+
+**Project → Handoff** keeps three kinds of evidence apart. *Programmed* comes from the project. *Simulated* comes from following the programs. *Observed* holds only field notes that people write. A field note carries the code of the lighting that was loaded, so it reads “other lighting” once the show changes. Problems stay open until somebody marks them solved.
+
+**Compare with a file** reads a rehearsal ZIP or .lum without opening it. It lists what changed in the lighting, cue times, recording, timeline, tempo, marks, formations, people, notes and saved looks. The recording is compared by its contents, so a change in the music shows even when the receiver file matches. A ZIP whose project and show.bin disagree is refused. **Go back to this version** is one undo step and keeps the field notes. A version with another recording has to be opened instead.
+
+The run sheet has two new pages. *Operator* lists each button, what it does and how to recover. *What is known* lists the three kinds of evidence with room for handwriting. It now says to load show.bin onto the remote as well, because the remote reads its cue times from there.
+
+Studio does not record which version was approved, who may approve one, or what is installed on each prop at the time of a note. It cannot tell whether a field note is true. Field notes are not sent to the assistant. They are part of the .lum file and the ZIP, including any name in **Seen by**. A show with field notes is format 3. Format 3 development builds made before 4D drop them and should not be used to resave it. See [how to verify 4D](#verify-milestone-4d).
+
 **Separate remote decision.** The historical program’s guarded corrections, current A–D jumps, sequential advance and ten dedicated buttons need distinct tests. Evaluate compatibility across the editor, export, remote and receiver before promising any additional mode. Keep unsupported mappings visible. Use [the historical rehearsal checks](UPDATED-2026.md#rehearsal-checks-for-operator-and-receivers).
 
 ## Phase 5 · External AI access and broader coverage
@@ -313,6 +325,22 @@ The [layer tests](../frontend/src/core/layers.test.ts) compare eight lights at 5
 11. Ask a volunteer to choose one of the looks and explain what they heard that influenced the choice. This step is still open.
 
 The [comparison tests](../frontend/src/core/looks.test.ts) check that only lights 78 to 139 change between 5:15 and 5:38, that revisions leave their source alone, and that invalid assistant looks are refused. The [window tests](../frontend/src/ui/compareLooks.test.ts) switch looks and views during playback and confirm that the recording starts once.
+
+## Verify milestone 4D
+
+1. Open Field Lights and choose **Project → Practice the remote**. Choose cue C and **Miss C when the lights are behind**. The lights reach C 2 seconds after the band and stay behind.
+2. Open **Press C twice**. The second press starts the cue again and leaves the lights a second behind.
+3. Open **Press Stop during the show**. Every prop goes dark. Play/Pause then starts from the beginning, not from where it stopped.
+4. Choose **Try the buttons**, begin 10 seconds before C with the lights 2 seconds behind, and press C when you hear it. Studio says how far off you were.
+5. Turn on **Cannot hear the remote** and press **Stop**. That prop stays lit. Turn it off again. The prop goes dark.
+6. Save a rehearsal ZIP. Change one clip's color and move cue D. Open **Project → Handoff**, choose **Compare with a file** and pick the ZIP. It names the stretch of lighting and the old and new time of D. The other rows read “Same”.
+7. Choose **Go back to this version**. Compare again. The show matches the ZIP. Undo brings your changes back.
+8. Write a field note. Change a color. The note now says that it was seen with other lighting.
+9. Give the ZIP to somebody else. Ask which parts of the run sheet are programmed, simulated and observed.
+
+`npx vitest run src/core/remote.test.ts src/core/handoff.test.ts src/ui/handoff.test.ts` covers steps 1 to 8 on the 2026 show. With the firmware checkout and the 2026 sketch available, `npm run check:receiver` compares 45 operator runs with the two programs at about 4,600 moments.
+
+A physical rollback also needs the show.bin from the earlier ZIP on every receiver and on the remote. Studio cannot confirm that from a file.
 
 ## Verify milestone 4C
 

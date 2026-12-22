@@ -6,6 +6,7 @@ import { EFFECTS } from './effects';
 import { MAX_LAYERS, countLights, separate } from './layers';
 import { RECEIVER_MAX_EVENTS } from './compile';
 import { CUE_SLOTS, LENGTH_UNITS, MAX_PROP_ID, SCHEMA_VERSION, curves, type Show } from './model';
+import { isDay, isLightingCode, MAX_OBSERVATIONS } from './handoff';
 import { MAX_CORNERS, MAX_CURVE, MAX_POSITION, MIN_LENGTH, sketchDrawing, straightLength } from './drawing';
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a #RRGGBB color');
@@ -406,6 +407,21 @@ const library = z
   .max(500);
 
 const recordingId = z.string().min(1).max(100);
+const observation = z
+  .object({
+    id,
+    on: z.string().refine(isDay, 'invalid date'),
+    lighting: z.string().refine(isLightingCode, 'invalid lighting code'),
+    result: z.enum(['good', 'problem']),
+    where: z.string().trim().min(1).max(60).optional(),
+    note: z.string().trim().min(1).max(500),
+    setup: z.string().trim().min(1).max(200).optional(),
+    next: z.string().trim().min(1).max(200).optional(),
+    by: z.string().trim().min(1).max(60).optional(),
+    solved: z.literal(true).optional(),
+  })
+  .strict()
+  .refine((o) => o.result === 'problem' || !o.solved, 'only a problem can be solved');
 const musicMap = z
   .object({
     recording: z
@@ -553,6 +569,7 @@ export const showSchema = z
       })
       .nullable(),
     music: musicMap.optional(),
+    observations: z.array(observation).max(MAX_OBSERVATIONS).optional(),
   })
   .superRefine((s, ctx) => {
     for (const key of [
@@ -567,6 +584,7 @@ export const showSchema = z
       'sections',
       'drill',
       'tracks',
+      'observations',
     ] as const) {
       const ids = (s[key] ?? []).map((item) => item.id);
       if (new Set(ids).size !== ids.length)
@@ -698,7 +716,7 @@ export function parseShow(json: string): Show {
 /**
  * Writes the oldest format that keeps everything. Format 2 builds discard fields
  * they do not know, so any plan, exact light position, dark light, custom effect, later look,
- * layer, blend, saved look or music map requires format 3, which those builds refuse.
+ * layer, blend, saved look, music map or field note requires format 3, which those builds refuse.
  */
 export function serializeShow(show: Show): string {
   const steps = [...show.clips, ...(show.sequences ?? []).flatMap((s) => s.steps)];
@@ -709,10 +727,11 @@ export function serializeShow(show: Show): string {
     designed ||
     show.library?.length ||
     !mapIsEmpty(show.music) ||
+    show.observations?.length ||
     show.plans.length ||
     show.profiles.some((p) => p.design?.lights || p.dark)
   )
     return JSON.stringify(show, null, 2);
-  const { plans: _, music: __, ...rest } = show;
+  const { plans: _, music: __, observations: ___, ...rest } = show;
   return JSON.stringify({ ...rest, schemaVersion: 2 }, null, 2);
 }

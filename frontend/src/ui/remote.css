@@ -1,0 +1,207 @@
+.practice,
+.handoff,
+.handoff section,
+.tryIt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.handoff {
+  gap: 22px;
+}
+:is(.practice, .handoff) :is(p, h3, h4, ul, ol, label, section, figure) {
+  margin: 0;
+}
+.handoff section {
+  padding: 0;
+  border: 0;
+}
+.handoff button.soft {
+  justify-self: start;
+}
+:is(.practice, .handoff) table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+:is(.practice, .handoff) :is(th, td) {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  text-align: left;
+  vertical-align: top;
+  font-size: 13px;
+  font-weight: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.practice .inline > label {
+  margin: 0;
+}
+.practice thead th {
+  white-space: nowrap;
+  color: var(--fg-3);
+}
+.whatIf {
+  display: grid;
+  grid-template-columns: minmax(230px, 1fr) minmax(0, 2.5fr);
+  gap: 24px;
+}
+.whatIf > div {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+.whatIf ul,
+.fieldNotes,
+.pressLog {
+  list-style: none;
+  padding: 0;
+}
+.whatIf li button {
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  padding: 8px;
+  text-align: left;
+  white-space: normal;
+}
+.whatIf td small,
+.whatIf td b {
+  display: block;
+  white-space: nowrap;
+}
+.practice > .inline label,
+.whatIf .inline,
+.tryIt > .inline {
+  align-items: end;
+}
+.whatIf .inline label {
+  min-width: 0;
+}
+.whatIf .inline label:first-child {
+  flex: 1;
+}
+.remoteBench {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 24px;
+  align-items: center;
+}
+.remoteBox {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  background: var(--panel-2);
+}
+.remoteBox pre {
+  margin: 0;
+  min-height: 58px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #12304f;
+  color: #cfe8ff;
+  font: 16px/1.2 var(--f-mono);
+}
+.remoteCues {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.remoteCues.two {
+  grid-template-columns: repeat(2, 1fr);
+}
+.remoteCues button {
+  justify-content: center;
+  min-height: 46px;
+  background: var(--panel-3);
+  touch-action: manipulation;
+}
+.bandAt > b {
+  display: block;
+  margin: 4px 0;
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+}
+.practiceProps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.practiceProps canvas {
+  width: 100%;
+  max-height: 230px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: var(--lane);
+}
+.practiceProps figcaption .inline {
+  display: inline-flex;
+}
+.pressLog {
+  max-height: 200px;
+  align-self: start;
+  overflow: auto;
+  font-variant-numeric: tabular-nums;
+}
+.pressLog li:first-child {
+  color: var(--fg);
+}
+.pressLog li {
+  color: var(--fg-3);
+}
+.evidence {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+.evidence > div {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.evidence small,
+.fieldNotes small {
+  display: block;
+  color: var(--fg-3);
+}
+.fieldNotes small.warning {
+  color: var(--warn);
+}
+.fieldNotes li {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.fieldNotes li > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.addNote {
+  display: grid;
+  gap: 12px;
+}
+.addNote textarea {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 7px 10px;
+  line-height: 1.4;
+}
+.handoff th {
+  width: 32%;
+}
+@media (max-width: 760px) {
+  .whatIf,
+  .remoteBench,
+  .practiceProps,
+  .evidence {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

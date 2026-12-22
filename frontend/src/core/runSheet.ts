@@ -1,10 +1,12 @@
-import type { Show, DrillSet } from './model';
+import type { Show, DrillSet, Observation } from './model';
 import { CUE_SLOTS } from './model';
 import { tempoMapOf, formatPosition } from './tempo';
 import { sortedSets, defaultPosition, moveDuration } from './drill';
 import { COLOR_ORDERS, LED_TYPES } from './roster';
 import type { CompileResult } from './compile';
 import { exactTime, offsetOf } from './music';
+import { observationResults, seenWith } from './handoff';
+import { remoteRules, remoteSeconds } from './remote';
 import { clipLooks, reviewShow, type PassageReview } from './review';
 
 // All user content is emitted only as text, never as markup, styles or URLs.
@@ -15,6 +17,7 @@ const esc = (s: string) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
+const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 const two = (n: number) => String(n).padStart(2, '0');
 export function clockTime(ms: number) {
   const cs = Math.round(ms / 10);
@@ -140,6 +143,24 @@ export function runSheet(show: Show, compiled: CompileResult, hash: string) {
     pages.push(
       `<section>${header}<h2>${title} · Passages</h2><p>Watch each passage once and check it off. Write down the time of anything that looks wrong.</p><table><thead><tr><th>OK</th><th>Starts</th><th>Passage</th><th>What to look for</th><th>Lights</th></tr></thead><tbody>${passages}</tbody></table></section>`,
     );
+  const seen = seenWith(show, hash);
+  const note = (o: Observation) =>
+    `<tr><td>${o.on}</td><td><b>${o.solved ? 'Solved problem' : observationResults[o.result]}</b>${o.where ? '<br>' + esc(o.where) : ''}</td><td>${esc(o.note)}${o.next ? '<br><b>Next</b> ' + esc(o.next) : ''}</td><td>${o.lighting === hash ? 'This lighting' : `Other lighting<br><code>${o.lighting}</code>`}${o.setup ? '<br>' + esc(o.setup) : ''}${o.by ? '<br>' + esc(o.by) : ''}</td></tr>`;
+  const buttons = CUE_SLOTS.map((slot, i) => {
+    const ms = compiled.wire.cues[i];
+    const mark = marks.find((m) => m.id === show.cues[slot]);
+    if (ms == null) return `<tr><td><b>${slot}</b></td><td colspan="3">Does nothing in this show.</td></tr>`;
+    const landing = review.passages.filter((p) => p.startMs <= ms + 1 && ms + 1 < p.endMs).at(-1);
+    return `<tr><td><b>${slot}</b></td><td>${esc(mark?.label ?? '')}</td><td><time>${exactTime(ms)}</time><br>Remote shows ${remoteSeconds(ms).replace(' ', '&nbsp;')}</td><td>${landing?.passage.phrase ? `<b>${esc(landing.passage.label)}</b>${landing.passage.brief ? '<br>' + esc(landing.passage.brief) : ''}` : landing ? lights(landing) : ''}</td></tr>`;
+  }).join('');
+  pages.unshift(
+    `<section>${header}<h2>${title} · Operator</h2><table><thead><tr><th>Button</th><th>Press it on</th><th>Lights jump to</th><th>You should see</th></tr></thead><tbody>${buttons}</tbody></table><h3>Using the remote</h3><ul>${remoteRules.map((r) => '<li>' + esc(r) + '</li>').join('')}</ul><p>The remote needs this show.bin too. At power-on it says how many cues it found. This show has ${compiled.wire.cues.filter((c) => c != null).length}.</p></section>`,
+    `<section>${header}<h2>${title} · What is known</h2><h3>Programmed</h3><p>The cue times, the ending and the lights in each passage. They come from the project. A prop has them only once this show.bin is loaded onto it.</p><h3>Simulated</h3><p>The field preview and what each remote button does. They follow the receiver and remote programs. Radio range, batteries, brightness outdoors and reaction time are not simulated.</p><h3>Observed</h3><p>${
+      seen.here.length
+        ? `${plural(seen.here.length, 'note')} written with this lighting loaded.`
+        : 'Nobody has written down seeing this lighting on a prop.'
+    }${seen.other.length ? ` ${seen.other.length} ${seen.other.length === 1 ? 'comes' : 'come'} from other lighting and may no longer hold.` : ''}</p><table><thead><tr><th>Date</th><th>Result</th><th>What somebody saw</th><th>Seen with</th></tr></thead><tbody>${[...seen.here, ...seen.other].map(note).join('')}${'<tr><td>&nbsp;<br>&nbsp;</td><td></td><td></td><td></td></tr>'.repeat(4)}</tbody></table></section>`,
+  );
   for (let i = 0; i < sets.length; i += 2) {
     const figures = sets
       .slice(i, i + 2)
@@ -162,8 +183,9 @@ ${timing ? `<h3>Rehearsal marks</h3><table><thead><tr><th>Time</th><th>Measure �
     .map((s) => at(s.startBeat) + ' · ' + s.bpm + ' BPM · ' + s.beatsPerMeasure + ' counts per measure')
     .join(' &nbsp; / &nbsp; ')}</p>
 ${differing.length ? `<aside><b>${differing.length} of ${show.music!.phrases.length} phrases differ from the design</b><p>Each one is marked on the Passages page.${differing.some((p) => !p.passage.agreed) ? ' ' + differing.filter((p) => !p.passage.agreed).length + ' still need somebody to agree to them.' : ''}</p></aside>` : ''}
+${seen.open.length ? `<aside><b>${plural(seen.open.length, 'problem')} still open</b><p>See the page What is known.</p></aside>` : ''}
 ${warnings.length ? '<aside><b>Check before rehearsal</b><ul>' + warnings.map((w) => '<li>' + esc(w.message) + '</li>').join('') + '</ul></aside>' : ''}
-<h3>Files</h3><p>Open <b>Project.lum</b> in Studio for edits and music. Load <b>show.bin</b> onto each receiver. The code at the top identifies this lighting file.</p></section>
+<h3>Files</h3><p>Open <b>Project.lum</b> in Studio for edits and music. Load <b>show.bin</b> onto each receiver and the remote. The code at the top identifies this lighting file.</p></section>
 <section>${header}<h2>${title} · Prop check</h2><p>Confirm each hardware ID and check off the prop after playback. The cap is the configured maximum brightness.</p>
 <table><thead><tr><th>OK</th><th>ID</th><th>Performer</th><th>Strip · order</th><th>Cap</th><th>Targeted</th></tr></thead><tbody>${roster}</tbody></table></section>
 ${pages.join('')}</body></html>`;
