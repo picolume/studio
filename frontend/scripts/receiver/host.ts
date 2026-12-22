@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
+export const here = fileURLToPath(new URL('.', import.meta.url));
 const picolume = resolve(here, '../../../..');
 const receiver = process.env.PICOLUME_RECEIVER_DIR ?? join(picolume, 'firmware/picolume_receiver');
 const historical =
@@ -22,19 +22,30 @@ function pinned(path: string, digest: string) {
 function sections(text: string) {
   return (begin: string, end: string) => {
     const i = text.indexOf(begin);
-    const j = text.indexOf(end, i);
+    // A null character stands for the end of the file.
+    const j = end === '\0' ? text.length : text.indexOf(end, i);
     assert(i >= 0 && j > i, 'Missing section ' + begin);
     return text.slice(i, j);
   };
 }
 
-export function buildHost(dir: string) {
-  const fw = sections(
+export const receiverSketch = () =>
+  sections(
     pinned(
       join(receiver, 'picolume_receiver.ino'),
       'eea8b14e7c3f518c91cf75700013ca5710fdc0391d2886ebcbc2e38617e23c83',
     ),
   );
+export const remoteSketch = () =>
+  sections(
+    pinned(
+      join(receiver, '../picolume_remote/picolume_remote.ino'),
+      '018a6b88cd40116103791e3b58b681db1ef9e4fb36147b4d99c6f0b4919a8f44',
+    ),
+  );
+
+export function buildHost(dir: string) {
+  const fw = receiverSketch();
   const keys = pinned(
     join(receiver, 'Keyframes.h'),
     '1b51b80cf97345f40330afa66b5d6fc71427099c095100fe2872f804a3184e5f',

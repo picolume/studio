@@ -1,8 +1,11 @@
-import type { Clip, Hex, Id, Show, LightKey } from './model';
+import type { Clip, Hex, Id, LightRange, Show, LightKey } from './model';
 import { KEY_BYTES, MAX_KEYS } from './animation';
 import { CUE_SLOTS, MAX_PROP_ID } from './model';
+import { CUSTOM, effectName } from './customEffect';
 import { EFFECTS } from './effects';
+import { activeLayers, blendNames, countLights, formatLights, lookName } from './layers';
 import { positionAt } from './drill';
+import { looksIn, stripGroups } from './parts';
 import { isSweepDirection, bandOf, bandColor, FIELD_WIPE_BANDS } from './spatial';
 import { tempoMapOf, type TempoMap } from './tempo';
 import { unresolvedPlan } from './plans';
@@ -128,6 +131,23 @@ function baseEvent(clip: Clip, props: number[]): Omit<WireEvent, 'startMs' | 'du
   };
 }
 
+/** Whether receivers would light any of these. A gap between clips is already off. */
+function lightsAny(clip: Clip, dark: LightRange[]) {
+  let from = 1;
+  for (const part of clip.segments ?? [{ ...clip, leds: Infinity }]) {
+    const to = from + part.leds - 1;
+    const looks = 'later' in part && part.later ? [part, ...part.later] : [part];
+    const black = looks.every(
+      ({ effect, keys, params }) =>
+        effect === 'solid' &&
+        (keys ? keys.every((k) => !k.brightness || k.color === '#000000') : params.color === '#000000'),
+    );
+    if (!black && dark.some((r) => Math.max(r.from, r.to) >= from && Math.min(r.from, r.to) <= to)) return true;
+    from = to + 1;
+  }
+  return false;
+}
+
 export function compileShow(show: Show): CompileResult {
   const tm = tempoMapOf(show.tempo);
   const diagnostics: Diagnostic[] = [];
@@ -183,6 +203,13 @@ export function compileShow(show: Show): CompileResult {
 
   for (const track of show.tracks) {
     const targets = propsOfGroup(track.groupId);
+    const previewOnly = new Map<string, { clipIds: Id[]; fix: string }>();
+    const wait = (what: string, clip: Clip, fix: string) => {
+      const entry = previewOnly.get(what);
+      if (entry) entry.clipIds.push(clip.id);
+      else previewOnly.set(what, { clipIds: [clip.id], fix });
+    };
+    const lit = new Map<Id, Id[]>();
     const clips = show.clips
       .filter((c) => c.trackId === track.id)
       .reverse()
@@ -235,13 +262,41 @@ export function compileShow(show: Show): CompileResult {
           });
           continue;
         }
-        const s = span(tm, clip.start, end);
-        let offset = 0;
-        if (s)
-          for (const part of clip.segments) {
-            events.push({ ...s, ...baseEvent({ ...clip, ...part }, props), range: { offset, count: part.leds } });
-            offset += part.leds;
-          }
+      }
+      // Part of a split strip cannot be left out of a show file, so the whole clip waits.
+      const custom = looksIn(clip).filter((p) => p.effect === CUSTOM);
+      for (const name of new Set(custom.map(effectName)))
+        wait('“' + name + '”', clip, 'Choose a receiver effect for');
+      const layers = activeLayers(clip).length > 0;
+      if (layers) wait('A layer over ' + lookName(clip), clip, 'Remove its layers or leave them out of');
+      if (clip.blend)
+        wait('A ' + blendNames[clip.blend.kind].toLowerCase() + ' into ' + lookName(clip), clip, 'Choose Cut for');
+      if (custom.length || layers || clip.blend) continue;
+      for (const id of new Set(targets.map((t) => performers.get(t.id)?.profileId))) {
+        const dark = show.profiles.find((p) => p.id === id)?.dark;
+        if (id && dark?.length && lightsAny(clip, dark)) lit.set(id, [...(lit.get(id) ?? []), clip.id]);
+      }
+      if (clip.segments) {
+        const whole = { startMs: tm.beatToMs(clip.start), endMs: tm.beatToMs(end) };
+        const { groups, clash } = stripGroups(clip, whole, tm);
+        if (clash) {
+          const message = `${clash.length > 1 ? `“${clash[0]}” and “${clash[1]}”` : 'Parts'} on ${track.name} change at different times in one clip while both keep moving. Receivers would restart one of them. Line up those changes in Part timing, or make one of the looks steady.`;
+          const same = diagnostics.find((d) => d.message === message);
+          if (same) same.clipIds!.push(clip.id);
+          else diagnostics.push({ severity: 'error', code: 'part-clocks', clipIds: [clip.id], message });
+        }
+        for (const { startMs, endMs, looks } of groups) {
+          let offset = 0;
+          clip.segments.forEach(({ leds }, i) => {
+            events.push({
+              startMs,
+              durationMs: endMs - startMs,
+              ...baseEvent({ ...clip, keys: undefined, ...looks[i]! }, props),
+              range: { offset, count: leds },
+            });
+            offset += leds;
+          });
+        }
       } else if (def?.kind === 'native') {
         const s = span(tm, clip.start, end);
         if (s) events.push({ ...s, ...baseEvent(clip, props) });
@@ -298,6 +353,23 @@ export function compileShow(show: Show): CompileResult {
       }
       eventsPerClip[clip.id] = events.length - before;
     }
+    for (const [id, clipIds] of lit) {
+      const { name, dark } = show.profiles.find((p) => p.id === id)!;
+      const n = countLights(dark!);
+      diagnostics.push({
+        severity: 'error',
+        code: 'dark-lights',
+        clipIds,
+        message: `${clipIds.length === 1 ? 'A clip' : clipIds.length + ' clips'} on ${track.name} would light ${n === 1 ? 'a light' : n + ' lights'} that ${name} keeps dark (${formatLights(dark!)}). Receivers cannot hold them off. Split the strip there and set those parts to Solid black.`,
+      });
+    }
+    for (const [what, { clipIds, fix }] of previewOnly)
+      diagnostics.push({
+        severity: 'error',
+        code: 'preview-only',
+        clipIds,
+        message: `${what} on ${track.name} ${what.startsWith('“') ? 'is a custom effect that only plays' : 'only plays'} in Studio. Receivers cannot play it yet. ${fix} ${clipIds.length === 1 ? 'that clip' : 'those ' + clipIds.length + ' clips'} before you export.`,
+      });
   }
 
   // --- same-track overlaps

@@ -62,6 +62,13 @@ export interface HardwareProfile {
   colorOrder: number;
   /** 0-255. */
   brightnessCap: number;
+  /** Lights that stay black in every show, such as strip behind the frame. Counted from one. */
+  dark?: LightRange[];
+}
+/** Consecutive lights, counted from one at the data input. High to low travels toward the input. */
+export interface LightRange {
+  from: number;
+  to: number;
 }
 
 export const LENGTH_UNITS = ['in', 'ft', 'cm', 'mm'] as const;
@@ -237,16 +244,152 @@ export interface LightKey {
   curve: (typeof curves)[number];
 }
 
-export interface StripSegment {
+/** Real time, or counts that follow the tempo map. */
+export interface EffectClock {
+  value: number;
+  unit: 'seconds' | 'counts';
+}
+export interface ColorStop {
+  /** Percent of the way through the pattern. */
+  at: number;
+  color: Hex;
+  /** May be empty. */
+  name: string;
+}
+/**
+ * A look drawn from its own controls instead of a receiver effect. Color, motion
+ * and brightness are separate, so editing one leaves the others alone. Levels run
+ * 0-255 and apply before the hardware profile's limit. No receiver plays these yet.
+ */
+export interface CustomEffect {
+  name: string;
+  /** Runs every clock from the start of the show instead of the clip, so a new clip does not restart it. */
+  follows?: 'show';
+  color: {
+    stops: ColorStop[];
+    /** What the stops are laid across. Head measures back from the moving light. */
+    along: 'path' | 'height' | 'time' | 'head';
+    /** 0 switches halfway between two stops. 100 blends the whole way. */
+    softness: number;
+    /** Moves softness to another value while the effect plays. Both times are measured on its clock. */
+    soften?: { to: number; at: number; for: number; unit: EffectClock['unit'] };
+    /** Lights in one pattern along a path. Null covers the path once. */
+    size: number | null;
+    /** The last color leads back to the first. */
+    loop: boolean;
+    /** One pass through the pattern. Null keeps colors still. */
+    clock: EffectClock | null;
+    backward: boolean;
+  };
+  /** A bright head with lights trailing behind it. Null lights the whole part. */
+  motion: {
+    /** One trip along every light. */
+    clock: EffectClock;
+    reverse: boolean;
+    /** Lights at the head level. */
+    head: number;
+    /** Lights fading behind the head. */
+    trail: number;
+    fade: 'even' | 'fast' | 'slow';
+    peak: number;
+    /** The last trailing light. */
+    tail: number;
+    /** Every light the head and trail are not on. */
+    rest: number;
+    /** The path joins end to start, so the trail wraps from the first pass. */
+    closed: boolean;
+    /**
+     * Travels as if the part had this many lights, so a run with fewer lights stays
+     * level with a longer one beside it. The head and trail are measured on that run.
+     */
+    over?: number;
+  } | null;
+  /** Scales the whole part. Without a clock it stays at the high level. */
+  brightness: { high: number; low: number; clock: EffectClock | null };
+}
+
+/** How a saved look was fitted to the lights it plays on. */
+export interface LookFit {
+  leds: number;
+  /** Keep the time of one lap, or the time between lights. */
+  lap: 'time' | 'step';
+  /** Keep the head, trail and pattern in lights, or scale them with the part. */
+  sizes: 'keep' | 'scale';
+  /** Whether the light wraps from the end to the start. Absent follows the saved look. */
+  closed?: boolean;
+  /** Starts from the other end. */
+  flip?: true;
+}
+/** The library effect a look was copied from. The copy is independent of it. */
+export interface SavedLink {
+  id: Id;
+  /** Counts from one. */
+  version: number;
+  fit: LookFit;
+}
+
+/** A look a part changes to partway through its clip. Its motion starts then. */
+export interface PartChange {
+  /** After the clip starts. Seconds keep their time and counts follow the tempo. */
+  at: EffectClock;
+  effect: string;
+  params: Record<string, ParamValue>;
   keys?: LightKey[];
+  custom?: CustomEffect;
+  saved?: SavedLink;
+}
+export interface StripSegment {
+  later?: PartChange[];
+  saved?: SavedLink;
+  keys?: LightKey[];
+  /** Present only when the effect is "custom". */
+  custom?: CustomEffect;
   name: string;
   leds: number;
   effect: string;
   params: Record<string, ParamValue>;
 }
 
-export interface SequenceStep {
+/** How a layer joins what is below it on the same lights. */
+export type LayerMode = 'replace' | 'mix' | 'scale' | 'add';
+/** Another look over some of a clip's lights. No receiver plays these yet. */
+export interface LightLayer {
+  saved?: SavedLink;
+  id: Id;
+  name: string;
+  /** In travel order. Empty covers the whole strip. */
+  lights: LightRange[];
+  mode: LayerMode;
+  /** Percent. Replace ignores it. */
+  amount: number;
+  /** After the clip starts. The layer's own look starts here too. */
+  at: number;
+  /** Null lasts as long as the clip. */
+  for: number | null;
+  unit: EffectClock['unit'];
+  /** Left out of the show without deleting it. */
+  off?: true;
+  effect: string;
+  params: Record<string, ParamValue>;
   keys?: LightKey[];
+  custom?: CustomEffect;
+}
+/** How a clip takes over from what was showing. Without one it cuts. No receiver plays these yet. */
+export interface LightBlend {
+  kind: 'cross' | 'black';
+  length: EffectClock;
+  /** Freezes the outgoing look on its last frame. Otherwise it keeps moving. */
+  hold: boolean;
+}
+
+export interface SequenceStep {
+  /** Listed from the bottom up, over the whole prop and every part. */
+  layers?: LightLayer[];
+  blend?: LightBlend;
+  saved?: SavedLink;
+  keys?: LightKey[];
+  /** Present only when the effect is "custom". */
+  custom?: CustomEffect;
   effect: string;
   length: Beat;
   params: Record<string, ParamValue>;
@@ -260,6 +403,22 @@ export interface LightSequence {
   name: string;
   steps: SequenceStep[];
 }
+
+export interface PaletteColor {
+  color: Hex;
+  /** May be empty. */
+  name: string;
+}
+/** Kept in the project apart from the timeline. Saving again adds a version and keeps the others. */
+export type SavedItem = { id: Id; name: string; note: string } & (
+  | { kind: 'palette'; versions: { colors: PaletteColor[] }[] }
+  /** Leds is the count each version was set up on. */
+  | {
+      kind: 'effect';
+      versions: { leds: number; look: Pick<StripSegment, 'effect' | 'params' | 'keys' | 'custom'> }[];
+    }
+  | { kind: 'layered'; versions: { leds: number; step: SequenceStep }[] }
+);
 
 export interface Clip extends SequenceStep {
   id: Id;
@@ -275,6 +434,71 @@ export interface AudioRef {
   name: string;
   /** Where beat 0 falls in the audio file. */
   offsetMs: number;
+}
+
+/** One performance of the music, recognized by its contents rather than its file name. */
+export interface Recording {
+  id: string;
+  name: string;
+  durationMs: number;
+}
+/** A point somebody listens for. */
+export interface Moment {
+  id: Id;
+  label: string;
+  kind: 'hit' | 'start' | 'release' | 'end';
+  /** What stays put when the tempo changes. */
+  keeps: 'time' | 'count';
+  /** Milliseconds into the recording when it keeps time, or a beat when it keeps its count. */
+  at: number;
+  /** The recording it was last checked against. */
+  recording?: string;
+  /** Studio suggested it and somebody accepted it. */
+  suggested?: true;
+}
+/** A counted passage. It always follows its beats. */
+export interface Phrase {
+  id: Id;
+  label: string;
+  role?: string;
+  start: Beat;
+  end: Beat;
+  /** What somebody watching should see. */
+  brief?: string;
+  /** How this show departs from the design it follows. */
+  differs?: string;
+  /** Somebody looked at that difference and accepted it. */
+  agreed?: true;
+}
+export interface MusicMap {
+  /** The performance this map was made from. */
+  recording?: Recording;
+  /** Where beat one falls, kept while no music is attached. */
+  offsetMs?: number;
+  moments: Moment[];
+  phrases: Phrase[];
+  /** Suggestions somebody turned down, in recording time. */
+  rejected: { at: number; recording?: string }[];
+}
+
+/** What somebody saw on real props. Studio never writes one by itself. */
+export interface Observation {
+  id: Id;
+  /** The day, as YYYY-MM-DD. */
+  on: string;
+  /** Code of the lighting file that was loaded, from the top of its run sheet. */
+  lighting: string;
+  result: 'good' | 'problem';
+  /** The passage, as it was called then. */
+  where?: string;
+  note: string;
+  /** Which props, where and under what conditions. */
+  setup?: string;
+  /** What to try or check next. */
+  next?: string;
+  by?: string;
+  /** Somebody saw the problem gone. */
+  solved?: true;
 }
 
 export interface Show {
@@ -299,7 +523,10 @@ export interface Show {
   tracks: Track[];
   clips: Clip[];
   sequences?: LightSequence[];
+  library?: SavedItem[];
   audio: AudioRef | null;
+  music?: MusicMap;
+  observations?: Observation[];
 }
 
 export const FIELD = { length: 100, width: 53.33 } as const;

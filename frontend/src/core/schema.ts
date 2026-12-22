@@ -1,7 +1,12 @@
+import { MAX_MOMENTS, MAX_PHRASES, MAX_REJECTED, mapIsEmpty } from './music';
 import { z } from 'zod';
+import { CUSTOM, MAX_STOPS } from './customEffect';
+import { MAX_CHANGES } from './parts';
 import { EFFECTS } from './effects';
+import { MAX_LAYERS, countLights, separate } from './layers';
 import { RECEIVER_MAX_EVENTS } from './compile';
 import { CUE_SLOTS, LENGTH_UNITS, MAX_PROP_ID, SCHEMA_VERSION, curves, type Show } from './model';
+import { isDay, isLightingCode, MAX_OBSERVATIONS } from './handoff';
 import { MAX_CORNERS, MAX_CURVE, MAX_POSITION, MIN_LENGTH, sketchDrawing, straightLength } from './drawing';
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a #RRGGBB color');
@@ -42,6 +47,11 @@ const design = z
   })
   .refine((d) => d.points.some((p) => p.x !== d.points[0]?.x || p.y !== d.points[0]?.y), 'empty LED route')
   .refine((d) => uniqueNames(d.parts), 'duplicate part names');
+const address = z.number().int().min(1).max(4096);
+const lightRanges = z
+  .array(z.object({ from: address, to: address }).strict())
+  .max(256)
+  .refine(separate, 'the same light is listed twice');
 export const profileSchema = z
   .object({
     id,
@@ -50,6 +60,7 @@ export const profileSchema = z
     ledType: z.number().int().min(0).max(255),
     colorOrder: z.number().int().min(0).max(255),
     brightnessCap: z.number().int().min(0).max(255),
+    dark: lightRanges.optional(),
     design: design.optional(),
   })
   .refine(
@@ -112,7 +123,6 @@ const drawing = z
         ctx.addIssue({ code: 'custom', path: ['pieces', i], message: 'a section has no length' });
     });
   });
-const address = z.number().int().min(1).max(4096);
 const span = z.number().min(0).max(MAX_POSITION);
 const installation = z
   .object({
@@ -185,9 +195,81 @@ export const planSchema = z
     (p) => (p.ledCount === null ? !p.parts.length : p.parts.reduce((n, v) => n + v.leds, 0) === p.ledCount),
     'part lengths must cover the planned strip',
   );
+const clock = z.object({ value: z.number().min(0.05).max(3600), unit: z.enum(['seconds', 'counts']) }).strict();
+const level = z.number().int().min(0).max(255);
+const lights = z.number().int().min(0).max(4096);
+const offset = z.number().min(0).max(100000);
+// Strict for the same reason as plans.
+export const customEffectSchema = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    follows: z.literal('show').optional(),
+    color: z
+      .object({
+        stops: z
+          .array(z.object({ at: percent, color: hex, name: z.string().max(32) }).strict())
+          .min(1)
+          .max(MAX_STOPS)
+          .refine((s) => s.every((v, i) => !i || v.at > s[i - 1]!.at), 'color stops are out of order'),
+        along: z.enum(['path', 'height', 'time', 'head']),
+        softness: percent,
+        soften: z.object({ to: percent, at: offset, for: offset, unit: clock.shape.unit }).strict().optional(),
+        size: lights.min(2).nullable(),
+        loop: z.boolean(),
+        clock: clock.nullable(),
+        backward: z.boolean(),
+      })
+      .strict()
+      .refine((c) => c.along !== 'time' || c.clock, 'a color change needs a duration'),
+    motion: z
+      .object({
+        clock,
+        reverse: z.boolean(),
+        head: lights.min(1),
+        trail: lights,
+        fade: z.enum(['even', 'fast', 'slow']),
+        peak: level,
+        tail: level,
+        rest: level,
+        closed: z.boolean(),
+        over: lights.min(2).optional(),
+      })
+      .strict()
+      .nullable(),
+    brightness: z
+      .object({ high: level, low: level, clock: clock.nullable() })
+      .strict()
+      .refine((b) => b.low <= b.high, 'the low level is above the high level'),
+  })
+  .strict()
+  .refine((e) => e.motion || e.color.along !== 'head', 'colors follow a head that does not move');
+// Strict, so a fit this build cannot keep is refused instead of dropped.
+const savedLink = z
+  .object({
+    id,
+    version: z.number().int().min(1).max(50),
+    fit: z
+      .object({
+        leds: lights.min(1),
+        lap: z.enum(['time', 'step']),
+        sizes: z.enum(['keep', 'scale']),
+        closed: z.boolean().optional(),
+        flip: z.literal(true).optional(),
+      })
+      .strict(),
+  })
+  .strict();
+/** A custom effect carries its own controls. Every other effect must not. */
+const ownControls = (step: { effect: string; custom?: unknown; keys?: unknown }) =>
+  (step.effect === CUSTOM) === !!step.custom && !(step.custom && step.keys);
 const stripEffect = {
+  saved: savedLink.optional(),
   keys: animationKeys.optional(),
-  effect: id.refine((k) => Object.hasOwn(EFFECTS, k) && EFFECTS[k]!.kind === 'native', 'invalid strip effect'),
+  custom: customEffectSchema.optional(),
+  effect: id.refine(
+    (k) => Object.hasOwn(EFFECTS, k) && (EFFECTS[k]!.kind === 'native' || k === CUSTOM),
+    'invalid strip effect',
+  ),
   params: z
     .object({
       color: hex.optional(),
@@ -201,15 +283,57 @@ const stripEffect = {
 function hasControls(step: { effect: string; params: object }) {
   return EFFECTS[step.effect]?.params?.every((key) => Object.hasOwn(step.params, key));
 }
+/** Whole-prop additions to a clip or step. Strict, like custom effects. */
+const overlays = {
+  layers: z
+    .array(
+      z
+        .object({
+          id,
+          name: z.string().trim().min(1).max(80),
+          lights: lightRanges,
+          mode: z.enum(['replace', 'mix', 'scale', 'add']),
+          amount: percent,
+          at: offset,
+          for: offset.min(0.001).nullable(),
+          unit: clock.shape.unit,
+          off: z.literal(true).optional(),
+          ...stripEffect,
+        })
+        .strict()
+        .refine(hasControls, 'missing layer controls')
+        .refine(ownControls, 'invalid custom effect'),
+    )
+    .min(1)
+    .max(MAX_LAYERS)
+    .refine((l) => new Set(l.map((v) => v.id)).size === l.length, 'duplicate layer IDs')
+    .refine((l) => l.every((v) => countLights(v.lights) <= 4096), 'too many lights')
+    .optional(),
+  blend: z
+    .object({ kind: z.enum(['cross', 'black']), length: clock, hold: z.boolean() })
+    .strict()
+    .optional(),
+};
+/** Looks a part changes to. Strict, so a build that cannot keep one refuses the show. */
+const partChange = z
+  .object({
+    at: z.object({ value: offset.min(0.001), unit: clock.shape.unit }).strict(),
+    ...stripEffect,
+  })
+  .strict()
+  .refine(hasControls, 'missing controls for a later look')
+  .refine(ownControls, 'invalid custom effect');
 const segments = z
   .array(
     z
       .object({
         name: z.string().trim().min(1).max(32),
         leds: z.number().int().min(1).max(4096),
+        later: z.array(partChange).min(1).max(MAX_CHANGES).optional(),
         ...stripEffect,
       })
-      .refine(hasControls, 'missing segment controls'),
+      .refine(hasControls, 'missing segment controls')
+      .refine(ownControls, 'invalid custom effect'),
   )
   .min(2)
   .max(RECEIVER_MAX_EVENTS)
@@ -217,11 +341,136 @@ const segments = z
 const length = z.number().finite().min(0.125).max(100000);
 const sequenceStep = z.union([
   z
-    .object({ ...stripEffect, length, segments: z.never().optional() })
-    .refine(hasControls, 'missing effect controls'),
-  z.object({ effect: z.literal('segments'), params: z.object({}), length, segments }),
+    .object({ ...stripEffect, ...overlays, length, segments: z.never().optional() })
+    .refine(hasControls, 'missing effect controls')
+    .refine(ownControls, 'invalid custom effect'),
+  z.object({ effect: z.literal('segments'), params: z.object({}), length, segments, ...overlays }),
 ]);
 
+const { saved: _, ...savedEffect } = stripEffect;
+const savedBase = { id, name: z.string().trim().min(1).max(80), note: z.string().max(240) };
+const versions = <T extends z.ZodTypeAny>(content: T) => z.array(content).min(1).max(50);
+const library = z
+  .array(
+    z.discriminatedUnion('kind', [
+      z
+        .object({
+          ...savedBase,
+          kind: z.literal('palette'),
+          versions: versions(
+            z
+              .object({
+                colors: z
+                  .array(z.object({ color: hex, name: z.string().max(32) }).strict())
+                  .min(1)
+                  .max(MAX_STOPS),
+              })
+              .strict(),
+          ),
+        })
+        .strict(),
+      z
+        .object({
+          ...savedBase,
+          kind: z.literal('effect'),
+          versions: versions(
+            z
+              .object({
+                leds: lights.min(1),
+                look: z
+                  .object(savedEffect)
+                  .strict()
+                  .refine(hasControls, 'missing effect controls')
+                  .refine(ownControls, 'invalid custom effect'),
+              })
+              .strict(),
+          ),
+        })
+        .strict(),
+      z
+        .object({
+          ...savedBase,
+          kind: z.literal('layered'),
+          versions: versions(
+            z
+              .object({ leds: lights.min(1), step: sequenceStep })
+              .strict()
+              .refine(
+                ({ leds, step }) => !step.segments || step.segments.reduce((n, p) => n + p.leds, 0) === leds,
+                'part lengths must cover the saved strip',
+              ),
+          ),
+        })
+        .strict(),
+    ]),
+  )
+  .max(500);
+
+const recordingId = z.string().min(1).max(100);
+const observation = z
+  .object({
+    id,
+    on: z.string().refine(isDay, 'invalid date'),
+    lighting: z.string().refine(isLightingCode, 'invalid lighting code'),
+    result: z.enum(['good', 'problem']),
+    where: z.string().trim().min(1).max(60).optional(),
+    note: z.string().trim().min(1).max(500),
+    setup: z.string().trim().min(1).max(200).optional(),
+    next: z.string().trim().min(1).max(200).optional(),
+    by: z.string().trim().min(1).max(60).optional(),
+    solved: z.literal(true).optional(),
+  })
+  .strict()
+  .refine((o) => o.result === 'problem' || !o.solved, 'only a problem can be solved');
+const musicMap = z
+  .object({
+    recording: z
+      .object({ id: recordingId, name: z.string(), durationMs: z.number().finite().nonnegative() })
+      .strict()
+      .optional(),
+    offsetMs: z.number().finite().optional(),
+    moments: z
+      .array(
+        z
+          .object({
+            id,
+            label: z.string().trim().min(1).max(60),
+            kind: z.enum(['hit', 'start', 'release', 'end']),
+            keeps: z.enum(['time', 'count']),
+            at: z.number().finite().nonnegative(),
+            recording: recordingId.optional(),
+            suggested: z.literal(true).optional(),
+          })
+          .strict(),
+      )
+      .max(MAX_MOMENTS),
+    phrases: z
+      .array(
+        z
+          .object({
+            id,
+            label: z.string().trim().min(1).max(60),
+            role: z.string().min(1).max(40).optional(),
+            start: beat,
+            end: beat,
+            brief: z.string().trim().min(1).max(500).optional(),
+            differs: z.string().trim().min(1).max(500).optional(),
+            agreed: z.literal(true).optional(),
+          })
+          .strict()
+          .refine((p) => p.end > p.start, 'a phrase ends before it starts')
+          .refine((p) => !p.agreed || p.differs, 'an agreed difference is missing'),
+      )
+      .max(MAX_PHRASES),
+    rejected: z
+      .array(z.object({ at: z.number().finite().nonnegative(), recording: recordingId.optional() }).strict())
+      .max(MAX_REJECTED),
+  })
+  .strict()
+  .refine(
+    (m) => new Set([...m.moments, ...m.phrases].map((x) => x.id)).size === m.moments.length + m.phrases.length,
+    'duplicate IDs',
+  );
 export const showSchema = z
   .object({
     schemaVersion: z.literal(SCHEMA_VERSION),
@@ -281,6 +530,7 @@ export const showSchema = z
           }, 'segment layouts differ across steps'),
       )
       .optional(),
+    library: library.optional(),
     clips: z.array(
       z
         .object({
@@ -292,7 +542,11 @@ export const showSchema = z
           params: z.record(z.union([z.string(), z.number(), z.boolean()])),
           segments: segments.optional(),
           keys: animationKeys.optional(),
+          custom: customEffectSchema.optional(),
+          saved: savedLink.optional(),
+          ...overlays,
         })
+        .refine(ownControls, 'invalid custom effect')
         .refine((c) => !c.keys || EFFECTS[c.effect]?.kind === 'native', 'keyframes require a strip effect')
         .refine((c) => (c.effect === 'segments') === !!c.segments, 'invalid segmented clip'),
     ),
@@ -314,11 +568,14 @@ export const showSchema = z
           .optional(),
       })
       .nullable(),
+    music: musicMap.optional(),
+    observations: z.array(observation).max(MAX_OBSERVATIONS).optional(),
   })
   .superRefine((s, ctx) => {
     for (const key of [
       'clips',
       'sequences',
+      'library',
       'marks',
       'performers',
       'profiles',
@@ -327,6 +584,7 @@ export const showSchema = z
       'sections',
       'drill',
       'tracks',
+      'observations',
     ] as const) {
       const ids = (s[key] ?? []).map((item) => item.id);
       if (new Set(ids).size !== ids.length)
@@ -457,11 +715,23 @@ export function parseShow(json: string): Show {
 
 /**
  * Writes the oldest format that keeps everything. Format 2 builds discard fields
- * they do not know, so any plan or exact light position requires format 3, which
- * those builds refuse.
+ * they do not know, so any plan, exact light position, dark light, custom effect, later look,
+ * layer, blend, saved look, music map or field note requires format 3, which those builds refuse.
  */
 export function serializeShow(show: Show): string {
-  if (show.plans.length || show.profiles.some((p) => p.design?.lights)) return JSON.stringify(show, null, 2);
-  const { plans: _, ...rest } = show;
+  const steps = [...show.clips, ...(show.sequences ?? []).flatMap((s) => s.steps)];
+  const designed = steps.some(
+    (s) => s.custom || s.layers || s.blend || s.segments?.some((p) => p.custom || p.later),
+  );
+  if (
+    designed ||
+    show.library?.length ||
+    !mapIsEmpty(show.music) ||
+    show.observations?.length ||
+    show.plans.length ||
+    show.profiles.some((p) => p.design?.lights || p.dark)
+  )
+    return JSON.stringify(show, null, 2);
+  const { plans: _, music: __, observations: ___, ...rest } = show;
   return JSON.stringify({ ...rest, schemaVersion: 2 }, null, 2);
 }

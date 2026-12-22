@@ -25,6 +25,16 @@ A gap is the difference between a volunteer's desired result and the support obs
 | G13 · Extend | Field effects assign positions to fixed bands at clip start. There is no arbitrary journey between moving endpoints. | Compare sampled positions, direction, order and timed arrivals. Explore staged sweeps sized to the event budget. | Show where a proposed wave reaches each group. Flag missing dots, unlit endpoints and unachievable timing before drafting. |
 | G14 · Research | Studio previews proposals but has no agreed measure of visual quality or way to compare several creative interpretations at once. | Compare alternatives by emphasis, coverage, contrast, motion, repetition, darkness and adherence to a brief. Keep aesthetic judgments explainable. | Ask a director to choose between options and explain why. Preserve deliberate repetition and let the director dismiss a suggestion. |
 
+Milestone 4A covers the stored moments, corrections and recording changes from G04, the loudness changes and silences from G05, phrase boundaries, roles and kept rejections from G06, the timing comparison from G07 and the fixed recording time from G33. Confidence levels, downbeat detection, links between repeated phrases, and a choice between trim, insert and ripple remain open. Accuracy against a listener's annotations has not been measured.
+
+Milestone 5A covers the permission and revoking parts of G24 for reading. Reviewing an outside app's draft does not exist yet.
+
+Milestone 4D covers the comparison in G20, field notes from G22, and the A–D part of G32. From G01 it covers comparing with a chosen file, but not an approval or a record of what is installed. Guarded corrections, manual effects that wait for a press (G30) and more than four buttons (G31) still need new remote and receiver programs.
+
+Milestone 4C covers hidden clips, blackouts and placement from G11, arrival times and missed props from G13, and agreed differences from G03 and G37. Comparing brightness limits across a phrase, a note's author and review date, and approval of a whole version remain open.
+
+Milestone 4B covers part of G08 and G40. On the timeline, a part can change look at its own time while the others continue, and a revision can keep a fixed hit in place. The volunteer moves one boundary and Studio reports the consequence. Working backward from a hit, spreading free counts across several steps and changing the number of bands without dividing the part remain open.
+
 **Dependency to examine.** A phrase can span several tempo segments. An animation key is positioned by elapsed time, a clip by counts and a source hit by recording time. A percentage key at 50% may miss the middle count. Before promising exact synchronization, decide which time reference wins and how much error the listener accepts.
 
 ## Project, people and handoff
@@ -51,7 +61,7 @@ A gap is the difference between a volunteer's desired result and the support obs
 | G21 · Expose | Receiver scans and history exist. Connected and remembered records can both show matching lighting. A new scan records observations. | A dated, permissioned snapshot separating observed, remembered and unknown facts, compatibility, extras and upload results. | Disconnect a board that held the current file. A later briefing cannot describe it as connected or physically tested. |
 | G22 · New | Upload outcomes and a test acknowledgment cannot establish what a volunteer saw on the field. | Record optional observations, unresolved issues, affected parts, test conditions, fallback decisions and next checks. | A write succeeds but a prop stays dark. The report keeps both facts and routes the unresolved issue to a person. |
 | G23 · Research | LED count, cap and simulated colors provide no measured current curve, battery condition or usable capacity. | Consider estimates only with identified equipment, measured loads, duration, conditions and uncertainty. | Absent measurements produce a checklist. Compare any proposed range with logged rehearsals before using it for planning. |
-| G24 · New | Built-in provider consent and context choices exist. There is no external-client permission or project-sharing model. | Let an operator inspect and revoke access to the current project. Separate identifiers, student labels, music features, movement, notes, files and devices. | Test a names-withheld briefing, a request for broader data, changing projects, disconnection during review and leaked names in issue text. |
+| G24 · New | Built-in provider consent and context choices exist. An outside AI app needs permission for one show, and names and positions are separate choices (5A). There is no finer choice for movement, music or devices. | Let an operator inspect and revoke access to the current project. Separate identifiers, student labels, music features, movement, notes, files and devices. | Test a names-withheld briefing, a request for broader data, changing projects, disconnection during review and leaked names in issue text. |
 | G27 · Research | The Studio remote can jump to a time. Updated Show 2026 separately demonstrates operator corrections. Neither measures how the live ensemble is progressing through the music. | Study operator recognition, practical correction windows and drift using the band's own rehearsal evidence. | Compare a correction made early, late or missed completely. Record actual timing and visible consequences before proposing automatic following. |
 
 ## Season planning and live sync
@@ -86,7 +96,7 @@ The [minute from 4:35 to 5:35](CUSTOM-PROP-DESIGN.md) distinguishes wiring, phys
 |---|---|---|---|
 | G38 · Extend | Drawing a route spaces the LEDs by distance. A builder cannot pin a known LED number to each physical landmark independently of drawing length. | Allow measured addresses at turns, gaps and endpoints. Distinguish unlit routing LEDs from wire without LEDs. Keep geometry, wiring order and display orientation explicit. | Trace a new prop with uneven spacing. Moving a bend in the drawing must not silently renumber measured boundaries. |
 | G39 · New | A named strip part covers one contiguous span. Wiring order does not establish which separated runs make up one visible feature. | Let a builder name a visible part, associate multiple runs, and match progress using orientation and landmarks. | A single upward command reaches the bottom, middle and top of both 2026 runs together. Repeat on a different shape without requiring any 2026 names. |
-| G40 · Extend | Each sequence step gives all parts a common duration. Pattern-specific subdivisions can force layout changes across the sequence. | Give each visible part its own timing inside a common musical interval. Allow local pattern details without changing the physical layout. | Finish the climb at 4:37.900 while preserving the shield, eye and 5:10 hit. Vary the number of colored bands at the hit without editing the prop profile. |
+| G40 · Extend | Each sequence step gives all parts a common duration. After placement, **Part timing** can change one part partway through a clip. Pattern-specific subdivisions can force layout changes across the sequence. | Give each visible part its own timing inside a common musical interval. Allow local pattern details without changing the physical layout. | Finish the climb at 4:37.900 while preserving the shield, eye and 5:10 hit. Vary the number of colored bands at the hit without editing the prop profile. |
 
 ## Bringing a reference into Prop Designer
 
@@ -127,6 +137,14 @@ Use the [direction walkthrough](ANIMATION-PARTS.md) to test motion on the same g
 
 Compare [three options at the same point in the music](EFFECTS-DESIGNER.md). Check the draft, saved item and receiver result separately.
 
+Milestone 3A covers color stops along a path, height, time or the moving head from G56, and the separate head, trail, background, wrap and brightness controls from G57. Both only preview in Studio. Saved palettes follow in 3D.
+
+Milestone 3B covers ordered layers, combination rules, isolation, protected lights and the output inspector from G58, and evolving or held crossfades from G59. They preview in Studio only. Layer locks and holding only color or only brightness remain open.
+
+Milestone 3C covers the shared comparison and revisions from G55, edges that change during a clip from G56, and support and totals at selection time from G61. Options are not saved with the show unless one is saved as a look. Suggesting a less costly version of a look and recording a check on a real prop remain open.
+
+Milestone 3D covers saved palettes from G56 and the saved effects, layered looks, versions, part choices and independent placements from G60. The library stays inside one show. Carrying it to another show remains open.
+
 | ID · Kind | Where current support ends | Candidate addition | How to decide whether it helps |
 |---|---|---|---|
 | G55 · New | The custom sequence preview loops one pass. Multiple editable alternatives have no shared musical comparison view. | Synchronize candidate previews to one local recording and playhead. Preserve the original and support a revision based on selected details. | Switch options mid-phrase without jumping. Keep the 5:10 hit and all unrelated parts unchanged. |
@@ -142,7 +160,7 @@ Compare [three options at the same point in the music](EFFECTS-DESIGNER.md). Che
 - Should a dedicated button jump anywhere in rehearsal but require an eligible time window during a performance? What should a wrong or repeated press do?
 - Should all ten buttons be available for destinations, with separate Start and Off controls? Which cues need manual holds, and which should simply correct the clock?
 
-- Would an ordinary mark plus a listener's tap handle most phrases, or must musical anchors be stored independently?
+- 4A stores musical anchors apart from rehearsal marks, because a mark only knows its beat. Do volunteers understand why there are two?
 - Should volunteers make alternative versions inside one project, or would a named copy and a clear comparison be easier?
 - Which notes belong inside a portable show, and which equipment observations should remain private to the band?
 - Does a volunteer prefer being taught one step at a time, receiving a complete draft or switching between those modes?

@@ -52,19 +52,22 @@
   margin: 0 8px;
 }
 @media (min-width: 960px) {
-  dialog.seqEditor[open]:has(.keyGraph, .propPreview) {
+  dialog.seqEditor[open]:has(.keyGraph, .propPreview, .effectDesigner) {
     width: min(1080px, 95vw);
   }
-  .seqBody:has(.keyGraph, .propPreview) {
+  .seqBody:has(.keyGraph, .propPreview, .effectDesigner) {
     display: grid;
     grid-template-columns: 1fr 1.12fr;
     gap: 12px 20px;
     align-items: start;
   }
-  .seqBody:has(.keyGraph, .propPreview) .seqPreview {
+  .seqBody:has(.keyGraph, .propPreview, .effectDesigner) > * {
+    grid-column: 1;
+  }
+  .seqBody:has(.keyGraph, .propPreview, .effectDesigner) .seqPreview {
     grid-area: 1/1;
   }
-  .seqBody:has(.keyGraph, .propPreview) .seqColumns {
+  .seqBody:has(.keyGraph, .propPreview, .effectDesigner) .seqColumns {
     grid-area: 1/2/5/3;
     grid-template-columns: minmax(0, 1fr);
     margin: 0;
@@ -74,39 +77,39 @@
     padding-right: 10px;
     overscroll-behavior: contain;
   }
-  .seqBody:has(.keyGraph, .propPreview) .seqList {
+  .seqBody:has(.keyGraph, .propPreview, .effectDesigner) .seqList {
     height: 115px;
   }
-  .seqBody:has(.keyGraph, .propPreview) .stripLayout {
+  .seqBody:has(.keyGraph, .propPreview, .effectDesigner) .stripLayout {
     padding: 0;
     margin-top: 0;
   }
-  .seqBody:has(.keyGraph, .propPreview) .partRow select {
+  .seqBody:has(.keyGraph, .propPreview, .effectDesigner) .partRow select {
     min-width: 100px;
   }
-  .seqBody:has(.keyGraph, .propPreview) .partRow input:not([type='number']) {
+  .seqBody:has(.keyGraph, .propPreview, .effectDesigner) .partRow input:not([type='number']) {
     min-width: 85px;
   }
-  .seqBody:has(.keyGraph, .propPreview) .keyFields {
+  .seqBody:has(.keyGraph, .propPreview, .effectDesigner) .keyFields {
     grid-template-columns: repeat(auto-fit, minmax(86px, 1fr));
   }
-  .seqEditor .seqBody:has(.keyGraph, .propPreview) .seqPreview .propPreview {
+  .seqEditor .seqBody:has(.keyGraph, .propPreview, .effectDesigner) .seqPreview .propPreview {
     height: clamp(110px, 21vh, 240px);
   }
-  .seqEditor .seqBody:has(.keyGraph, .propPreview) .seqTarget {
+  .seqEditor .seqBody:has(.keyGraph, .propPreview, .effectDesigner) .seqTarget {
     padding-top: 6px;
   }
-  .seqBody:has(.keyGraph, .propPreview) .warning {
+  .seqBody:has(.keyGraph, .propPreview, .effectDesigner) .warning {
     margin: 0;
   }
-  .seqBody:has(.keyGraph, .propPreview) .seqControls {
+  .seqBody:has(.keyGraph, .propPreview, .effectDesigner) .seqControls {
     border: 0;
     padding: 0;
   }
-  .seqBody:has(.keyGraph, .propPreview) .seqTarget {
+  .seqBody:has(.keyGraph, .propPreview, .effectDesigner) .seqTarget {
     grid-template-columns: 1fr 70px 1fr;
   }
-  .seqBody:has(.keyGraph, .propPreview) .partRow {
+  .seqBody:has(.keyGraph, .propPreview, .effectDesigner) .partRow {
     flex-wrap: wrap;
   }
 }

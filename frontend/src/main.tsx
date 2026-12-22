@@ -28,18 +28,26 @@ import {
   BookOpen,
   Lightbulb,
   ClipboardList,
+  ListChecks,
+  RadioTower,
+  Handshake,
+  Cable,
 } from 'lucide-react';
 import '@fontsource/jetbrains-mono/latin-400.css';
 import './ui/utility.css';
 import './ui/studio.css';
-import { compiled, useEditor } from './state/store';
+import { compiled, toast, useEditor } from './state/store';
 import * as cmd from './state/commands';
 import { startDeviceWatch, useDevices, openPropsPanel } from './state/devices';
 import { startAudioWatch } from './state/audio';
+import { readSelection, startAccessWatch, useAccess } from './state/access';
 import { Stage } from './ui/Stage';
 import { Inspector } from './ui/Inspector';
 import { PropDesigner, openDesigner } from './ui/PropDesigner';
 import { AssignmentReview } from './ui/AssignmentReview';
+import { TimingReview } from './ui/TimingReview';
+import { CompareLooks } from './ui/CompareLooks';
+import { PartTiming } from './ui/PartTiming';
 import { Timeline, Transport } from './ui/Timeline';
 import { FormationPanel, Rehearsal } from './ui/Modes';
 import { Dialogs } from './ui/Dialogs';
@@ -78,6 +86,7 @@ function open() {
 }
 function Header() {
   const assistant = getBackend().assistant;
+  const access = useAccess((s) => s.phase);
   const m = useSpace((s) => s.mode);
   const hasReport = useEditor((s) => s.importNotes.length > 0);
   const name = useEditor((s) => s.show.name),
@@ -122,6 +131,24 @@ function Header() {
             <ClipboardList />
             Rehearsal briefing
           </button>
+          <button onClick={() => dialog('review')}>
+            <ListChecks />
+            Show review
+          </button>
+          <button onClick={() => dialog('remote')}>
+            <RadioTower />
+            Practice the remote
+          </button>
+          <button onClick={() => dialog('handoff')}>
+            <Handshake />
+            Handoff
+          </button>
+          {getBackend().access && (
+            <button onClick={() => dialog('access')}>
+              <Cable />
+              Connect an AI app
+            </button>
+          )}
           {hasReport && (
             <button onClick={() => dialog('importReport')}>
               <FileInput />
@@ -202,6 +229,22 @@ function Header() {
           <Suspense fallback={null}>
             <AssistantButton api={assistant} />
           </Suspense>
+        )}
+        {access !== 'off' && (
+          <button
+            className={'accessChip ' + access}
+            title="Another app can read this show"
+            onClick={() => dialog('access')}
+          >
+            <Cable />
+            <span>
+              {access === 'connected'
+                ? 'AI app connected'
+                : access === 'asking'
+                  ? 'AI app asking'
+                  : 'Open to AI apps'}
+            </span>
+          </button>
         )}
         <Btn title={'Undo ' + (undo?.label ?? '')} disabled={!undo} onClick={cmd.undo}>
           <Undo2 />
@@ -369,8 +412,14 @@ function App() {
   const [height, resize] = useState(0);
   useEffect(() => {
     const stop = startAudioWatch(),
+      stopAccess = startAccessWatch(getBackend().access, () => {
+        // Never replace something somebody is filling in. The header shows the request too.
+        if (document.querySelector('[role=dialog],dialog[open]')) toast('An AI app is asking to read this show');
+        else dialog('access');
+      }),
       stopRecovery = startRecovery(getBackend()),
       end = packageProbe ? () => {} : startDeviceWatch();
+    readSelection(() => useSpace.getState().selected);
     if (packageProbe) void checkPackage(packageProbe);
     const sync = useEditor.subscribe((s, p) => {
       if (s.dirty !== p.dirty) notifyDirty(s.dirty);
@@ -390,6 +439,7 @@ function App() {
     window.addEventListener('beforeunload', leave);
     return () => {
       stop();
+      stopAccess();
       stopRecovery();
       end();
       sync();
@@ -433,6 +483,9 @@ function App() {
       <RosterEditor />
       <PropDesigner />
       <AssignmentReview />
+      <TimingReview />
+      <PartTiming />
+      <CompareLooks api={getBackend().assistant} />
       <Notifications />
     </div>
   );

@@ -49,6 +49,7 @@ export function inspectShow(
       const clip = activeClip(frame, performer.id);
       if (!clip) return 'No clip';
       if (clip.segments) return 'Split strip';
+      // A custom effect's own name is project content, so the summary leaves it out.
       return Object.hasOwn(EFFECTS, clip.effect) ? EFFECTS[clip.effect]!.name : 'Unknown effect';
     }
     for (const performer of byProp.values()) {

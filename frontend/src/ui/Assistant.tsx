@@ -282,7 +282,7 @@ export function AssistantDialog({
                 {scope === 'Selection'
                   ? 'Shares selected clips (or the active track’s clips), selected performers, track names, profiles and timing.'
                   : scope === 'Overview'
-                    ? 'Shares show structure, roster labels, lighting, movement summaries and music peaks.'
+                    ? 'Shares show structure, roster labels, lighting, movement summaries, the music map and music peaks.'
                     : 'Also shares full positions, profile paths and sequence details.'}{' '}
                 Recent messages and drafts go to {provider?.name}. Audio stays on this PC.
               </p>

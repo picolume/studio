@@ -1,5 +1,6 @@
 import type { Clip, HardwareProfile, Id, Performer, PropDesign, RoutePoint, Show } from './model';
 import { profileLights } from './props';
+import { customDirectional } from './customEffect';
 import { stripLength } from './segments';
 
 /**
@@ -146,7 +147,8 @@ export function reviewAssignment(before: Show, after: Show): AssignmentReview {
       if (clip.trackId !== track.id) continue;
       const reversed = (id: Id) => changes.get(id)!.direction === 'reversed';
       if (!clip.segments) {
-        if (directional.has(clip.effect)) add(clip, 'direction', changed.filter(reversed));
+        if (clip.custom ? customDirectional(clip.custom) : directional.has(clip.effect))
+          add(clip, 'direction', changed.filter(reversed));
         continue;
       }
       const leds = stripLength(clip.segments);

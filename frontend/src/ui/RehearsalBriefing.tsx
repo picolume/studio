@@ -114,9 +114,14 @@ export function RehearsalBriefing() {
               ? 'Export possible with warnings'
               : 'Ready to export'}
         </strong>
-        <button className="soft" onClick={() => dialog('export')}>
-          View export checks
-        </button>
+        <div className="inline">
+          <button className="soft" onClick={() => dialog('review')}>
+            Show review
+          </button>
+          <button className="soft" onClick={() => dialog('export')}>
+            View export checks
+          </button>
+        </div>
       </div>
       <p>
         v{readiness.format} · {readiness.events}/{readiness.maxEvents} events · {readiness.keys}/

@@ -188,7 +188,7 @@ export function importLegacyProject(json: string, audioNames: readonly string[] 
     }
     tracks.push({ id: t.id, name: t.label, groupId: t.groupId, mute: false, solo: false, lock: false });
     t.clips.forEach((c, i) => {
-      if (!Object.hasOwn(EFFECTS, c.type)) {
+      if (!Object.hasOwn(EFFECTS, c.type) || EFFECTS[c.type]!.kind === 'design') {
         skippedUnknown++;
         return;
       }

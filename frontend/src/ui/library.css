@@ -1,0 +1,136 @@
+.savedControls,
+.saveForm,
+.fitControls,
+.placeSaved,
+.roleMap,
+.savedUses {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--fg-2);
+}
+.saveForm {
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+:is(.savedControls, .saveForm, .fitControls, .placeSaved, .roleMap, .savedUses) :is(p, ul, h4) {
+  margin: 0;
+}
+:is(.savedControls, .saveForm, .placeSaved, .roleMap, .savedUses) small {
+  color: var(--fg-3);
+  font-size: 12px;
+}
+:is(.savedControls, .saveForm) ul {
+  padding-left: 17px;
+  font-size: 12px;
+}
+.savedControls .inline {
+  flex-wrap: wrap;
+}
+.savedControls .inline select,
+.paletteControls select {
+  flex: 1 1 120px;
+  width: auto;
+  min-width: 0;
+}
+.roleRow {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+}
+.roleRow > label:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.roleRow > .check {
+  padding-bottom: 9px;
+}
+dialog.savedDialog[open] {
+  width: min(620px, 96vw);
+}
+.savedDialog .dialogBody {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.savedDialog .dialogBody > * {
+  margin: 0;
+}
+.savedDialog .dialogBody > :is(.placeSaved, .savedUses) {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.savedFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.savedFields > * {
+  min-width: 0;
+  margin: 0;
+}
+.savedDialog .propPreview {
+  height: clamp(110px, 24vh, 250px);
+}
+.savedUses ul,
+.paletteList {
+  list-style: none;
+  padding: 0;
+}
+.savedUses li {
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.savedUses li span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.paletteList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.paletteList li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.paletteList em {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+}
+/* Doubled to win over the panel and dialog label spacing. */
+:is(.saveForm, .fitControls, .roleMap, .placeSaved, .savedUses, .savedFields) label:not(.numBox):not(.check) {
+  display: block;
+  margin: 0;
+}
+label.check.check.check {
+  display: flex;
+  align-items: start;
+  gap: 9px;
+  margin: 0;
+}
+label.check.check > input[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+}
+.savedFields > * > select,
+.savedFields > * > .numBox {
+  margin-top: 7px;
+}
+.seqCard + h4,
+.wide + h4 {
+  margin-top: 20px;
+}
+.seqTarget + .saveForm {
+  margin-top: 14px;
+}

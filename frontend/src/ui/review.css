@@ -1,0 +1,159 @@
+.reviewTop p {
+  margin: 0 0 8px;
+}
+.showReview {
+  display: grid;
+  grid-template-columns: minmax(230px, 1fr) minmax(0, 2.4fr);
+  gap: 22px;
+  height: min(66vh, 640px);
+}
+.passageList,
+.reviewDetail {
+  overflow: auto;
+  min-width: 0;
+}
+.passageList ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.passageList li button {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 2px 8px;
+  width: 100%;
+  height: auto;
+  padding: 7px 8px;
+  text-align: left;
+  white-space: normal;
+}
+.passageList small {
+  grid-column: 2;
+  color: var(--warn);
+}
+.passageList li button.active small {
+  color: inherit;
+}
+.passageList .loose {
+  font-style: italic;
+}
+:is(.showReview, .reach) time {
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-3);
+}
+.passageList .active time {
+  color: inherit;
+}
+.reviewDetail h3 {
+  margin: 0;
+}
+.reviewDetail section {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 16px 0 0;
+  border: 0;
+}
+.reviewDetail :is(h4, p, ul, ol, label) {
+  margin: 0;
+}
+.reviewDetail > .between {
+  align-items: start;
+}
+.reviewDetail > .between span {
+  color: var(--fg-3);
+}
+.reviewDetail textarea {
+  width: 100%;
+  min-height: 0;
+  height: auto;
+  margin-top: 4px;
+  padding: 7px 10px;
+  line-height: 1.4;
+  resize: vertical;
+}
+.reviewDetail button.soft {
+  justify-self: start;
+}
+.reviewDetail table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.reviewDetail :is(th, td) {
+  padding: 7px 10px 7px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  font-weight: inherit;
+}
+.reviewDetail th {
+  background: none;
+  font-size: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.reviewDetail th {
+  width: 34%;
+}
+.reviewDetail th small {
+  display: block;
+  color: var(--fg-3);
+}
+.reviewDetail ul {
+  list-style: none;
+  padding: 0;
+}
+.textLink {
+  display: inline;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-align: left;
+  white-space: normal;
+}
+.textLink:hover {
+  background: none;
+  text-decoration: underline;
+}
+.reach {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(0, 1.3fr);
+  gap: 16px;
+}
+.reach ol {
+  margin: 6px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.reachField rect {
+  fill: var(--lane);
+  stroke: var(--line-2);
+  stroke-width: 0.4;
+}
+.reachField circle {
+  fill: color-mix(in srgb, var(--accent) var(--k), var(--panel-3));
+}
+.reachField .covered {
+  fill: none;
+  stroke: var(--warn);
+  stroke-width: 0.6;
+}
+.reachField .missed {
+  fill: none;
+  stroke: var(--fg-3);
+  stroke-width: 0.3;
+}
+@media (max-width: 760px) {
+  .showReview,
+  .reach {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .passageList {
+    max-height: 30vh;
+  }
+}

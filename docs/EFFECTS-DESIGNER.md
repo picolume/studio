@@ -4,7 +4,7 @@
 
 **The designer wants volunteers to see a few looks on the same music first.** Give them something specific to watch and a way to say “keep that part.” Let them open the controls for anything they want to change. The same controls should work without AI.
 
-This is a paper walkthrough. Three choices, the comparison controls and the proposed saving behavior are recommendations for a volunteer trial. Only the [current Studio exercise](#try-a-smaller-version-in-studio-today) describes existing controls. The source timings come from the updated 2026 receiver. The alternatives are original practice designs. No recording was auditioned or hardware tested for this exercise.
+This is a paper walkthrough. Three choices, the comparison controls and the saving behavior are recommendations for a volunteer trial. Milestones 3A through 3D build most of them as Studio previews. Only the [current Studio exercise](#try-a-smaller-version-in-studio-today) describes existing controls. The source timings come from the updated 2026 receiver. The alternatives are original practice designs. No recording was auditioned or hardware tested for this exercise.
 
 ## 1 · Start with a musical decision
 
@@ -164,12 +164,14 @@ The [receiver 0.3.0 study](RECEIVER-FEASIBILITY.md) measured 1,932 events when t
 
 ## Try a smaller version in Studio today
 
+Milestone 3A added **Custom effect** for the color, trail and brightness controls in section 2. [Try the shorter trail](IMPLEMENTATION-PLAN.md#verify-milestone-3a). Milestone 3B added the layers in section 3 and the blends in section 4. [Inspect light 83](IMPLEMENTATION-PLAN.md#verify-milestone-3b). Milestone 3C added the comparison in section 1. [Compare three looks](IMPLEMENTATION-PLAN.md#verify-milestone-3c). Custom effects, layers and blends only preview in Studio. The steps below use effects that receivers can play.
+
 1. Open **Effects → Custom → New sequence** on a practice track. Choose **Use prop profile** for a profile with named ranges. Select **Continue**.
 2. On Shield, choose **Meteor** for a single-color moving tail. Adjust speed, width and Reverse. On Eye, choose **Solid → Add keyframes**. Set purple at all three keys and try 18%, 94% and 18% brightness at the start, midpoint and end. This illustrates one bounded pulse over a step. It does not loop independently inside that step.
 3. On the two leg runs, choose steady green. Set both routing ranges explicitly to Solid black in every step. Review other clips because the current profile does not enforce a permanent blackout mask.
 4. Scrub or loop in the editor. Use **Save sequence** for a project template. Place a copy for timeline review with the chosen recording. Save the show to retain the template in the `.lum` file. Editing the template leaves placed copies alone.
 
-Current Studio supports native effects, per-part parameters, animation presets and custom keys. Its built-in assistant can draft a sequence with a name during placement. An assistant relight replaces that part’s lighting settings, so inspect any keys it would remove. You can compare the original with one draft on the same recording. Independent saved custom effects, arbitrary simultaneous layers, moving crossfades and three-way comparisons are proposed capabilities. See [current effects and controls](STUDIO-CAPABILITIES.md#effect-reference--l03l04-l10l11).
+Current Studio supports native effects, per-part parameters, animation presets and custom keys. Its built-in assistant can draft a sequence with a name during placement. An assistant relight replaces that part’s lighting settings, so inspect any keys it would remove. You can compare the original with one assistant draft, or several looks for one part, on the same recording. Custom effects with their own colors and trail preview in Studio without exporting. So do layers and moving crossfades. Palettes, effects and layered looks can be saved in the show and fitted to another prop. A collection that travels between shows is a proposed capability. See [current effects and controls](STUDIO-CAPABILITIES.md#effect-reference--l03l04-l10l11).
 
 ## First volunteer trial
 

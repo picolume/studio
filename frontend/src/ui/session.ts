@@ -6,6 +6,9 @@ import { newId } from '../core/ids';
 import { placeSet, type Shape } from '../core/studio';
 import { positionAt } from '../core/drill';
 import type { Clip } from '../core/model';
+import { laterPiece } from '../core/layers';
+import type { LookTarget } from '../core/looks';
+import type { LayerView } from '../core/render';
 
 export const modes = ['Sequence', 'Formation', 'Rehearse'] as const;
 export type Mode = (typeof modes)[number];
@@ -21,6 +24,10 @@ export type Dialog =
   | 'manual'
   | 'importReport'
   | 'rehearsal'
+  | 'review'
+  | 'remote'
+  | 'handoff'
+  | 'access'
   | null;
 interface Workspace {
   mode: Mode;
@@ -32,6 +39,14 @@ interface Workspace {
   labels: boolean;
   expanded: boolean;
   selected: string[];
+  /** Layers hidden while somebody works. Never saved or exported. */
+  layerView?: LayerView | null;
+  /** The clip part whose looks are being compared. */
+  compare?: LookTarget | null;
+  /** The clip whose parts are being timed, and the part to start on. */
+  partTiming?: { clipId: string; part: string } | null;
+  /** The passage open in the show review. */
+  reviewAt?: string;
   newDrillSet?: boolean;
   exactFormationBeat?: number;
   onDiscard?: () => void;
@@ -149,7 +164,8 @@ export function paste() {
 }
 export function split() {
   const b = snapBeat(beat());
-  const { selection } = get();
+  const { selection, show } = get();
+  const tm = tempoMapOf(show.tempo);
   const right: Clip[] = [];
   edit('Split clips', (d) => {
     for (const c of d.clips) {
@@ -160,7 +176,14 @@ export function split() {
         c.start + c.length <= b
       )
         continue;
-      right.push({ ...c, params: { ...c.params }, id: newId('clip'), start: b, length: c.start + c.length - b });
+      right.push({
+        ...laterPiece(
+          show.clips.find((s) => s.id === c.id)!,
+          b,
+          tm,
+        ),
+        id: newId('clip'),
+      });
       c.length = b - c.start;
     }
     d.clips.push(...right);

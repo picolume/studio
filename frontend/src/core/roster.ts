@@ -218,6 +218,7 @@ export function addProfile(show: Show, id: Id, init: Partial<Omit<HardwareProfil
   const p: HardwareProfile = {
     id,
     ...(init.design ? { design: structuredClone(init.design) } : {}),
+    ...(init.dark ? { dark: structuredClone(init.dark) } : {}),
     name: uniqueName(
       init.name ?? 'New hardware',
       show.profiles.map((x) => x.name),

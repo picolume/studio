@@ -1,26 +1,29 @@
-import { estimateBpm } from '../core/pulse';
-import { useState, useRef, useMemo, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import type { Draft, RecentFile } from '../platform/backend';
 import { parseShow } from '../core/schema';
 import { rehearsal, lightingHash, type Rehearsal } from '../core/rehearsal';
 import { lightingDifferences, maxLightingBytes } from '../core/binary';
 import { exportReadiness, type WireShow } from '../core/compile';
 import { RehearsalBriefing } from './RehearsalBriefing';
+import { ShowReview } from './ShowReview';
+import { PracticeRemote } from './PracticeRemote';
+import { Handoff } from './Handoff';
+import { ConnectApp } from './ConnectApp';
 import { guard } from './session';
-import { Download, Usb, X, Plus, Trash2, Music, CheckCircle2, Flag, Timer, Users } from 'lucide-react';
+import { Download, Usb, X, Plus, Trash2, Music, CheckCircle2, Flag, Users } from 'lucide-react';
 import { compiled, edit, loadDocument, useEditor, toast } from '../state/store';
 import { getBackend } from '../platform/backend';
 import { defaultProps, starter } from '../core/studio';
 
 import { CUE_SLOTS } from '../core/model';
 import { tempoMapOf } from '../core/tempo';
-import { bpmFromTaps } from '../core/audio';
-import { useAudio } from '../state/audio';
 import * as cmd from '../state/commands';
 import { openPropsPanel } from '../state/devices';
 import { openRoster } from './RosterEditor';
 import { dialog, mode, useSpace, select, get, beat, newMark, seek, time, space } from './session';
 import { Btn, Num } from './kit';
+import { MusicMap } from './MusicMap';
+import { changeTiming } from '../state/timing';
 
 function NewShow() {
   const [name, rename] = useState('Untitled show'),
@@ -76,104 +79,6 @@ function NewShow() {
         Create show
       </button>
     </form>
-  );
-}
-function MusicSettings() {
-  const show = useEditor((s) => s.show);
-  const { peaks, status, error } = useAudio();
-  const audio = show.audio;
-  const estimate = useMemo(() => (peaks ? estimateBpm(peaks) : null), [peaks]);
-  const taps = useRef<number[]>([]);
-  const [bpm, setBpm] = useState<number | null>(null);
-  return (
-    <>
-      <h3>{audio?.name ?? 'No music loaded'}</h3>
-      <p>
-        {error ??
-          (peaks ? time(peaks.durationMs) : status === 'loading' ? 'Decoding…' : 'Choose a local audio file.')}
-      </p>
-      <div className="inline">
-        <button className="soft" onClick={cmd.importMusic}>
-          <Music />
-          {audio ? 'Replace' : 'Add music'}
-        </button>
-        {audio && (
-          <>
-            <button className="soft" disabled={!peaks} onClick={() => cmd.fitLengthToMusic(peaks!.durationMs)}>
-              Fit show to music
-            </button>
-            <button onClick={cmd.removeMusic}>Remove</button>
-          </>
-        )}
-      </div>
-      {audio && (
-        <>
-          <label>
-            First beat in audio
-            <Num
-              label="Music offset"
-              unit="ms"
-              min={-9999999}
-              max={9999999}
-              value={audio.offsetMs}
-              onValue={cmd.setMusicOffset}
-            />
-          </label>
-          <p>A negative offset delays the music. Scrub the timeline to the downbeat, then align it here.</p>
-          <button className="soft" onClick={cmd.setBeatOneAtPlayhead}>
-            Beat one is at the playhead
-          </button>
-          {peaks && (
-            <>
-              <hr />
-              <div className="between">
-                <h4>Tempo estimate</h4>
-                <strong>{estimate ? estimate + ' BPM' : 'No clear pulse'}</strong>
-              </div>
-              {estimate && (
-                <>
-                  <p>
-                    Estimated from the first {Math.min(90, Math.round(peaks.durationMs / 1000))} seconds. Check
-                    against the music before applying to the current tempo segment.
-                  </p>
-                  <div className="inline">
-                    {[0.5, 1, 2].map((n) => (
-                      <button
-                        className={n === 1 ? 'soft accent' : 'soft'}
-                        key={n}
-                        onClick={() => cmd.setTempoAt(beat(), estimate * n)}
-                      >
-                        Use {+(estimate * n).toFixed(1)} BPM
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </>
-          )}
-        </>
-      )}
-      <hr />
-      <div className="inline">
-        <button
-          className="soft"
-          onClick={() => {
-            const now = performance.now();
-            if (now - (taps.current.at(-1) ?? 0) > 2000) taps.current = [];
-            taps.current.push(now);
-            setBpm(bpmFromTaps(taps.current));
-          }}
-        >
-          <Timer />
-          Tap tempo
-        </button>
-        {bpm ? (
-          <button onClick={() => cmd.setTempoAt(beat(), bpm)}>Apply {bpm} BPM</button>
-        ) : (
-          <p>Tap at least four times</p>
-        )}
-      </div>
-    </>
   );
 }
 function Project() {
@@ -240,8 +145,11 @@ function Project() {
             step={0.1}
             unit="BPM"
             onValue={(v) =>
-              edit('Set tempo', (d) => {
-                d.tempo[i]!.bpm = v;
+              changeTiming({
+                label: 'Set tempo',
+                recipe: (d) => {
+                  d.tempo[i]!.bpm = v;
+                },
               })
             }
           />
@@ -261,8 +169,11 @@ function Project() {
             title="Remove tempo"
             disabled={s.startBeat === 0}
             onClick={() =>
-              edit('Delete tempo', (d) => {
-                d.tempo.splice(i, 1);
+              changeTiming({
+                label: 'Delete tempo',
+                recipe: (d) => {
+                  d.tempo.splice(i, 1);
+                },
               })
             }
           >
@@ -705,6 +616,10 @@ function Recovery() {
 const titles = {
   briefing: 'Rehearsal briefing',
   rehearsal: 'Rehearsal ZIP',
+  review: 'Show review',
+  remote: 'Practice the remote',
+  handoff: 'Handoff',
+  access: 'Connect an AI app',
   importReport: 'Original Studio import',
   recovery: 'Recent & recovery',
   manual: 'PicoLume Studio guide',
@@ -729,7 +644,13 @@ export function Dialogs() {
       }}
     >
       <dialog
-        style={d === 'manual' || d === 'rehearsal' ? { width: 'min(940px,95vw)' } : undefined}
+        style={
+          d === 'manual' || d === 'rehearsal' || d === 'handoff'
+            ? { width: 'min(940px,95vw)' }
+            : d === 'music' || d === 'review' || d === 'remote'
+              ? { width: 'min(1140px,96vw)' }
+              : undefined
+        }
         role="dialog"
         open
         aria-label={titles[d]}
@@ -748,6 +669,14 @@ export function Dialogs() {
             <RehearsalBriefing />
           ) : d === 'rehearsal' ? (
             <RehearsalPack />
+          ) : d === 'review' ? (
+            <ShowReview />
+          ) : d === 'remote' ? (
+            <PracticeRemote />
+          ) : d === 'handoff' ? (
+            <Handoff />
+          ) : d === 'access' ? (
+            <ConnectApp />
           ) : d === 'importReport' ? (
             <>
               <p>Review the conversion before rehearsal. The original file stays intact.</p>
@@ -785,7 +714,7 @@ export function Dialogs() {
           ) : d === 'export' ? (
             <Export />
           ) : d === 'music' ? (
-            <MusicSettings />
+            <MusicMap />
           ) : d === 'discard' ? (
             <>
               <p>Save your changes before switching shows?</p>

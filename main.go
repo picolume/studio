@@ -25,6 +25,16 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) >= 2 && os.Args[1] == accessFlag {
+		suffix := ""
+		if len(os.Args) > 2 {
+			suffix = os.Args[2]
+		}
+		if err := runAccessHelper(suffix); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	app := NewApp()
 	if len(os.Args) == 2 {
 		app.launchFile = os.Args[1]

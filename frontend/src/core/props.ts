@@ -1,9 +1,9 @@
 import type { HardwareProfile, PropDesign, RoutePoint, SequenceStep } from './model';
-import { ledPositions, routeLength } from './drawing';
+import { ledPositions, profileLights, routeLength } from './drawing';
 import { paramsFor } from './effects';
 import { profileSchema } from './schema';
 
-export { ledPositions, routeLength };
+export { ledPositions, profileLights, routeLength };
 export const partColors = ['#47d5ff', '#ba8aff', '#ffbc64', '#50edaf', '#ff789e', '#7a9eff'];
 const path = (...pairs: number[][]): RoutePoint[] => pairs.map(([x, y]) => ({ x: x!, y: y! }));
 function radial(n: number, inner = 1) {
@@ -44,10 +44,6 @@ export const routes = {
   ),
 };
 
-/** One position per light. Null means nobody has drawn where that light is. */
-export function profileLights(design: PropDesign, count: number): (RoutePoint | null)[] {
-  return design.lights?.length === count ? design.lights : ledPositions(design.points, count);
-}
 /** Short strokes for an overview with fewer or more samples than lights. */
 export function routeStrokes(
   design: PropDesign,

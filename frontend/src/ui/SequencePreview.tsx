@@ -4,10 +4,11 @@ import type { HardwareProfile, SequenceStep, TempoSegment } from '../core/model'
 import { profileLights } from '../core/props';
 import { sequenceClips, totalBeats } from '../core/sequences';
 import { tempoMapOf } from '../core/tempo';
-import { evalClip } from '../core/render';
-import { EFFECTS } from '../core/effects';
+import { stripScene, type LayerView } from '../core/render';
+import { effectName, lightColor } from '../core/customEffect';
 import { forPart } from '../core/segments';
 import { Btn } from './kit';
+import { LightInspector } from './LightInspector';
 
 export function SequencePreview({
   steps,
@@ -18,6 +19,7 @@ export function SequencePreview({
   part,
   profile,
   cue,
+  view = null,
 }: {
   steps: SequenceStep[];
   tempo: TempoSegment[];
@@ -26,9 +28,9 @@ export function SequencePreview({
   selected: number;
   part: number;
   cue?: { at: number };
+  view?: LayerView | null;
   profile?: HardwareProfile;
 }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
   const shape = useRef<HTMLCanvasElement>(null);
   const [showShape, display] = useState(true);
   const design = profile?.design;
@@ -36,6 +38,7 @@ export function SequencePreview({
   const fits = profile?.ledCount === leds;
   const points = useMemo(() => (design && fits ? profileLights(design, leds) : undefined), [design, fits, leds]);
   const [playing, play] = useState(false);
+  const [light, inspect] = useState<number | null>(null);
   const tm = tempoMapOf(tempo);
   const clips = useMemo(() => sequenceClips(steps, '', start), [steps, start]);
   const origin = tm.beatToMs(start);
@@ -74,30 +77,37 @@ export function SequencePreview({
   const now = ms === null ? still : origin + Math.min(ms, duration - 0.001);
   const clip = clips.find((c) => tm.beatToMs(c.start + c.length) > now) ?? clips[clips.length - 1]!;
   const position = tm.msToBeat(now) - start;
+  const fitted = fits ? profile : undefined;
+  const cap = profile?.brightnessCap ?? 255;
+  // Steps are placed as clips, so a layer view names the clip made from its step.
+  const step = view ? +view.clipId.slice(4) : -1;
+  const scene = stripScene(
+    clips,
+    { tm, count: leds, seed: 1, design: fitted?.design, dark: fitted?.dark },
+    now,
+    view && clips[step] ? { ...view, clipId: clips[step].id } : null,
+  );
   useEffect(() => {
-    const cv = canvas.current!;
-    const ctx = cv.getContext('2d')!;
     const prop = shape.current?.getContext('2d');
     prop?.clearRect(0, 0, 960, 640);
-    const timing = { startMs: tm.beatToMs(clip.start), endMs: tm.beatToMs(clip.start + clip.length) };
-    const pitch = cv.width / leds;
-    ctx.clearRect(0, 0, cv.width, cv.height);
-    for (let i = 0; i < leds; i++) {
-      const rgb = evalClip(clip, timing, tm, now, i, leds, 1, { x: 0, y: 0 });
-      ctx.fillStyle = 'rgb(' + rgb.map((v) => (v * (profile?.brightnessCap ?? 255)) / 255).join(',') + ')';
-      const p = points?.[i];
-      if (prop && p) {
-        prop.fillStyle = ctx.fillStyle;
-        prop.strokeStyle = '#3d465c';
-        prop.lineWidth = 1;
-        prop.beginPath();
-        prop.arc(p.x * 2, p.y * 2, 6, 0, Math.PI * 2);
-        prop.fill();
-        prop.stroke();
-      }
-      ctx.fillRect(i * pitch, 0, Math.max(1, pitch - 2), cv.height);
-    }
-  }, [clip, now, leds, tm, points, showShape, profile]);
+    if (!prop || !points) return;
+    points.forEach((p, i) => {
+      if (!p) return;
+      prop.fillStyle =
+        'rgb(' +
+        scene
+          .color(i)
+          .map((v) => (v * cap) / 255)
+          .join(',') +
+        ')';
+      prop.strokeStyle = '#3d465c';
+      prop.lineWidth = 1;
+      prop.beginPath();
+      prop.arc(p.x * 2, p.y * 2, 6, 0, Math.PI * 2);
+      prop.fill();
+      prop.stroke();
+    });
+  }, [clips, now, leds, tm, points, showShape, profile, view]);
 
   return (
     <div className="seqPreview">
@@ -111,7 +121,7 @@ export function SequencePreview({
           {clip.segments ? clip.segments.length + ' parts' : 'Whole strip'} · {leds} LEDs
         </h4>
         <span>
-          {EFFECTS[forPart(clip, part).effect]!.name} ·{' '}
+          {effectName(forPart(clip, part))} ·{' '}
           <span className="readout">
             {position.toFixed(2)} / {+length.toFixed(3)} beats
           </span>
@@ -125,7 +135,13 @@ export function SequencePreview({
       {points && showShape && (
         <canvas ref={shape} className="propPreview" width="960" height="640" aria-label="Animated prop preview" />
       )}
-      <canvas ref={canvas} width={Math.max(1600, leds)} height="32" aria-label="LED strip preview" />
+      <LightInspector
+        scene={scene}
+        cap={cap}
+        light={light}
+        inspect={inspect}
+        clipName={(id) => 'step ' + (clips.findIndex((c) => c.id === id) + 1)}
+      />
       <div className="inline">
         <Btn title={playing ? 'Pause preview' : 'Loop preview'} onClick={() => play(!playing)}>
           {playing ? <Pause /> : <Play />}
@@ -140,7 +156,7 @@ export function SequencePreview({
                 key={c.id}
                 style={{
                   flex: c.length,
-                  background: String(forPart(c, part).params.color ?? '#af80ff'),
+                  background: lightColor(forPart(c, part)),
                   opacity: c === clip ? 1 : 0.45,
                 }}
               />

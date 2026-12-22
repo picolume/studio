@@ -10,6 +10,9 @@ import { KEY_BYTES } from '../../src/core/animation';
 import { parseShow, serializeShow } from '../../src/core/schema';
 import { buildHost } from './host';
 import { checkLayers } from './checkLayers';
+import { checkMinute } from './checkMinute';
+import { checkProduction } from './checkProduction';
+import { checkRemote } from './checkRemote';
 import { boundary, colorDrift, fullBudget, hit, minute } from './projects';
 
 const projects = {
@@ -172,6 +175,9 @@ function study(dir: string) {
   assert.equal(direct.reference[82], 0x61696e);
   assert.equal(direct.actual[82], 0xcccccc);
   console.log('PASS: both encoders, firmware loading and playback probes for 18 prop IDs');
+  checkMinute(run, files.get('minute')!);
+  checkProduction(run);
+  checkRemote(dir);
   checkLayers(run, files, times);
 }
 

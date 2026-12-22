@@ -1,5 +1,15 @@
 import { useState } from 'react';
-import { Plus, Trash2, FileInput, Users, Repeat, Group, LocateFixed, ClipboardList } from 'lucide-react';
+import {
+  Plus,
+  Trash2,
+  FileInput,
+  Users,
+  Repeat,
+  Group,
+  LocateFixed,
+  ClipboardList,
+  RadioTower,
+} from 'lucide-react';
 import { moveDuration, positionAt, sortedSets } from '../core/drill';
 import { formation, placeSet, shapes, type Shape } from '../core/studio';
 import { useEditor, edit, toast } from '../state/store';
@@ -214,6 +224,10 @@ export function Rehearsal() {
         <button className="soft" onClick={() => dialog('briefing')}>
           <ClipboardList />
           Rehearsal briefing
+        </button>
+        <button className="soft" onClick={() => dialog('remote')}>
+          <RadioTower />
+          Practice the remote
         </button>
         <button
           className={repeat ? 'active' : ''}

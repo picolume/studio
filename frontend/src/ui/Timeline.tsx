@@ -37,10 +37,16 @@ import { useEditor, beginGesture, edit, toast } from '../state/store';
 import * as cmd from '../state/commands';
 import { tempoMapOf, formatTime } from '../core/tempo';
 import type { Clip, Show, Track } from '../core/model';
+import type { TempoMap } from '../core/tempo';
+import { CUSTOM, effectName } from '../core/customEffect';
+import { clipSpan, looksIn, partPhases } from '../core/parts';
+import { activeLayers, blendNames, clockMs, retimeLayers } from '../core/layers';
 import { EFFECTS } from '../core/effects';
 import { peakRange } from '../core/audio';
 import { useAudio, toggleMute, setVolume } from '../state/audio';
+import { exactTime, momentBeat, momentShowMs } from '../core/music';
 import { Btn, Menu, drag, tint } from './kit';
+import './music.css';
 import { DrillTimeline } from './DrillTimeline';
 import {
   get,
@@ -281,6 +287,9 @@ function moveClip(e: PointerEvent<HTMLButtonElement>, clip: Clip, width: number,
             if (edge === 'l') {
               c.start = clamp(at, 0, src.start + src.length - 0.125);
               c.length = src.length + src.start - c.start;
+              const { layers, segments } = retimeLayers(src, src.start, c.start, tm);
+              if (layers) c.layers = layers;
+              if (segments) c.segments = segments;
             } else c.length = clamp(at - c.start, 0.125, d.lengthBeats - c.start);
           }
         }
@@ -299,6 +308,13 @@ function moveClip(e: PointerEvent<HTMLButtonElement>, clip: Clip, width: number,
       }
     },
   );
+}
+/** Where any part changes look, in milliseconds after the clip starts. */
+function changeTimes(c: Clip, tm: TempoMap) {
+  if (!c.segments?.some((p) => p.later)) return [];
+  const span = clipSpan(c, tm);
+  const all = c.segments.flatMap((p) => partPhases(p, c, span, tm).slice(1));
+  return [...new Set(all.map((p) => Math.round(p.startMs - span.startMs)))];
 }
 function trackToggle(track: Track, key: 'mute' | 'solo' | 'lock') {
   edit('Toggle ' + key, (d) => {
@@ -468,12 +484,43 @@ export const Timeline = memo(function Timeline() {
           <div className="lane" onPointerDown={(e) => scrub(e, ms)}>
             {show.audio ? (
               <Wave w={w} ms={ms} offset={show.audio.offsetMs} />
-            ) : (
+            ) : show.music?.moments.length ? null : (
               <button onClick={cmd.importMusic}>
                 <Music />
                 Add soundtrack
               </button>
             )}
+            {show.music?.phrases.map((p) => (
+              <div key={p.id} className="phrase" style={{ left: x(p.start), width: x(p.end) - x(p.start) - 1 }}>
+                {p.label}
+              </div>
+            ))}
+            {show.music?.moments.map((m) => {
+              const at = momentShowMs(show, m);
+              if (at < 0 || at > ms) return null;
+              return (
+                <button
+                  key={m.id}
+                  className={'moment ' + m.keeps}
+                  style={{ left: (at / ms) * w }}
+                  title={
+                    m.label +
+                    ' · ' +
+                    (m.keeps === 'time'
+                      ? 'stays at ' + exactTime(m.at) + ' in the recording'
+                      : 'follows its count')
+                  }
+                  aria-label={m.label}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    seek(momentBeat(show, m));
+                  }}
+                  onDoubleClick={() => dialog('music')}
+                >
+                  <span>{m.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
         {drill ? (
@@ -546,9 +593,10 @@ export const Timeline = memo(function Timeline() {
                       const width = x(Math.min(show.lengthBeats, c.start + c.length)) - x(c.start);
                       if (width <= 0) return null;
                       const selected = selection.clipIds.includes(c.id);
-                      const name = c.segments
-                        ? c.segments.length + ' parts'
-                        : (EFFECTS[c.effect]?.name ?? c.effect);
+                      const lead = c.segments?.[0] ?? c;
+                      const layers = activeLayers(c).length;
+                      const previewOnly = !!layers || !!c.blend || looksIn(c).some((p) => p.effect === CUSTOM);
+                      const name = c.segments ? c.segments.length + ' parts' : effectName(c);
                       const textWidth = name.length * 6.6 + 17;
                       const short = width < textWidth;
                       const iconOnly = short && width < 54;
@@ -569,18 +617,30 @@ export const Timeline = memo(function Timeline() {
                         <button
                           key={c.id}
                           aria-label={name}
-                          title={name + ' · ' + c.length + ' beats'}
+                          title={
+                            name +
+                            ' · ' +
+                            c.length +
+                            ' beats' +
+                            (c.blend ? ' · ' + blendNames[c.blend.kind].toLowerCase() : '') +
+                            (layers ? ' · ' + layers + (layers === 1 ? ' layer' : ' layers') : '') +
+                            (previewOnly ? ' · preview only, blocks export' : '')
+                          }
                           onPointerDown={(e) => moveClip(e, c, w, ms)}
                           className={
                             'clip ' +
                             (width < textWidth + 22 ? 'compact ' : '') +
                             (selected ? 'selected ' : '') +
+                            (previewOnly ? 'previewOnly ' : '') +
                             c.effect
                           }
                           style={{
                             ...tint(
                               String(
-                                c.segments?.[0]?.params.color ?? c.params.color ?? group?.color ?? 'var(--accent)',
+                                lead.custom?.color.stops[0]!.color ??
+                                  lead.params.color ??
+                                  group?.color ??
+                                  'var(--accent)',
                               ),
                             ),
                             left: x(c.start) + 1,
@@ -589,6 +649,17 @@ export const Timeline = memo(function Timeline() {
                         >
                           {(width >= textWidth + 22 || (iconOnly && width >= 18)) && <Glyph id={c.effect} />}
                           {!iconOnly && <span>{label}</span>}
+                          {changeTimes(c, tm).map((at) => (
+                            <i key={at} className="partChange" style={{ left: (at * w) / ms }} />
+                          ))}
+                          {c.blend && (
+                            <i
+                              className="blendIn"
+                              style={{
+                                width: Math.min(width - 2, (clockMs(c.blend.length, c.start, tm) * w) / ms),
+                              }}
+                            />
+                          )}
                           <b data-edge="l" />
                           <b data-edge="r" />
                         </button>

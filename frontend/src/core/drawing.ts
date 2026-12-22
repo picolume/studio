@@ -7,6 +7,7 @@ import type {
   PlanOval,
   PlanPiece,
   PlanSection,
+  PropDesign,
   RoutePoint,
 } from './model';
 
@@ -531,4 +532,9 @@ export function sketchDrawing(points: RoutePoint[], id: string): PlanDrawing {
   };
   const ends = corners.length > 3 && distance(corners[0]!, corners.at(-1)!) < MIN_LENGTH;
   return { unit: 'in', pieces: [ends ? closeLine(line, '') : line] };
+}
+
+/** One position per light on a profile. Null means nobody has drawn where that light is. */
+export function profileLights(design: PropDesign, count: number): (RoutePoint | null)[] {
+  return design.lights?.length === count ? design.lights : ledPositions(design.points, count);
 }

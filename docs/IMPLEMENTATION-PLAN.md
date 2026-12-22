@@ -4,7 +4,7 @@
 
 **First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
 
-**1A through 1D and 2A through 2D are implemented locally, including the phase 2 failure drill. Nothing from phase 2 has been checked on a real prop. The 1D volunteer trial is pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+**1A through 1D and 2A through 2D are implemented, including the phase 2 failure drill. 3A through 3D are implemented as Studio previews. 4A is implemented and has been tried only with a generated recording. 4B is implemented as a Studio preview. 4C is implemented. The whole 2026 show has been made in Studio and matches a simulation of the original program, apart from listed differences. A second version made of receiver effects passes the export checks. 4D is implemented, and its simulated remote matches the remote and receiver programs. Nobody has rehearsed with it on real equipment. Nothing from phase 2 has been checked on a real prop. The 1D, 3A through 3D and 4A through 4D volunteer trials are pending. 5A is implemented. It was tested with Studio's own test client and not yet with a commercial AI app. 5B has not been started. For 5C, [every feature has a recorded status](AI-COVERAGE.md) and the three software checks pass, without volunteers.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
 
 ## Delivery sequence
 
@@ -107,6 +107,32 @@ Studio now compares the show before and after any hardware change. **Review hard
 | 3C · Compare and revise | Three synchronized alternatives on the same excerpt, manual or AI-assisted | Compare A/B/C from 5:08 through 5:38 without restarting music. Revise B using one detail of A. Leave the original and other proposals intact. Display support status and whole-show cost for each. |
 | 3D · Save and retarget | Palette, effect, layered look and sequence saved independently with dependency review | Reopen Soft ribbon without the original prop. Compare a 4.34-second lap and a 2.17-second lap on 31 lights. Updating one placement leaves the original and other uses unchanged. |
 
+**3A scope.** A custom effect is a choice beside the receiver effects, on a whole strip or one named part. Color, motion and brightness are stored separately. Every value is computed from the time since the clip started, so a direct seek and continuous playback agree. Its lap can follow seconds or counts. Colors by height use the drawn light positions and follow the path, with a notice, when nobody has drawn them.
+
+Receiver 0.3.0 cannot play these looks, so the compiler reports each one by name and blocks export. It never substitutes a native effect. A show with a custom effect is saved as format 3, which released Studio versions refuse. Format 3 development builds made before 3A do not know this effect and should not be used to resave such a show. Layers and transitions follow in 3B, edges that soften during a clip in 3C, and saving an effect or palette on its own in 3D. Splitting a clip or starting a new step restarts its motion, as it does for receiver effects. See [how to verify 3A](#verify-milestone-3a).
+
+**3B scope.** A clip or step can carry layers and an entry blend, over the whole prop and all of its parts. A layer has its own lights, look, timing and rule: replace, mix, scale brightness or add light. Its lights are listed in travel order, so 50–34 climbs the back of the leg. A blend takes over from whatever played just before on the same track, or from a lower track when there was nothing. The outgoing look keeps moving past its own end, or holds its last frame. An effect can also run from the start of the show, so splitting a clip no longer has to restart it.
+
+A hardware profile can list lights that stay dark. They are applied last, after every track, layer and blend. A profile made from a plan starts with that plan's dark runs. Receivers cannot mask lights, so export stops if a clip would light one. Splitting a clip, trimming its start or replacing part of it keeps timed layers on the same moment of the music.
+
+The field and the light inspector use one calculation. Layers and blends block export, and a show with either one, or with dark lights, is saved as format 3. Format 3 development builds made before 3B drop these fields and should not be used to resave such a show. Layer locks, holding only color or brightness, and a blend out into a gap are not included. End on a Solid black clip with a crossfade to fade out. See [how to verify 3B](#verify-milestone-3b).
+
+**3C scope.** A comparison belongs to one part of one placed clip, or to the whole strip when the clip has no parts. An option holds only that part's look. The other parts, timing, layers, blends and hardware limit come from the show, so an option cannot change them. The look in the show is always the first card. Up to eight options sit beside it as A, B, C, and a revision of B is B2. Revising always adds an option.
+
+The passage starts two seconds before the previous clip when that clip began within ten seconds, and ends when the next clip's blend does. It can be changed. All cards draw from one clock and one recording. One light can be explained in any option. Each option is compiled in a copy of the whole show. It is labeled as fitting the receiver, preview only or not fitting, with event and key totals. A preview-only clip is left out of the totals, and the label says so. Nothing is labeled as observed on a prop.
+
+A custom effect can now change how soft its color edges are while it plays. A show that uses this is saved as format 3, and earlier format 3 development builds refuse it.
+
+In the desktop app, an assistant can draft up to three looks at a time, including custom effects. Studio checks each reply strictly, refuses it whole if any look is invalid, and only adds options. The request contains the part's looks, its light count, its timing and music levels. Options stay in memory until the show is closed, unless one is saved with **Save look**. Comparing layers, blends, several clips or saved sequence steps is not included. See [how to verify 3C](#verify-milestone-3c).
+
+**3D scope.** A show has its own library of palettes, effects and layered looks. Sequences stay in their existing list. Saving changes no placed lighting. Saving again under the same name adds a version, and earlier versions stay. A saved item needs no prop, so it opens after its original prop is gone.
+
+A placed effect is a full copy with a note of the version it came from. Studio lists what was changed in that copy, can put it back, and can move it to another version. Uses are updated only when somebody selects them. Copies that were changed locally are listed and start unselected. Uses on locked tracks cannot be selected. Removing an item leaves every copy as it is. Palettes, layered looks and sequences are copied without that note, so later versions do not reach them. Effects inside a layered look or sequence do keep it.
+
+On a different light count, the volunteer chooses the same lap time or the same pace, and whether trails keep their length or scale. Each choice shows its result. They also choose how the trail ends and which end it starts from. A layered look or sequence asks what plays on each part of the new prop. Only parts with the same name are filled in. Nothing can be placed until every part has a choice. Layer lights move with their part and can be corrected. Fitting a saved sequence makes a second sequence.
+
+The library belongs to one show. A collection to carry between shows is still a proposal. Field-wide effects cannot be saved. Studio does not suggest receiver substitutes for a look, so the approximation in the release decision below is still open. A show with saved items is format 3. Format 3 development builds made before 3D drop the library or refuse the show, and should not be used to resave it. See [how to verify 3D](#verify-milestone-3d).
+
 **Release decision.** Permit design previews for unsupported effects with a visible limitation. Export only validated output. An accepted approximation retains its original draft and lists visible differences for the next volunteer.
 
 ## Phase 4 · Music, sequencing and rehearsal
@@ -120,6 +146,52 @@ Studio now compares the show before and after any hardware change. **Review hard
 | 4C · Review the full production | Phrase coverage, group and formation checks, references and a volunteer run sheet | Account for all 33 scenes, three sync points, the 8:10.773 music endpoint and the 18:10.773 lighting stop. Label all substitutions. On a different design, show who is affected by a field effect or obscured by an overlay. |
 | 4D · Rehearse and hand off | Offline pack, current A–D cue checks, simulated operator scenarios and rollback | Reopen the pack and compare its lighting with direct export. Rehearse missed, repeated, early and late corrections and Off. A successor identifies which behavior is simulated, which is programmed and which was observed. |
 
+**4A scope.** A show has one music map. It holds the recording's identity, moments, phrases and rejected suggestions. A moment keeps either its time in the recording or its count. A phrase always keeps its counts. Rehearsal marks and cues stay separate, but a mark placed on a fixed hit stays with it.
+
+A recording is recognized by its contents, so renaming the file changes nothing. Replacing it keeps the map and the first-beat offset, then asks whether it is the same performance.
+
+Every tempo, meter-section or first-beat change is compared before it is applied. When a mapped moment or phrase is affected, **Review timing change** shows old and new times for the map, cues, clips, drill sets and the end of the show. Lights that start or end on a fixed hit stay on it unless the volunteer turns that off. A locked track, an overlap or a clip that would become too short is listed as a conflict. Drill sets always follow their counts. Assistant tempo drafts use the same rule.
+
+Suggestions come only from changes in loudness. Studio does not claim to find downbeats, phrases or instruments. **Lands here** solves the tempo of one section from a count somebody heard.
+
+Links between repeated phrases and a map shared by several shows are not included. A show with a map is format 3. Format 3 development builds made before 4A drop the map and should not be used to resave it. See [how to verify 4A](#verify-milestone-4a).
+
+**4B scope.** A part of a split clip can change to other looks partway through. Each look starts its own clock, so the other parts, the clip's layers and its blend carry on. **Part timing** shows one row for each part across neighboring passages, with moments and phrases above them. A start or end can be typed as a time in the recording, dragged to a moment, nudged or set to the playhead. Parts that play the same thing at the same time move together unless the volunteer unlinks them.
+
+A look that finished its travel or color change at its end still does after the end moves. The volunteer can keep the speed instead. The edge between two passages moves both of them. An edge on a fixed hit does not move here. A change that sits on a fixed hit stays there through a tempo edit.
+
+Now and Draft play side by side on one clock. Studio lists each time that moved, says when an entry blend now shows a different look, and draws both versions to find which parts look different. **Apply** makes one undo step.
+
+An effect can also keep level with a longer run. This lets the 17 lights behind the 2026 leg rise with the 33 in front. [The remaining differences from the 2026 program](CUSTOM-PROP-DESIGN.md#what-studio-recreates-today) are listed with the exercise.
+
+Receivers can play later looks made from receiver effects. Each time a part changes, the whole split takes its events again. Receivers give a strip one start time, so Studio refuses to export a clip where two parts keep moving from different starts and names them. Custom effects, layers and blends still block export. The assistant can read later looks but cannot create or edit them. **Compare looks** and the Inspector change only the look a part starts with. Later looks make a show format 3. Format 3 development builds made before 4B drop them and should not be used to resave it. See [how to verify 4B](#verify-milestone-4b).
+
+**4C scope.** **Project → Show review** goes through the show passage by passage. Passages are the phrases from the music map. Stretches between phrases are listed too. Without phrases, the rehearsal marks divide the show.
+
+For each passage Studio lists what every prop shows and flags:
+
+- props with no clip at all, as opposed to a clip that is meant to be black
+- a clip covered by another, with the props and the exact times
+- a field wipe or prism, with a picture of when it reaches each prop, and the props it misses because they are covered, have no position, have no prop or have marched elsewhere
+- a formation with missing positions or two people less than a yard apart
+- clips that receivers cannot play
+
+A phrase can say what to look for and how it differs from the design. The director can agree to a difference. Rewording it clears the agreement. The notes go on the run sheet, with the recording time of each passage, and are not sent to the assistant. The review also says when the last light goes out and how that compares with the end of the music.
+
+The review describes the exported show, so hidden and soloed tracks count. It does not judge whether a passage looks good, and it cannot tell that a difference exists unless somebody writes it down. A show with these notes is format 3. Format 3 development builds made before 4C refuse to open it. See [how to verify 4C](#verify-milestone-4c).
+
+**4D scope.** **Project → Practice the remote** shows what happens around a chosen cue: one press for the whole show, a missed cue, a press with the lights early or late, a press at the wrong time, twice or on the wrong button, Stop, Play/Pause, a prop that loses the remote, and a press after the show. Each row gives the remote's display before and after, what the props show and how far the lights are from the band. **Try the buttons** runs the band and the lights on separate clocks, with the recording if there is one. A second prop can stop hearing the remote.
+
+The simulation covers button timing, the clock updates sent ten times a second and what a prop does between them. `npm run check:receiver` runs the same scenarios through the unmodified loops of the remote and receiver programs. Radio range, delays on the air, batteries and reaction time are not simulated.
+
+**Project → Handoff** keeps three kinds of evidence apart. *Programmed* comes from the project. *Simulated* comes from following the programs. *Observed* holds only field notes that people write. A field note carries the code of the lighting that was loaded, so it reads “other lighting” once the show changes. Problems stay open until somebody marks them solved.
+
+**Compare with a file** reads a rehearsal ZIP or .lum without opening it. It lists what changed in the lighting, cue times, recording, timeline, tempo, marks, formations, people, notes and saved looks. The recording is compared by its contents, so a change in the music shows even when the receiver file matches. A ZIP whose project and show.bin disagree is refused. **Go back to this version** is one undo step and keeps the field notes. A version with another recording has to be opened instead.
+
+The run sheet has two new pages. *Operator* lists each button, what it does and how to recover. *What is known* lists the three kinds of evidence with room for handwriting. It now says to load show.bin onto the remote as well, because the remote reads its cue times from there.
+
+Studio does not record which version was approved, who may approve one, or what is installed on each prop at the time of a note. It cannot tell whether a field note is true. Field notes are not sent to the assistant. They are part of the .lum file and the ZIP, including any name in **Seen by**. A show with field notes is format 3. Format 3 development builds made before 4D drop them and should not be used to resave it. See [how to verify 4D](#verify-milestone-4d).
+
 **Separate remote decision.** The historical program’s guarded corrections, current A–D jumps, sequential advance and ten dedicated buttons need distinct tests. Evaluate compatibility across the editor, export, remote and receiver before promising any additional mode. Keep unsupported mappings visible. Use [the historical rehearsal checks](UPDATED-2026.md#rehearsal-checks-for-operator-and-receivers).
 
 ## Phase 5 · External AI access and broader coverage
@@ -131,6 +203,10 @@ Studio now compares the show before and after any hardware change. **Review hard
 | 5A · Read-only local pilot | Opt-in pairing to one desktop session, overview, bounded inspection and readiness | A local client sees the unsaved cue edit. With names withheld, inspect responses, errors and diagnostics for leaks. Opening another project, revoking the connection or closing Studio invalidates access. No provider, playback or USB operation starts on a read. |
 | 5B · Reviewed proposals | Submit a draft, inspect status and request a permitted local preview | Repeat the Field Lights task using an external client. Compare with the built-in path. Retry, cancel, disconnect and deliver a late response. Only Studio can apply the edit. No stale or duplicate draft changes the project. |
 | 5C · Expand by volunteer task | Evaluate the remaining inventory by workflow, including roster, drill, handoff and equipment review | Record each row as supported, partial, deferred or human-controlled with evidence. Demonstrate a 120-person review without silent truncation, reject a duplicate receiver ID and explain an unverified device. No automatic live cues, firmware writes or uploads. |
+
+**5A scope.** **Project → Connect an AI app** lets one AI app on the same computer read the open show after a person allows it. It is off whenever Studio starts. Names and positions are separate choices. The [AI access page](AI-ACCESS.md#what-5a-does) lists the choices and limits. See [how to verify 5A](#verify-milestone-5a).
+
+**Before 5B.** Drafts from an outside app would let another program put changes in front of a volunteer. Try 5A with a real AI app first. Then decide whether outside drafts are wanted.
 
 **Handoff scope.** A battery estimate needs measured equipment data. A failed prop needs an operator decision. Where evidence is missing, report unknowns and leave the task open. Do not turn every inventory row into a separate external tool.
 
@@ -212,3 +288,128 @@ The [motion tests](../frontend/src/core/motion.test.ts) cover every row of the [
 7. On the real prop, run a light test on the shorter or reversed build and compare the first and last lights with the designer. This step is still open.
 
 The [comparison tests](../frontend/src/core/assignment.test.ts) check the unresolved props against the compiler, all six preset routes in both directions, shared edits and removed hardware. The [review tests](../frontend/src/ui/assignmentReview.test.ts) click the real controls and check that a mapped light sits in the same place in the designer, sequence preview and light test, forward and reversed.
+
+## Verify milestone 3A
+
+1. Open **Prism Wings.lum**, made with `npm run samples -- --designer`. Choose **Effects → Custom → New sequence → Use prop profile → Continue**. Select the left wing and enter 62 for **Last LED**.
+2. Set **Effect** to **Custom effect** and **Start over from** to **Soft ribbon**. Studio should show a 4.34-second lap, 70 ms per light on 62 lights and one head light with nine trailing lights. The levels behind the head should read 100, 91, 83 and so on, down to 22 percent, then 5 for the other lights.
+3. Change **Trail behind the head** to 4. The change list should name only the trail. Play the preview. The lap, the head and the other parts should look the same as before.
+4. Set **End of trail** to 21.6%. Hover over the level bars. They should match the shorter trail in the [walkthrough](EFFECTS-DESIGNER.md#head-trail-and-brightness), 255, 205, 155, 105 and 55, then 12.
+5. Click a light on the strip. Studio should name its color, its place behind the head, both levels and the hardware limit. Choose **Put back**. The nine-light trail should return.
+6. Name and place the sequence. The clip has a dashed edge, the field shows the effect and export is blocked with the effect's name. Undo once. The show should be ready to export again.
+7. Ask a volunteer who has not seen the controls to shorten only the trail and explain what stayed the same. This step is still open.
+
+The [effect tests](../frontend/src/core/customEffect.test.ts) compare both trails with the written levels, sample every part each 10 ms for two laps, and check the 5:15.500 and 5:16 head positions, the wrap at 139, color placement, tempo changes, refused files and blocked export. They use the reported 2026 addresses, not a real prop. The [editor tests](../frontend/src/ui/effectDesigner.test.ts) click the real controls.
+
+## Verify milestone 3B
+
+1. Set up the 5:10 hit and the 5:15 drive on one track with the [stationary bands](UPDATED-2026-SCENES.md#scene-19--a-complete-studio-recipe) and the [A or B shield](EFFECTS-DESIGNER.md#head-trail-and-brightness). In **Prop designer**, set **Lights kept dark** to 51–77, 140–144.
+2. Select the drive clip and set **Starts with** to **Crossfade** for 1 second. Move the playhead half a second into it and choose **Explain a light**. Enter 83. Studio should show the outgoing purple, the incoming color two lights behind the head at 82.7%, a 50% crossfade, the result and the hardware limit. For A the incoming color is lime and the result is about `#61696E` before the limit.
+3. Play from before the hit, then jump straight to the same instant. Light 83 should read the same. At the end of the blend the head should be at 92.
+4. Choose **Add layer**. Set **Lights** to 83–89, color it gold and show it for 0.3 seconds, 5 seconds after the clip starts. Lights 82 and 90 should not change. When the accent ends, the shield should be where it would have been without it.
+5. Hide the layer, then isolate it. Studio should say that the show still uses it. Turn off **In the show** and the export message about the layer should go away.
+6. Add a second layer over the whole strip in white. Lights 51–77 and 140–144 should stay black.
+7. Split the clip during the accent. The rest of the accent should play in the second half, and the second half should not crossfade again.
+8. Ask a volunteer to explain light 83 during the transition and to add and remove the accent. This step is still open.
+
+The [layer tests](../frontend/src/core/layers.test.ts) compare eight lights at 5:15.500 and 5:16 with colors recorded from the historical program, within two levels of 255 for its rounding. They also check seeking in any order, protected lights, every rule, tempo changes, saved files and blocked export. The [editor tests](../frontend/src/ui/effectDesigner.test.ts) click the real controls.
+
+## Verify milestone 3C
+
+1. Start from the 5:10 hit, 5:15 drive and 5:35 change used [for 3B](#verify-milestone-3b), with a three-second crossfade into the last one. Add the recording if you have it.
+2. Select the drive clip and the Shield part, then choose **Compare looks for Shield**. The passage should be 308 to 338 seconds.
+3. Add a copy of the look in the show, **Soft ribbon** and **Rising light**. They become A, B and C. Each card should say **Preview only** and show the same time.
+4. Play, and switch between all of them and between Prop, Field and Lights. The music should never restart or skip. The hit before 5:15, the eye, the leg and the dark lights should look the same in every option.
+5. Select B and choose **Revise**. In B2, take **Color edges** from A. Set **Edges over time** to change to 100% at 2 seconds, taking 1 second. Set the trail to 4. The list should show only the edges and the trail. B should not change, and the lap should still take 4.34 seconds.
+6. Add **Meteor**. Read the reasons on its card. The pulse and the crossfades in this clip still only preview, so it cannot fit until those change. On a clip without them, Meteor should say **Fits the receiver** and count its events.
+7. Watch 5:35 to 5:38 in B2. Its shield should fade out under the gold eye.
+8. Discard C and bring it back. Close the window and open it again. The options should still be there.
+9. Choose **Use B2**, then undo once. The show should match the original exactly.
+10. In the desktop app, ask for a shorter tail on B. The reply should add a new option and leave B alone.
+11. Ask a volunteer to choose one of the looks and explain what they heard that influenced the choice. This step is still open.
+
+The [comparison tests](../frontend/src/core/looks.test.ts) check that only lights 78 to 139 change between 5:15 and 5:38, that revisions leave their source alone, and that invalid assistant looks are refused. The [window tests](../frontend/src/ui/compareLooks.test.ts) switch looks and views during playback and confirm that the recording starts once.
+
+## Verify milestone 5A
+
+Use the desktop app and an AI app that supports local MCP servers.
+
+1. Choose **Project → Connect an AI app**. Under **Set up your AI app the first time**, copy the text into the AI app's MCP settings and restart it.
+2. Before turning access on, ask the AI app about the show. It says that Studio is closed or not open to AI apps.
+3. Choose **Turn on** and ask again. Studio names the app and waits. Choose **Allow**.
+4. Ask when cue D is. Move cue D without saving and ask again. The new time comes back as an unsaved change.
+5. Ask for the performers' names with **Names** off. The app only has numbers. Turn **Names** on and ask again.
+6. Open another show. The connection ends and Studio says so.
+7. Turn access on again and choose **Do not allow** when asked. Access turns off.
+
+`npx vitest run src/core/access.test.ts src/state/access.test.ts` and `go test ./internal/access` cover the same rules. `PicoLumeStudio.exe --self-test` runs steps 2, 3, 4 and 6 in the desktop app.
+
+## Verify milestone 4D
+
+1. Open Field Lights and choose **Project → Practice the remote**. Choose cue C and **Miss C when the lights are behind**. The lights reach C 2 seconds after the band and stay behind.
+2. Open **Press C twice**. The second press starts the cue again and leaves the lights a second behind.
+3. Open **Press Stop during the show**. Every prop goes dark. Play/Pause then starts from the beginning, not from where it stopped.
+4. Choose **Try the buttons**, begin 10 seconds before C with the lights 2 seconds behind, and press C when you hear it. Studio says how far off you were.
+5. Turn on **Cannot hear the remote** and press **Stop**. That prop stays lit. Turn it off again. The prop goes dark.
+6. Save a rehearsal ZIP. Change one clip's color and move cue D. Open **Project → Handoff**, choose **Compare with a file** and pick the ZIP. It names the stretch of lighting and the old and new time of D. The other rows read “Same”.
+7. Choose **Go back to this version**. Compare again. The show matches the ZIP. Undo brings your changes back.
+8. Write a field note. Change a color. The note now says that it was seen with other lighting.
+9. Give the ZIP to somebody else. Ask which parts of the run sheet are programmed, simulated and observed.
+
+`npx vitest run src/core/remote.test.ts src/core/handoff.test.ts src/ui/handoff.test.ts` covers steps 1 to 8 on the 2026 show. With the firmware checkout and the 2026 sketch available, `npm run check:receiver` compares 45 operator runs with the two programs at about 4,600 moments.
+
+A physical rollback also needs the show.bin from the earlier ZIP on every receiver and on the remote. Studio cannot confirm that from a file.
+
+## Verify milestone 4C
+
+1. Open Field Lights and choose **Project → Show review**. It has four passages, one for each rehearsal mark.
+2. Open **Sweep**. The picture shows the wipe leaving the center at 0:17.250 and reaching the outside last. Hover over a dot for its time.
+3. Close the review. Add a group of four props and a track for it at the top. Place a red Solid over part of the wipe. Return to the review. It names the props that show Solid instead, and when.
+4. Delete a clip. The passage reads “No clip lights All props”. Put a black Solid there. The warning goes away and the passage reads “Blackout”.
+5. Choose **Make it a phrase**. Write what to look for and a difference, then tick **The director agrees to this difference**. Reword the difference. The tick clears.
+6. Choose **Export → Preview rehearsal ZIP**. The run sheet has a Passages page with your notes.
+
+`npx vitest run src/core/review.test.ts src/ui/showReview.test.ts` covers these steps. The first file also checks the [2026 show](../frontend/src/core/production.fixture.ts): 33 scenes with no gap between them, the sync points at 3:18, 5:10 and 7:54, music that ends at 8:10.773, lights that stop at 18:10.773, and a note on every scene that needs a substitute.
+
+With the 2026 sketch available, `npm run check:receiver` draws both versions of that show at about 7,700 moments. The version with Studio's own looks is compared with the original program. The version with receiver effects runs through the receiver's own code and is compared with Studio's preview.
+
+## Verify milestone 4B
+
+Use a show with a leg that climbs once in 3.4 seconds from 4:35 and then turns steady green, beside a moving shield and a pulsing eye.
+
+1. Select the clip at 4:35, choose the leg under **Strip part**, then **Part timing**. Choose the climb in the leg's row. It ends at 4:38.400.
+2. Set **Lasts** to 2.9. It ends at 4:37.900. If the return side plays the same climb, it moves too.
+3. Read **What changes**. It gives the old and new times, says that the last 0.1 s of the entry blend now shows the steady green, and finds no difference in the shield or eye.
+4. Move the preview to 4:37.950. Draft has a green leg while Now is still climbing. The shield and eye match.
+5. Apply. The 4:45 change, the 5:10 hit and the later climb have not moved. One undo restores the original.
+6. Mark a fixed hit at 5:10. Open the passage before it and try to end it sooner. Studio names the hit and changes nothing.
+
+`npx vitest run src/core/partTiming.test.ts src/ui/partTiming.test.ts` covers these steps. With the 2026 sketch available, `npm run check:receiver` compares the whole minute with the original program every 20 ms.
+
+## Verify milestone 4A
+
+Use a show with a recording that has a clear hit at 5:10, and lights that start on it.
+
+1. Open **Soundtrack**. Choose **Beat one is at the playhead** on the first downbeat, then turn on **Count clicks** and listen.
+2. Mark the hit at 5:10. It reads “Keeps its time”. If your tap was early or late, **Move to the sound** offers a correction. Use the headphones button to hear two seconds before it.
+3. Add a phrase that ends on the hit.
+4. Reject one suggested moment.
+5. In **Show settings**, change the tempo of the section before the hit. The review lists the hit at 5:10.000, the phrase's old and new times and the gap between them under “These no longer line up”.
+6. Cancel. Nothing changes. Repeat and apply. The hit and the edge of the lights on it stay at 5:10.000. The phrase keeps its counts. One undo restores the original.
+7. Open **Soundtrack** again and choose **Find more**. The rejected moment stays away until you choose **Suggest again**.
+8. Replace the recording. Studio says how its length differs and asks whether it is the same performance. Choosing “Different” flags each moment until you confirm it.
+
+`npx vitest run src/core/music.test.ts src/ui/musicMap.test.ts` covers these steps with generated sound.
+
+## Verify milestone 3D
+
+1. Place a clip with a 62-light Shield part and set that part to the Soft ribbon custom effect. Choose **Save look**, then **Save to library**. The clip looks the same and reads “version 1 · as saved”.
+2. Use the saved look on a second clip. Set its trail to 4. Only that clip changes, and the Inspector lists the difference. **Back to saved** restores it.
+3. Set the trail to 4 again and save. The button offers version 2. The first clip still has nine trailing lights.
+4. Open **Effects → Custom → Soft ribbon**. Update the first clip to version 2. Undo restores it.
+5. Assign a profile with a 31-light Shield, save the show and reopen it. Soft ribbon still opens, with both versions.
+6. Select a clip on the 31-light part and choose **Compare looks**. Add Soft ribbon with the same lap time and again with the same pace. They read 4.34 seconds at 140 ms per light and 2.17 seconds at 70 ms per light.
+7. Save a clip with several parts as one look. Place it on the new prop. **Place** stays off until each part has a choice.
+8. Remove Soft ribbon from the library. Every placed clip stays the same.
+
+`npx vitest run src/core/library.test.ts src/ui/savedLooks.test.ts` covers these steps with simulated lights.

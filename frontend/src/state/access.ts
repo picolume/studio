@@ -1,0 +1,141 @@
+import { create } from 'zustand';
+import { AccessError, answerAccess, type Sharing } from '../core/access';
+import { newId } from '../core/ids';
+import type { Access } from '../platform/backend';
+import { compiled, toast, useEditor } from './store';
+
+/** What an outside AI app may read right now. Nothing here is saved, so every start of Studio begins off. */
+interface AccessState {
+  phase: 'off' | 'waiting' | 'asking' | 'connected';
+  app: { connection: number; name: string; version: string } | null;
+  sharing: Sharing;
+  /** Reads answered for the connected app. */
+  reads: number;
+  last: string;
+}
+const closed = { phase: 'off', app: null, reads: 0, last: '' } as const;
+export const useAccess = create<AccessState>(() => ({ ...closed, sharing: { names: false, positions: false } }));
+const get = useAccess.getState;
+const set = useAccess.setState;
+
+let api: Access | undefined;
+/** The document the current permission covers. Its public name says nothing about the project. */
+let grant: { session: string; document: string } | null = null;
+let selectedPerformers: () => readonly string[] = () => [];
+export const readSelection = (read: () => readonly string[]) => {
+  selectedPerformers = read;
+};
+
+const words: Record<string, string> = {
+  studio_overview: 'the overview',
+  studio_check_show: 'the show check',
+  studio_inspect: 'show details',
+};
+
+export async function openAccess() {
+  if (!api || get().phase !== 'off') return;
+  grant = { session: useEditor.getState().sessionId, document: newId('show') };
+  set({ ...closed, phase: 'waiting' });
+  try {
+    await api.start();
+  } catch (e) {
+    closeAccess();
+    toast(e instanceof Error ? e.message : String(e), 'error');
+  }
+}
+export function closeAccess(why?: string) {
+  if (get().phase === 'off') return;
+  grant = null;
+  set(closed);
+  void api?.stop().catch(() => {});
+  if (why) toast(why);
+}
+export async function decideAccess(yes: boolean) {
+  const { app, phase } = get();
+  if (!api || !app || phase !== 'asking') return;
+  if (!yes) {
+    // The app hears that it was refused, and leaving turns access off.
+    declined = app.connection;
+    set({ phase: 'waiting', app: null });
+  } else set({ phase: 'connected' });
+  try {
+    await api.allow(app.connection, yes);
+  } catch (e) {
+    set({ phase: 'waiting', app: null });
+    toast(e instanceof Error ? e.message : String(e), 'error');
+  }
+}
+let declined = 0;
+export const share = (change: Partial<Sharing>) => set((s) => ({ sharing: { ...s.sharing, ...change } }));
+
+function answer(tool: string, args: string) {
+  const s = useEditor.getState();
+  if (!grant || grant.session !== s.sessionId || get().phase !== 'connected')
+    throw new AccessError('access_ended', 'Studio ended the connection.');
+  let parsed: unknown;
+  try {
+    parsed = args ? JSON.parse(args) : {};
+  } catch {
+    throw new AccessError('bad_request', 'Arguments must be an object.');
+  }
+  return answerAccess(tool, parsed, get().sharing, {
+    document: grant.document,
+    revision: s.revision,
+    dirty: s.dirty,
+    dragging: s.show !== s.committedShow,
+    show: s.committedShow,
+    result: compiled(s.committedShow),
+    context: {
+      playheadMs: s.playheadMs,
+      selection: s.selection,
+      selectedPerformerIds: selectedPerformers(),
+    },
+  });
+}
+
+export function startAccessWatch(access: Access | undefined, show: () => void) {
+  if (!access) return () => {};
+  api = access;
+  const stops = [
+    access.onAsking((app) => {
+      if (get().phase !== 'waiting') return;
+      set({ phase: 'asking', app, reads: 0, last: '' });
+      show();
+    }),
+    access.onCall(({ connection, call, tool, args }) => {
+      if (get().app?.connection !== connection) return;
+      let result = '',
+        failure = '';
+      try {
+        result = JSON.stringify(answer(tool, args));
+        set((s) => ({ reads: s.reads + 1, last: words[tool] ?? '' }));
+      } catch (e) {
+        failure = JSON.stringify(
+          e instanceof AccessError
+            ? { code: e.code, message: e.message, next: e.next }
+            : { code: 'failed', message: 'Studio could not read that.' },
+        );
+      }
+      void access.reply(call, result, failure).catch(() => {});
+    }),
+    access.onGone(({ connection }) => {
+      if (connection === declined) {
+        declined = 0;
+        return closeAccess();
+      }
+      if (get().app?.connection !== connection) return;
+      if (get().phase === 'connected') toast(get().app!.name + ' disconnected');
+      set({ phase: 'waiting', app: null, reads: 0, last: '' });
+    }),
+    // Permission covers one show. Another one needs a new decision.
+    useEditor.subscribe((s) => {
+      if (grant && s.sessionId !== grant.session)
+        closeAccess('Another show opened. AI apps can no longer read it.');
+    }),
+  ];
+  return () => {
+    stops.forEach((stop) => stop());
+    closeAccess();
+    api = undefined;
+  };
+}

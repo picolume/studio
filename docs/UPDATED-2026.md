@@ -2,7 +2,7 @@
 
 [All 33 scenes and exact lighting instructions](UPDATED-2026-SCENES.md) · [Discovery guide](DISCOVERY.md) · [2025 and 2026 comparison](SEASON-EXAMPLES.md)
 
-**A volunteer can lay out the complete timeline and build a recognizable approximation today.** They can reproduce the static 5:10 hit with existing effects. The faithful moving patterns, crossfades, protected wiring, clock corrections and end behavior still need work across Studio and playback hardware. Generating more AI instructions cannot add rendering behavior the receiver lacks.
+**A volunteer can lay out the complete timeline and build a recognizable approximation today.** They can reproduce the static 5:10 hit with existing effects. Studio can now also preview the faithful moving patterns, crossfades, protected wiring and ten-minute ending for [all 33 scenes](CUSTOM-PROP-DESIGN.md#what-studio-recreates-today). Receivers cannot play those yet, and the clock corrections still need work. Generating more AI instructions cannot add rendering behavior the receiver lacks.
 
 The benchmark is the **updated automatic show** in the Band Show repository. The operator starts it once, may correct its position at three musical moments and can turn it off. Every lighting change still happens if the operator makes no corrections. Use that behavior to judge a recreation. The separate manual, combined and original versions are useful comparisons only.
 
@@ -118,6 +118,8 @@ Studio supports 512 events and 1,024 animation keys across the show, with 2–16
 For faithful operation, the remote must show the next or armed point, ignore out-of-window taps, consume a used point and earlier ones, and keep running when a window expires. Off wins, cancels the show and clears consumed points. During the ten-minute post-show hold, Start begins a new run. A person calls the live show. The AI can prepare a call sheet without access to the transmitter.
 
 ### Rehearsal checks for operator and receivers
+
+**Project → Practice the remote** simulates the general Studio remote, which differs from the guarded 2026 remote described here. With the Studio remote a second press replays the hit, a press outside the window still jumps, and Play/Pause after Stop starts from the beginning. The checks below describe the 2026 behavior.
 
 - **No correction.** Start once and touch nothing. The full timeline, both holds and automatic blackout still occur. A skipped 3:18 correction does not block 5:10.
 - **Early and late.** At clock 5:08 or 5:12, a valid press at the actual hit should land at 5:10. Test each on a fresh run. A second press in the same window should not replay the hit.

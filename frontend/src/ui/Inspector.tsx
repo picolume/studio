@@ -4,6 +4,8 @@ import {
   Sparkles,
   Trash2,
   Copy,
+  AlignHorizontalDistributeCenter,
+  GitCompare,
   ChevronDown,
   ArrowUp,
   ArrowDown,
@@ -21,16 +23,25 @@ import { useEditor, edit, beginGesture } from '../state/store';
 import { beat, get, select, useSpace, space, seek, dialog } from './session';
 import { Btn, Num, tint } from './kit';
 import { Color } from './Color';
-import { SequenceLibrary, StepControls } from './SequenceEditor';
+import { SequenceLibrary } from './SequenceEditor';
+import { StepControls } from './StepControls';
+import { SaveLayered, SavedControls } from './SavedLooks';
+import { clipPlace, putLook } from '../core/library';
+import { passagesOf } from '../core/review';
+import { BlendControls, LayerControls } from './Layers';
+import { LightInspector } from './LightInspector';
 import { forPart, withPart, stripLength } from '../core/segments';
 import { Keyframes } from './Keyframes';
-import type { Clip, Track, Show, ParamValue } from '../core/model';
+import type { Clip, Track, Show, ParamValue, StripSegment } from '../core/model';
 import { addClip, targetTrackId, snapBeat, duplicateSelection, deleteSelection } from '../state/commands';
+import { CUSTOM, effectName, lightColor, startCustom } from '../core/customEffect';
 import { EFFECTS, paramsFor, CATEGORIES, HEX_RE } from '../core/effects';
+import { targetProfile } from '../core/sequenceStart';
+import { EffectDesigner } from './EffectDesigner';
 import { Glyph } from './Timeline';
 import { openRoster } from './RosterEditor';
-import { evalClip } from '../core/render';
-import { TempoMap } from '../core/tempo';
+import { buildFrameContext, evalClip, litPerformers, propScene } from '../core/render';
+import { TempoMap, tempoMapOf } from '../core/tempo';
 
 const previewTempo = new TempoMap([{ startBeat: 0, bpm: 120, beatsPerMeasure: 4 }]);
 function Art({ clip, mini = false }: { clip: Clip; mini?: boolean }) {
@@ -51,7 +62,7 @@ function Art({ clip, mini = false }: { clip: Clip; mini?: boolean }) {
       const sample = { ...clip, start: 0, length: 8 };
       c.fillStyle = '#0d0c18';
       c.fillRect(0, 0, w, h);
-      const base = String(clip.params.color ?? '#995aff');
+      const base = lightColor(clip, '#995aff');
       const g = c.createRadialGradient(w * 0.5, h * 0.45, 1, w * 0.5, h * 0.45, w * 0.5);
       if (HEX_RE.test(base)) {
         g.addColorStop(0, base + '36');
@@ -157,7 +168,70 @@ function ParamSlider({
     </div>
   );
 }
+/** Explains any light on a prop this track lights, at the playhead. */
+function OneLight({ track }: { track: Track }) {
+  const [open, toggle] = useState(false);
+  const [light, inspect] = useState<number | null>(0);
+  const [person, choose] = useState('');
+  const show = useEditor((s) => s.show);
+  const ms = useEditor((s) => (open ? s.playheadMs : 0));
+  const view = useSpace((s) => s.layerView);
+  const people = litPerformers(show, track.groupId);
+  const performer = people.find((p) => p.id === person) ?? people[0];
+  const scene =
+    open && performer
+      ? propScene(buildFrameContext(show, tempoMapOf(show.tempo), ms, view), show.performers.indexOf(performer))
+      : null;
+  return (
+    <section>
+      <button className="soft wide" aria-expanded={open} disabled={!performer} onClick={() => toggle(!open)}>
+        <Search />
+        {open ? 'Close light details' : 'Explain a light'}
+      </button>
+      {scene && (
+        <div className="oneLight">
+          <label>
+            Prop
+            <select aria-label="Prop to explain" value={performer!.id} onChange={(e) => choose(e.target.value)}>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <LightInspector
+            scene={scene}
+            cap={show.profiles.find((p) => p.id === performer!.profileId)!.brightnessCap}
+            light={light}
+            inspect={inspect}
+            clipName={(id) => {
+              const clip = show.clips.find((c) => c.id === id)!;
+              return (
+                (clip.segments ? clip.segments.length + ' parts' : effectName(clip)) +
+                ' at beat ' +
+                +clip.start.toFixed(3)
+              );
+            }}
+          />
+          <small>At the playhead, after every track, layer and blend.</small>
+        </div>
+      )}
+    </section>
+  );
+}
+const recolor = <T extends Pick<StripSegment, 'custom' | 'keys' | 'params'>>(look: T, color: string): T =>
+  look.custom
+    ? look
+    : {
+        ...look,
+        ...(look.keys && { keys: look.keys.map((k) => ({ ...k, color })) }),
+        params: { ...look.params, color },
+      };
 function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
+  const layerView = useSpace((s) => s.layerView);
+  // Leaving the clip must not leave anything hidden on the field.
+  useEffect(() => () => space({ layerView: null }), [c.id]);
   const show = useEditor((s) => s.show);
   const [selectedPart, focus] = useState(0);
   const part = c.segments?.[selectedPart] ? selectedPart : 0;
@@ -168,7 +242,10 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
       c.params[k] = v;
     });
   const params = def?.params ?? [];
-  const color = String(c.params.color ?? '#af80ff');
+  const color = lightColor(c);
+  const profile = targetProfile(show, c.trackId);
+  const total = c.segments ? stripLength(c.segments) : (profile?.ledCount ?? 164);
+  const drawn = !!profile?.design && profile.ledCount === total;
   return (
     <>
       <section className="details">
@@ -210,7 +287,12 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
                 update((c) => {
                   c.effect = e.target.value;
                   delete c.keys;
-                  c.params = paramsFor(c.effect, { color });
+                  delete c.custom;
+                  delete c.saved;
+                  if (c.effect === CUSTOM) {
+                    c.params = {};
+                    c.custom = startCustom('Traveling light', color);
+                  } else c.params = paramsFor(c.effect, { color });
                 })
               }
             >
@@ -225,6 +307,33 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
           </div>
         )}
         <Art clip={c} />
+        <button
+          className="soft wide"
+          disabled={!litPerformers(show, t.groupId).length}
+          title="Try other looks for this passage without changing the show"
+          onClick={() => space({ compare: { clipId: c.id, part: c.segments?.[part]!.name ?? null } })}
+        >
+          <GitCompare />
+          Compare looks{c.segments ? ' for ' + c.segments[part]!.name : ''}
+        </button>
+        {c.segments && (
+          <button
+            className="soft wide"
+            disabled={t.lock || !litPerformers(show, t.groupId).length}
+            title="Change when each part starts, settles or moves on without touching the others"
+            onClick={() => space({ partTiming: { clipId: c.id, part: c.segments![part]!.name } })}
+          >
+            <AlignHorizontalDistributeCenter />
+            Part timing
+          </button>
+        )}
+        {!!c.segments?.[part]!.later && (
+          <small>
+            {c.segments[part]!.name} moves on to{' '}
+            {c.segments[part]!.later!.length === 1 ? 'another look' : 'other looks'} in this clip. The controls
+            below change only the look it starts with.
+          </small>
+        )}
         {t.lock && (
           <button className="soft" onClick={() => select([], t.id)}>
             <Lock />
@@ -238,7 +347,10 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
             <StepControls
               key={c.id + ':' + part}
               step={forPart(c, part)}
+              leds={c.segments[part]!.leds}
+              drawn={drawn}
               hideDuration
+              place={clipPlace(c.id, part)}
               update={(next) =>
                 update((clip) => {
                   clip.segments = withPart(c, part, next).segments;
@@ -284,6 +396,43 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
             </div>
           </div>
         </section>
+        {!c.segments && (
+          <section>
+            <SavedControls
+              key={c.id}
+              look={c}
+              leds={total}
+              place={clipPlace(c.id)}
+              change={(next) => update((clip) => putLook(clip, next))}
+            />
+          </section>
+        )}
+        <section className="clipBlend">
+          <BlendControls
+            step={c}
+            change={(blend) =>
+              update((clip) => {
+                if (blend) clip.blend = blend;
+                else delete clip.blend;
+              })
+            }
+          />
+        </section>
+        {c.custom && (
+          <section>
+            <EffectDesigner
+              key={c.id}
+              effect={c.custom}
+              leds={total}
+              drawn={drawn}
+              change={(custom) =>
+                update((clip) => {
+                  clip.custom = custom;
+                })
+              }
+            />
+          </section>
+        )}
         {def?.kind === 'native' && (
           <section>
             <Keyframes
@@ -358,9 +507,41 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
                 </select>
               </label>
             )}
+            {(c.effect === 'fieldWipe' || c.effect === 'prism') && (
+              <button
+                className="soft wide"
+                onClick={() => {
+                  const here = passagesOf(show).find((p) => c.start >= p.start && c.start < p.end);
+                  space({ dialog: 'review', reviewAt: here?.key });
+                }}
+              >
+                See who it reaches
+              </button>
+            )}
           </section>
         )}
+        <section>
+          <LayerControls
+            key={c.id}
+            step={c}
+            leds={total}
+            parts={c.segments ?? (profile?.ledCount === total ? (profile.design?.parts ?? []) : [])}
+            drawn={drawn}
+            clipId={c.id}
+            placed
+            view={layerView ?? null}
+            look={(layerView) => space({ layerView })}
+            change={(layers) =>
+              update((clip) => {
+                if (layers) clip.layers = layers;
+                else delete clip.layers;
+              })
+            }
+          />
+          <SaveLayered key={c.id + ':save'} clip={c} leds={total} />
+        </section>
       </fieldset>
+      <OneLight track={t} />
       <section>
         <button className="soft wide" onClick={() => space({ tab: 'Effects' })}>
           <Sparkles />
@@ -515,7 +696,15 @@ function Library() {
                     >
                       <Art
                         mini
-                        clip={{ id: '', trackId: '', start: 0, length: 8, effect: d.id, params: d.defaults }}
+                        clip={{
+                          id: '',
+                          trackId: '',
+                          start: 0,
+                          length: 8,
+                          effect: d.id,
+                          params: d.defaults,
+                          ...(d.id === CUSTOM && { custom: startCustom('Soft ribbon') }),
+                        }}
                       />
                       <span>
                         <Glyph id={d.id} />
@@ -558,18 +747,22 @@ export const Inspector = memo(function Inspector() {
             <h4>{clipIds.length} clips selected</h4>
             <Color
               label="Recolor selection"
-              value={String(c?.params.color ?? '#ffffff')}
+              value={c ? lightColor(c, '#ffffff') : '#ffffff'}
               change={(v) =>
                 edit('Recolor clips', (d) => {
                   for (const a of d.clips)
                     if (clipIds.includes(a.id) && !d.tracks.find((t) => t.id === a.trackId)?.lock) {
                       if (a.segments)
-                        a.segments = a.segments.map((p) => ({
-                          ...p,
-                          keys: p.keys?.map((k) => ({ ...k, color: v })),
-                          params: { ...p.params, color: v },
-                        }));
-                      else {
+                        // One color would erase a designed palette.
+                        a.segments = a.segments.map((p) =>
+                          p.custom && !p.later
+                            ? p
+                            : {
+                                ...recolor(p, v),
+                                ...(p.later && { later: p.later.map((next) => recolor(next, v)) }),
+                              },
+                        );
+                      else if (!a.custom) {
                         a.params.color = v;
                         a.keys = a.keys?.map((k) => ({ ...k, color: v }));
                       }

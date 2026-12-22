@@ -1,9 +1,13 @@
-import type { Show, DrillSet } from './model';
+import type { Show, DrillSet, Observation } from './model';
 import { CUE_SLOTS } from './model';
 import { tempoMapOf, formatPosition } from './tempo';
 import { sortedSets, defaultPosition, moveDuration } from './drill';
 import { COLOR_ORDERS, LED_TYPES } from './roster';
 import type { CompileResult } from './compile';
+import { exactTime, offsetOf } from './music';
+import { observationResults, seenWith } from './handoff';
+import { remoteRules, remoteSeconds } from './remote';
+import { clipLooks, reviewShow, type PassageReview } from './review';
 
 // All user content is emitted only as text, never as markup, styles or URLs.
 const esc = (s: string) =>
@@ -13,6 +17,7 @@ const esc = (s: string) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
+const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 const two = (n: number) => String(n).padStart(2, '0');
 export function clockTime(ms: number) {
   const cs = Math.round(ms / 10);
@@ -54,7 +59,7 @@ article{border:1px solid #c9c4e2;border-top:4px solid #6650c2;border-radius:6px;
 article strong{display:block;font-size:1.4em;color:#483591}article time{display:block;margin:2px 0 6px}
 table{width:100%;border-collapse:collapse;text-align:left;font-size:.94em}
 td,th{padding:7px 6px;border-bottom:1px solid #dce1ea}
-th{background:#f2f0fa}tr,article,figure{break-inside:avoid}
+th{background:#f2f0fa}th:first-child{white-space:nowrap}tr,article,figure{break-inside:avoid}
 aside{margin:18px 0;padding:10px 14px;border-left:3px solid #b9731c;background:#fff8ea}
 figure{margin:20px 0 0}figcaption{border-bottom:1px solid #cdd3e0;padding-bottom:6px}
 svg{width:100%;display:block}
@@ -104,7 +109,58 @@ export function runSheet(show: Show, compiled: CompileResult, hash: string) {
           ? ' · Music enters at ' + clockTime(-show.audio.offsetMs)
           : ' · Starts with the show')
     : 'No soundtrack';
+  const review = reviewShow(show, compiled);
+  const { musicMs, lightsMs } = review.ending;
+  const after = musicMs === null ? 0 : lightsMs - musicMs;
+  const ending =
+    `Lights stop at ${exactTime(lightsMs)}` +
+    (musicMs === null
+      ? '. Studio does not know when the music ends.'
+      : ` and the music ends at ${exactTime(musicMs)}. ` +
+        (after > 0.5
+          ? `The lights carry on for ${exactTime(after)} after the music.`
+          : after < -0.5
+            ? `The last ${exactTime(-after)} of music is dark.`
+            : 'They end together.'));
+  const listed = review.passages.filter((p) => review.counted && p.endMs - p.startMs > 0.5);
+  const differing = listed.filter((p) => p.passage.differs);
+  const offset = offsetOf(show);
+  const lights = ({ shows }: PassageReview) =>
+    shows
+      .map(({ seat, stretches }) => {
+        const looks = [...new Set(stretches.map((s) => (s.clip ? clipLooks(s.clip) : 'Nothing')))].join(', then ');
+        return shows.length > 1 ? `<b>${esc(seat.name)}</b> ${esc(looks)}` : esc(looks);
+      })
+      .join('<br>');
+  const passages = listed
+    .map((p) => {
+      const { label, role, brief, differs, agreed } = p.passage;
+      return `<tr><td>☐</td><td><time>${exactTime(p.startMs)}</time>${offset ? `<br><small>Music ${exactTime(p.startMs + offset)}</small>` : ''}</td><td><b>${esc(label)}</b>${role ? '<br>' + esc(role) : ''}${p.cues.map((c) => `<br>Remote ${c.slot} at ${exactTime(c.ms)}`).join('')}</td><td>${brief ? esc(brief) : ''}${differs ? `<br><b>${agreed ? 'Agreed difference' : 'Difference to agree'}</b> ${esc(differs)}` : ''}</td><td>${lights(p)}</td></tr>`;
+    })
+    .join('');
   const pages: string[] = [];
+  if (passages)
+    pages.push(
+      `<section>${header}<h2>${title} · Passages</h2><p>Watch each passage once and check it off. Write down the time of anything that looks wrong.</p><table><thead><tr><th>OK</th><th>Starts</th><th>Passage</th><th>What to look for</th><th>Lights</th></tr></thead><tbody>${passages}</tbody></table></section>`,
+    );
+  const seen = seenWith(show, hash);
+  const note = (o: Observation) =>
+    `<tr><td>${o.on}</td><td><b>${o.solved ? 'Solved problem' : observationResults[o.result]}</b>${o.where ? '<br>' + esc(o.where) : ''}</td><td>${esc(o.note)}${o.next ? '<br><b>Next</b> ' + esc(o.next) : ''}</td><td>${o.lighting === hash ? 'This lighting' : `Other lighting<br><code>${o.lighting}</code>`}${o.setup ? '<br>' + esc(o.setup) : ''}${o.by ? '<br>' + esc(o.by) : ''}</td></tr>`;
+  const buttons = CUE_SLOTS.map((slot, i) => {
+    const ms = compiled.wire.cues[i];
+    const mark = marks.find((m) => m.id === show.cues[slot]);
+    if (ms == null) return `<tr><td><b>${slot}</b></td><td colspan="3">Does nothing in this show.</td></tr>`;
+    const landing = review.passages.filter((p) => p.startMs <= ms + 1 && ms + 1 < p.endMs).at(-1);
+    return `<tr><td><b>${slot}</b></td><td>${esc(mark?.label ?? '')}</td><td><time>${exactTime(ms)}</time><br>Remote shows ${remoteSeconds(ms).replace(' ', '&nbsp;')}</td><td>${landing?.passage.phrase ? `<b>${esc(landing.passage.label)}</b>${landing.passage.brief ? '<br>' + esc(landing.passage.brief) : ''}` : landing ? lights(landing) : ''}</td></tr>`;
+  }).join('');
+  pages.unshift(
+    `<section>${header}<h2>${title} · Operator</h2><table><thead><tr><th>Button</th><th>Press it on</th><th>Lights jump to</th><th>You should see</th></tr></thead><tbody>${buttons}</tbody></table><h3>Using the remote</h3><ul>${remoteRules.map((r) => '<li>' + esc(r) + '</li>').join('')}</ul><p>The remote needs this show.bin too. At power-on it says how many cues it found. This show has ${compiled.wire.cues.filter((c) => c != null).length}.</p></section>`,
+    `<section>${header}<h2>${title} · What is known</h2><h3>Programmed</h3><p>The cue times, the ending and the lights in each passage. They come from the project. A prop has them only once this show.bin is loaded onto it.</p><h3>Simulated</h3><p>The field preview and what each remote button does. They follow the receiver and remote programs. Radio range, batteries, brightness outdoors and reaction time are not simulated.</p><h3>Observed</h3><p>${
+      seen.here.length
+        ? `${plural(seen.here.length, 'note')} written with this lighting loaded.`
+        : 'Nobody has written down seeing this lighting on a prop.'
+    }${seen.other.length ? ` ${seen.other.length} ${seen.other.length === 1 ? 'comes' : 'come'} from other lighting and may no longer hold.` : ''}</p><table><thead><tr><th>Date</th><th>Result</th><th>What somebody saw</th><th>Seen with</th></tr></thead><tbody>${[...seen.here, ...seen.other].map(note).join('')}${'<tr><td>&nbsp;<br>&nbsp;</td><td></td><td></td><td></td></tr>'.repeat(4)}</tbody></table></section>`,
+  );
   for (let i = 0; i < sets.length; i += 2) {
     const figures = sets
       .slice(i, i + 2)
@@ -121,12 +177,15 @@ export function runSheet(show: Show, compiled: CompileResult, hash: string) {
 <b>${at(show.lengthBeats)} &nbsp; · &nbsp; ${active.size} props targeted &nbsp; · &nbsp; ${compiled.eventCount} events</b>
 <p>${music}</p><h3>Remote cues</h3><div class="cues">${cues}</div>
 ${timing ? `<h3>Rehearsal marks</h3><table><thead><tr><th>Time</th><th>Measure · count</th><th>Mark</th><th>Remote</th></tr></thead><tbody>${timing}</tbody></table>` : ''}
+<h3>Ending</h3><p>${ending}</p>
 <h3>Tempo</h3><p>${[...show.tempo]
     .sort((a, b) => a.startBeat - b.startBeat)
     .map((s) => at(s.startBeat) + ' · ' + s.bpm + ' BPM · ' + s.beatsPerMeasure + ' counts per measure')
     .join(' &nbsp; / &nbsp; ')}</p>
+${differing.length ? `<aside><b>${differing.length} of ${show.music!.phrases.length} phrases differ from the design</b><p>Each one is marked on the Passages page.${differing.some((p) => !p.passage.agreed) ? ' ' + differing.filter((p) => !p.passage.agreed).length + ' still need somebody to agree to them.' : ''}</p></aside>` : ''}
+${seen.open.length ? `<aside><b>${plural(seen.open.length, 'problem')} still open</b><p>See the page What is known.</p></aside>` : ''}
 ${warnings.length ? '<aside><b>Check before rehearsal</b><ul>' + warnings.map((w) => '<li>' + esc(w.message) + '</li>').join('') + '</ul></aside>' : ''}
-<h3>Files</h3><p>Open <b>Project.lum</b> in Studio for edits and music. Load <b>show.bin</b> onto each receiver. The code at the top identifies this lighting file.</p></section>
+<h3>Files</h3><p>Open <b>Project.lum</b> in Studio for edits and music. Load <b>show.bin</b> onto each receiver and the remote. The code at the top identifies this lighting file.</p></section>
 <section>${header}<h2>${title} · Prop check</h2><p>Confirm each hardware ID and check off the prop after playback. The cap is the configured maximum brightness.</p>
 <table><thead><tr><th>OK</th><th>ID</th><th>Performer</th><th>Strip · order</th><th>Cap</th><th>Targeted</th></tr></thead><tbody>${roster}</tbody></table></section>
 ${pages.join('')}</body></html>`;

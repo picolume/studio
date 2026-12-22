@@ -1,10 +1,12 @@
 # Opening PicoLume Studio to AI assistants
 
-**Planning status** — This is a candidate external interface. Use the [architecture review](ARCHITECTURE-REVIEW.md) and [implementation plan](IMPLEMENTATION-PLAN.md) for the recommended delivery order. The milestones below describe the external connection within that plan. The [four inventories](DISCOVERY.md) track the broader scope.
+**5A is built.** An AI app on the same computer can read the open show through `studio_overview`, `studio_inspect` and `studio_check_show`. Access is off until somebody turns it on, and nothing an app sends can change a show. The choices are listed under [What 5A does](#what-5a-does). Drafts and previews from an outside app are still planned. No commercial AI app has been tried with it yet.
+
+**Planning status** — The rest of this document describes a candidate external interface. Use the [architecture review](ARCHITECTURE-REVIEW.md) and [implementation plan](IMPLEMENTATION-PLAN.md) for the recommended delivery order. The milestones below describe the external connection within that plan. The [four inventories](DISCOVERY.md) track the broader scope.
 
 **Proposal for the Windows desktop app.** Start with a volunteer asking, “I’m covering rehearsal tonight. What do I need to know about this show?” Give them a useful answer from the open project, including unsaved work. Then let them ask for changes they can watch and approve in Studio. Keep the editor fully usable without an AI client.
 
-The [feature map](STUDIO-CAPABILITIES.md) tracks current coverage and proposed access across Studio. The examples below use the existing editor and compiler. The external tools and connection described here are **planned**.
+The [feature map](STUDIO-CAPABILITIES.md) tracks current coverage and proposed access across Studio. The examples below use the existing editor and compiler. Tools and phases beyond 5A are **planned**.
 
 ## What a volunteer should be able to do
 
@@ -44,6 +46,27 @@ Studio can tell the next volunteer **what happens**. Only the team can explain *
 | What should someone check in person? | “Watch from the front sideline and confirm the trio is visible over the background effect.” |
 
 Label these as team instructions or preferences only when a volunteer has supplied them. An AI-generated explanation of design intent should remain a suggestion.
+
+## What 5A does
+
+| Question | Choice |
+|---|---|
+| How does an app reach Studio? | The app launches `PicoLumeStudio.exe --ai-helper`, which speaks MCP over stdin and stdout. The helper opens a named pipe that only the same Windows account can use, on the same computer, and checks who made the pipe. Nothing listens on a network port. |
+| Which show? | One Studio window at a time can be open to apps, and one app at a time can connect. A second window or app is told so. |
+| Who agrees? | The first read makes Studio ask. The app's name comes from the app, and Studio says so. A person has two minutes to choose **Allow**. A refusal turns access off. |
+| When does it end? | On Disconnect, when another show opens, when Studio closes, or when the app closes. The next connection asks again. Nothing is remembered between runs. |
+| What is shared? | Times, counts, effects, colors, group membership by number, prop IDs, light counts and the show check. **Names** and **Positions** are separate choices, off at first, and take effect on the next read. |
+| What is never shared? | Phrase descriptions, notes, field notes, saved look notes, the recording and its file name, paths, other projects and AI keys. |
+| How are items named? | clip3 or person12, by order in that revision. Saved IDs can come from an import and contain names, so they are never sent. |
+| What about long lists? | 50 items a page with the full count on every page. A cursor only continues the same question, revision and sharing choices. |
+| What if the show changes? | Every read after the overview gives a document and revision. An old one is refused with `stale_revision`. |
+| Limits | Requests up to 64 KB, 120 reads a minute, 10 seconds for Studio to answer. |
+
+Both protocol styles work. Newer clients send a version with every request (2026-07-28). Older ones begin with `initialize` (2025-11-25, 2025-06-18 or 2024-11-05).
+
+An app that is already running under the same Windows account could also read saved files directly. The permission protects against sharing by accident. It does not protect against harmful software on the computer.
+
+[The answers](../frontend/src/core/access.ts) build every field from a list, so new parts of a show stay private until somebody adds them. [The test](../frontend/src/core/access.test.ts) puts private words in every text field and ID of the 2026 show, reads every topic and page, and looks for them in answers and refusals. The [link and helper](../internal/access) have their own tests. The desktop `--self-test` launches the real helper and goes through asking, an unsaved cue edit, an old revision and opening another show.
 
 ## Architecture
 

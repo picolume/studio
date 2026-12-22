@@ -1,0 +1,61 @@
+.connectApp {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.connectApp :is(p, h3, h4) {
+  margin: 0;
+}
+.connectApp section,
+.accessAsk {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+}
+.accessAsk h3 {
+  overflow-wrap: anywhere;
+}
+.connectApp label.accessChoice {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+}
+.accessChoice input {
+  width: auto;
+  margin: 3px 0 0;
+}
+.accessChoice :is(b, small) {
+  display: block;
+}
+.accessChoice small {
+  color: var(--fg-3);
+  font-size: 12px;
+}
+.accessSetup {
+  width: 100%;
+  min-width: 0;
+}
+.accessSetup summary {
+  cursor: pointer;
+}
+.accessSetup > * + * {
+  margin-top: 10px;
+}
+.accessSetup pre {
+  margin-bottom: 0;
+  padding: 12px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+  user-select: text;
+}
+.accessChip {
+  color: var(--accent);
+}
+.accessChip.asking {
+  color: var(--warn, #ffad54);
+}

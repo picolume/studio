@@ -1,6 +1,6 @@
 import type { FieldPoint, Show } from '../core/model';
 import { positionAt } from '../core/drill';
-import { buildFrameContext, performerLeds, type RGB } from '../core/render';
+import { buildFrameContext, performerLeds, type LayerView, type RGB } from '../core/render';
 import { tempoMapOf } from '../core/tempo';
 import { routeStrokes } from '../core/props';
 
@@ -188,10 +188,11 @@ export function render(
   selected: string[],
   editing: boolean,
   propGlow: boolean,
+  view?: LayerView | null,
 ) {
   const tm = tempoMapOf(s.tempo),
     beat = tm.msToBeat(ms);
-  const ctx = buildFrameContext(s, tm, ms);
+  const ctx = buildFrameContext(s, tm, ms, view);
   const { project } = projection(lens),
     { camera, w, h } = lens;
   const strips = camera === 'Strips',

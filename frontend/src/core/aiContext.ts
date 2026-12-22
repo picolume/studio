@@ -6,6 +6,7 @@ import { animations } from './animation';
 import { shapes } from './studio';
 import { routes } from './props';
 import type { Show } from './model';
+import { momentBeat } from './music';
 import { tempoMapOf } from './tempo';
 
 export const studioInstructions = [
@@ -28,7 +29,15 @@ export const studioInstructions = [
   'Only include supported effect controls directly on a step/part: colors #RRGGBB, speed 0.05..5, width 0.05..1, reverse boolean, direction lr/rl/fb/co. Native effects also accept optional animation: ' +
     animations.join(', ') +
     '. Effects: ' +
-    JSON.stringify(Object.values(EFFECTS).map((e) => [e.id, e.kind, e.params, e.description])),
+    JSON.stringify(
+      Object.values(EFFECTS)
+        .filter((e) => e.kind !== 'design')
+        .map((e) => [e.id, e.kind, e.params, e.description]),
+    ),
+  'A part may have "later" looks, each starting "at" a time after its clip. You cannot create or edit those. Relight changes only the look the part starts with.',
+  'A clip or part with effect "custom" was designed by hand and only previews in Studio. It blocks export. You cannot create or edit one. Relight replaces it, so say what would be lost.',
+  'Clips can have "layers" over chosen lights and a "blend" from the look before. These are made by hand, only preview in Studio and block export. You cannot create or edit them. Relight keeps them on top.',
+  'A profile’s "dark" lights must stay black. Never light them. Use parts that match those addresses and set them to solid #000000.',
 ].join('\n');
 
 export type ContextScope = 'Overview' | 'Selection' | 'Full show';
@@ -76,6 +85,7 @@ export function describeShow(
       name: p.name,
       ledCount: p.ledCount,
       parts: p.design?.parts,
+      dark: p.dark,
       points: full ? p.design?.points : undefined,
     })),
     sections: focused ? undefined : show.sections,
@@ -107,10 +117,32 @@ export function describeShow(
     clips: light.map((c) =>
       full || focused || clipIds.includes(c.id)
         ? c
-        : { id: c.id, track: c.trackId, start: c.start, length: c.length, effect: c.effect, params: c.params },
+        : {
+            id: c.id,
+            track: c.trackId,
+            start: c.start,
+            length: c.length,
+            effect: c.effect,
+            params: c.params,
+            layers: c.layers?.length,
+            blend: c.blend?.kind,
+          },
     ),
     sequences: show.sequences?.map((s) => (full ? s : { name: s.name, id: s.id })),
     marks: focused ? undefined : show.marks,
+    // What people wrote about a phrase stays in the project.
+    phrases: focused
+      ? undefined
+      : show.music?.phrases.map(({ id, label, role, start, end }) => ({ id, label, role, start, end })),
+    // Fixed moments keep their recording time through a tempo change.
+    moments: focused
+      ? undefined
+      : show.music?.moments.map((m) => ({
+          label: m.label,
+          kind: m.kind,
+          beat: +momentBeat(show, m).toFixed(3),
+          fixed: m.keeps === 'time',
+        })),
     cues: focused ? undefined : show.cues,
     audioPeaks: levels ? { beatsPerSample: stride, percent: levels } : undefined,
     events: result.eventCount,

@@ -4,7 +4,7 @@
 
 Baseline **0.3.0-beta.15** at `7d776b7`. The designer is the only Studio user so far. These are capabilities identified from the application and source, with no volunteer or field validation. The [season workflow](DISCOVERY.md) separates expectations from current behavior.
 
-**Reading the tables.** The middle column describes the built-in Windows assistant today. Operation names such as `lighting` identify edits it can propose for review. “Context” means information the assistant can receive, depending on scope. “Manual” means a person uses Studio for the action. The right column proposes how to support an external assistant. No row implies a live MCP tool.
+**Reading the tables.** The middle column describes the built-in Windows assistant today. Operation names such as `lighting` identify edits it can propose for review. “Context” means information the assistant can receive, depending on scope. “Manual” means a person uses Studio for the action. The right column proposes how to support an external assistant. Three read tools exist since 5A. [AI-ACCESS.md](AI-ACCESS.md#what-5a-does) lists what they return, and [AI-COVERAGE.md](AI-COVERAGE.md) gives the status of every row.
 
 | Access | What the external assistant could do |
 |---|---|
@@ -38,8 +38,10 @@ Sources include [project menu](../frontend/src/main.tsx), [dialogs](../frontend/
 | T03 · Tempo map and meter changes | `tempo` adds or replaces a segment | Draft add, change or remove. Show resulting cue times and preserve count positions. |
 | T04 · Add, rename, move or delete rehearsal marks | `marker` creates or renames at a beat | Draft mark edits with linked cues and resulting loop boundaries. |
 | T05 · Assign or clear remote slots A–D | `marker` can assign a slot | Read all four slots, including empty ones. Draft changes showing the former and new mark. No remote commands. |
+| T06 · Mark moments and phrases, answer suggestions and check a replaced recording | Context for moments and phrases. Editing is manual | Read what each moment keeps and whether it was checked with this recording. Draft moments for a listener to confirm. |
+| T07 · Review a tempo or first-beat change against the music map | `tempo` keeps fixed hits and lists it | Read old and new times and conflicts before drafting. |
 
-Sources include [music and project settings](../frontend/src/ui/Dialogs.tsx), [pulse analysis](../frontend/src/core/pulse.ts), [tempo map](../frontend/src/core/tempo.ts) and [audio state](../frontend/src/state/audio.ts).
+Sources include [project settings](../frontend/src/ui/Dialogs.tsx), [the soundtrack window](../frontend/src/ui/MusicMap.tsx), [the music map](../frontend/src/core/music.ts), [suggestions](../frontend/src/core/landmarks.ts), [pulse analysis](../frontend/src/core/pulse.ts), [tempo map](../frontend/src/core/tempo.ts) and [audio state](../frontend/src/state/audio.ts).
 
 ## People, targeting and hardware design
 
@@ -70,6 +72,7 @@ Sources include [roster rules](../frontend/src/core/roster.ts), [roster editor](
 | L09 · Entire strip, split, merge, name or resize parts, start from a profile | `lighting` can specify named parts for each step | Draft part boundaries from the data input. Check every targeted LED count and preserve a consistent layout across steps. |
 | L10 · Animation presets, custom keys, curves and clearing keys | `lighting` and `relight` accept presets or keys | Draft native strip animation. Validate endpoints, supported parameters, key count and repeat cost. |
 | L11 · Field-aware and beat-aware effects | `lighting` can place compiled effects | Read position bands and event cost. Draft changes after checking formations and tempo, then recompile. |
+| L12 · Part timing. Change when one part starts, settles or moves on | Context for later looks | Read each part's looks with their times. Draft a move with the parts it affects, any fixed hit and the change to the entry blend. |
 
 The [effect catalog](../frontend/src/core/effects.ts) contains 16 native effects including Solid, Flash, Strobe, Breathe, Heartbeat, Alternate, Chase, Wipe, Scanner, Meteor, Rainbow, Rainbow Hold, Energy, Sparkle, Glitch and Fire. Prism, Field Wipe and Beat Pulse compile into receiver events. Use the catalog and [schema](../frontend/src/core/schema.ts) to determine eligible controls, strip parts, templates and keys.
 
@@ -107,7 +110,10 @@ Sources include [stage](../frontend/src/ui/Stage.tsx), [simulation](../frontend/
 | E01 · Compile, diagnose, locate issues and inspect receiver budget | Context for event count and diagnostic messages | Read severity, code, affected IDs, events per clip, keys, bytes and limits. Empty output also blocks export. |
 | E02 · Compare an existing show.bin with the current show | Manual | Review a user-picked file, then read differences in profiles, events or cues. A byte match says nothing about music, drill or physical playback. |
 | E03 · Export v5 show.bin | Manual | Review the compiled revision and destination in Studio. Export writes a file only. |
-| E04 · Preview the run sheet and export a rehearsal ZIP | Manual | Read cue times, prop checklist and formation summary. Review writing a ZIP with project, music, receiver file and printable sheet. |
+| G11, G13 · Show review. Check each passage for gaps, hidden clips, field effects and formations | None yet | Read the findings for a passage with exact times and props. Draft what to look for. Leave agreeing to a difference to the director. |
+| G32 · Practice the remote. See what each press does | None yet | Read the simulated outcome of a press. Never claim that it was seen on a prop. |
+| G20, G22 · Handoff. Compare with an earlier file and keep field notes | None yet | Read the list of differences. Leave writing field notes and going back to a version to a person. |
+| E04 · Preview the run sheet and export a rehearsal ZIP | Manual | Read cue times, passages, prop checklist and formation summary. Review writing a ZIP with project, music, receiver file and printable sheet. |
 | H01 · Scan, filter and compare connected receivers and remembered status | Manual | Read a permissioned snapshot with age, connected vs last seen, version, duplicates and missing or outdated props. Keep USB and drive identifiers local. |
 | H02 · Review targets, upload, verify readback and reload eligible receivers | Manual | Review the target list and show identifier. Operator confirms in Studio. Report per-target results, including partial failures and reconnect instructions. |
 | H03 · Light test, endpoints, chase, evenly spaced pixels and stop | Manual | Manual. Guide the operator to the chosen strip or part and the existing five-second test. Keep Stop immediately available. |
@@ -133,7 +139,7 @@ These details supplement the workflow list. They describe the checked-out Studio
 
 | Location | Records and relationships | What changes on handoff |
 |---|---|---|
-| Editable .lum · P01–P05 | Schema 2 manifest (schema 3 when the show has prop plans or profiles with mapped light positions), name, subtitle, length, tempo, marks, cue references, roster, profiles, groups, drill, tracks, clips, optional sequences and audio references plus packaged recordings | Carries design data. The format has no dedicated records for musical intent, confirmed hits, rehearsal observations or sequence placement lineage. |
+| Editable .lum · P01–P05 | Schema 2 manifest (schema 3 when the show has prop plans, profiles with mapped light positions, custom effects, saved items or a music map), name, subtitle, length, tempo, marks, cue references, roster, profiles, groups, drill, tracks, clips, optional sequences and audio references plus packaged recordings | Carries design data. The format has no dedicated records for musical intent, confirmed hits, rehearsal observations or sequence placement lineage. |
 | Editing session · P06–P08 | Project identity, path, source, import notices, dirty state, selected clips, track and performers, current mode, snap, playhead, loop, camera and undo history | Opening another document replaces editor history. History holds up to 300 entries. A drag can preview many positions and commit once. Recovery copies have no original save path. |
 | Local installation · P06, R07, A01, H01 | Profile library, recovery copies, desktop recent paths, provider configuration, credentials and device observations | A colleague opening the same project elsewhere does not inherit these. Windows has eight recent projects, five draft sessions and previous saves for up to five projects. Browser recovery uses the current site's storage. |
 | Receiver file · E01–E03 | v5 output, per-address hardware settings, ordered events with optional LED ranges and animation keys, optional cue times | No music, performer labels, drill diagrams or editable templates. A change to movement can still alter position-based lighting. |
@@ -143,7 +149,7 @@ See the [show model](../frontend/src/core/model.ts), [workspace](../frontend/src
 
 ### Timing and sound · T01–T05, V01–V02
 
-- **Three clocks.** Show beat 0 is measure 1, count 1. Show milliseconds come from the tempo map. Recording time is show time plus the signed music offset. Replacing music resets the offset to zero. Aligning beat one uses the current recording position and seeks to show time zero.
+- **Three clocks.** Show beat 0 is measure 1, count 1. Show milliseconds come from the tempo map. Recording time is show time plus the signed music offset. Replacing music resets the offset to zero unless the show has a music map. Aligning beat one uses the current recording position and seeks to show time zero.
 - **Pulse and tapping.** The estimator considers up to the first 90 seconds, requires at least five seconds, searches 72–200 BPM in half-BPM increments and can return no estimate. The UI offers half, normal and double. Tap tempo needs at least four taps and uses the median of recent eligible gaps. These operations suggest a tempo for human application.
 - **Tempo editing.** BPM ranges from 20 to 400 and meter from 1 to 32 counts. The first segment starts at zero. The settings dialog adds changes at measure starts. The assistant can specify a beat. Beat positions survive tempo edits while their wall times change. Fit show to music accounts for the offset and rounds up to a measure boundary.
 - **Cues.** A mark has its own ID, label and beat. Each remote slot points to a mark ID or is empty. One mark can serve several slots. The offline player groups labels at the same beat, adds a start section if needed and ignores marks at or beyond the end. A playback loop ends at the next mark or show end.
@@ -160,6 +166,8 @@ Source review of Studio and the sibling firmware checkout at `fe87c19`. The desi
 | Export | [Browser writer](../frontend/src/core/binary.ts) and [desktop writer](../internal/showbin/showbin.go) append an optional 32-byte CUE1 block with four times. The [run sheet](../frontend/src/core/runSheet.ts) labels assignments. | The file contains time destinations. The full reference recording stays with the project. Loading the remote and loading the prop receivers are separate checks. |
 | Remote | In the firmware repository, `picolume_remote/picolume_remote.ino` reads four slots from the end of its local show.bin at startup. A defined A–D press sets master time and starts playback. An unused slot has no jump. Play/Pause toggles and Stop resets to zero. | A direct press can jump forward or backward. Play/Pause does not advance to the next mark. There is no ten-button map or ordered Next control in this sketch. |
 | Distribution | The remote broadcasts master time and play state roughly ten times per second. In `picolume_receiver/picolume_receiver.ino`, a received time replaces the local show time. While playing, the receiver advances locally between packets. | All props follow one timeline and render their own scheduled events. The receiver need not choose a cue by button number. Broadcast frequency alone cannot establish measured latency or confirm every prop responded. |
+
+[Practice the remote](../frontend/src/ui/PracticeRemote.tsx) uses [one simulation](../frontend/src/core/remote.ts) of this behavior, which is [checked against both programs](../frontend/scripts/receiver/checkRemote.ts).
 
 The four-slot assumption also appears in [project validation](../frontend/src/core/schema.ts), [assistant actions](../frontend/src/core/assistant.ts), [show settings](../frontend/src/ui/Dialogs.tsx) and [player labels](../frontend/src/player/sections.ts). A ten-button option needs compatibility decisions across these surfaces, export, file comparison, packs, remote inputs, display and firmware. Verify receiver file acceptance and behavior after jumps before claiming compatibility. See [G28–G32](STUDIO-GAPS.md#season-planning-and-live-sync).
 
@@ -181,7 +189,9 @@ See [roster operations](../frontend/src/core/roster.ts), [route geometry](../fro
 
 ### Effect reference · L03–L04, L10–L11
 
-**Building a custom effect today (L04, L06–L10).** [Keyframes](../frontend/src/ui/Keyframes.tsx) set values over elapsed step time. Their color strip depicts change over time. The [animation controls](../frontend/src/core/animation.ts) interpolate between keys. Built-in effects can have spatial patterns, but there is no general editor for placing arbitrary color stops along a prop. The [sequence library](../frontend/src/ui/SequenceEditor.tsx) saves project templates. The [assistant](../frontend/src/core/assistant.ts) can save a named sequence while placing it. Its relight action replaces parameters and removes previous keys if no new ones are supplied. See [the manual exercise](EFFECTS-DESIGNER.md#try-a-smaller-version-in-studio-today) and proposals X46–X53.
+**Building a custom effect today (L04, L06–L10).** [Keyframes](../frontend/src/ui/Keyframes.tsx) set values over elapsed step time. Their color strip depicts change over time. The [animation controls](../frontend/src/core/animation.ts) interpolate between keys. Built-in effects can have spatial patterns. The [custom effect editor](../frontend/src/ui/EffectDesigner.tsx) places up to 16 color stops along the path, by height, over time or on a moving head, with a separate trail and brightness. Custom effects are drawn by [one sampler](../frontend/src/core/customEffect.ts), preview only in Studio and block export. A clip or step can also carry up to 16 [layers](../frontend/src/core/layers.ts) over chosen lights and an entry blend from the look before. The light inspector reports each contribution from the same calculation that draws the field. These also block export. [Compare looks](../frontend/src/core/looks.ts) plays up to eight alternatives for one part of a clip on one clock and reports receiver support and whole-show totals for each. The assistant cannot create one. The [sequence library](../frontend/src/ui/SequenceEditor.tsx) saves project templates. The [assistant](../frontend/src/core/assistant.ts) can save a named sequence while placing it. Its relight action replaces parameters and removes previous keys if no new ones are supplied. See [the manual exercise](EFFECTS-DESIGNER.md#try-a-smaller-version-in-studio-today) and proposals X46–X53.
+
+**Saving looks today.** [Saved looks](../frontend/src/ui/SavedLooks.tsx) keeps palettes, effects and layered looks in the show, with up to 50 versions each. Placed copies are independent. The [library](../frontend/src/core/library.ts) fits a look to another light count and maps named parts only when the names match. A library shared between shows is not available.
 
 **Updated 2026 comparison.** The [look guide](UPDATED-2026-SCENES.md#look-guide) maps 13 historical looks to this catalog. The [Studio renderer](../frontend/src/core/render.ts) and sibling general receiver's Breathe effect use a period in seconds of two divided by speed. At the maximum speed of 5, the period is 400 ms. The historical 160 ms eye cycle needs another approach. Even when the period matches, compare starting phase, low and high levels, and color changes. The historical five-color shield and simultaneous moving crossfades have no direct catalog equivalent.
 
@@ -208,6 +218,7 @@ Library lengths are starting values in counts. The controls below are the effect
 | Prism | 16 | Two colors, direction | One solid per occupied position band. |
 | Field Wipe | 8 | Two colors, direction | Each occupied band switches at its midpoint within the sweep. |
 | Beat Pulse | 16 | Color | Full downbeat, reduced other counts and explicit black between pulses. |
+| Custom effect | 16 | Color stops, head, trail, levels, pulse | Each part of the look has its own period in seconds or counts. Preview only. |
 
 **Spatial and tempo details.** Prism and Field Wipe group positions at clip start into up to eight bands, left to right, right to left, front to back or center out. They do not continuously regroup during motion. Beat Pulse steps from the clip start by one beat. Its color lasts up to 0.27 beat and full counts normally cost two events each. Explicit black covers lower tracks. A gap lets lower tracks show through.
 
@@ -227,7 +238,7 @@ Sources include [effect definitions](../frontend/src/core/effects.ts), [renderer
 
 Sources include [layout defaults](../frontend/src/core/sequenceStart.ts), [preview](../frontend/src/ui/SequencePreview.tsx), [key editor](../frontend/src/ui/Keyframes.tsx), [segment editing](../frontend/src/core/segments.ts) and [placement checks](../frontend/src/core/sequences.ts).
 
-**Different parts of one strip.** A profile defines the route and part boundaries. A segmented sequence gives each part its own effect and animation within a shared step. Each step stores one duration for all parts. The model has no reference to an independently running sequence on each part. Two effects on separate tracks aimed at the same performer can compete for priority. They do not automatically combine into separate physical ranges. See [sequence structure](../frontend/src/core/model.ts) and [part editing](../frontend/src/core/segments.ts).
+**Different parts of one strip.** A profile defines the route and part boundaries. A segmented sequence gives each part its own effect and animation within a shared step. Each step stores one duration for all parts. On the timeline, a part can hold [later looks](../frontend/src/core/parts.ts) that start at their own times. [Part timing](../frontend/src/ui/PartTiming.tsx) edits them. Two effects on separate tracks aimed at the same performer can compete for priority. They do not automatically combine into separate physical ranges. See [sequence structure](../frontend/src/core/model.ts) and [part editing](../frontend/src/core/segments.ts).
 
 ### Formation behavior · D01–D06
 
@@ -260,7 +271,7 @@ See [diagnostics](../frontend/src/core/compile.ts), [export controls](../fronten
 | Full show | Adds set positions, route points, detailed clips and sequences | Even this projection omits some model fields such as profile brightness cap and audio offset. |
 | Proposal | Up to 96 ordered actions. Lighting can specify 128 steps, 64 plays and up to 64 parts per segmented step. One proposal is checked as a whole. | Editor and assistant limits differ. A 120-person custom formation can exceed the action count. An unrelated compiler error can block a draft. |
 
-The [context builder](../frontend/src/core/aiContext.ts) reduces the music envelope to at most 128 samples. The [dialog](../frontend/src/ui/Assistant.tsx) includes up to three recent turns and a pending proposal when revising. The [planner](../frontend/src/core/assistant.ts) validates the cloned show and compiler output. These are properties of the built-in assistant. External permissions remain a design question.
+The [context builder](../frontend/src/core/aiContext.ts) reduces the music envelope to at most 128 samples. The [dialog](../frontend/src/ui/Assistant.tsx) includes up to three recent turns and a pending proposal when revising. The [planner](../frontend/src/core/assistant.ts) validates the cloned show and compiler output. These are properties of the built-in assistant. An outside app has [separate permissions](AI-ACCESS.md#what-5a-does) and does not use this context.
 
 ## Keeping the map current
 

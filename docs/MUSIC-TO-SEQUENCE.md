@@ -107,7 +107,7 @@ With smaller props on a different track, use the same musical anchors but choose
 
 Already available in [Studio's sequence editor](../frontend/src/ui/SequenceEditor.tsx) are the step editor, per-part effects, one-pass visual loop, templates and placement checks. The [sequence preview](../frontend/src/ui/SequencePreview.tsx) and [assistant preview](../frontend/src/ui/Assistant.tsx) advance visually. Neither plays the soundtrack alongside that draft. The main editor already has audio playback. Investigate how people would compare **uncommitted** alternatives against the same music without losing their place.
 
-The built-in assistant receives [sampled levels](../frontend/src/core/aiContext.ts) in some scopes. These can suggest loud passages. They do not identify musical instruments, phrases or the intended downbeat. A first useful workflow can start with a person marking the hit. Automatic analysis is a separate candidate to evaluate.
+The built-in assistant receives [sampled levels](../frontend/src/core/aiContext.ts) in some scopes. These can suggest loud passages. They do not identify musical instruments, phrases or the intended downbeat. A person marks the hit in **Soundtrack**, and it keeps its time in the recording through later tempo changes. Studio also suggests loudness changes for the person to keep or reject. Whether those suggestions help volunteers has not been tested.
 
 ## Volunteer trial to run before choosing a design
 

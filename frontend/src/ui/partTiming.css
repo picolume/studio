@@ -1,0 +1,209 @@
+.partScroll {
+  flex: none;
+  max-height: 46vh;
+  overflow: hidden auto;
+}
+.partLanes {
+  --names: 110px;
+  position: relative;
+  padding-bottom: 18px;
+  font-size: 12px;
+}
+.partRuler,
+.partPhrases {
+  position: relative;
+  height: 20px;
+  margin-left: var(--names);
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+}
+.partRuler span {
+  position: absolute;
+  padding-left: 4px;
+  border-left: 1px solid var(--line);
+  white-space: nowrap;
+}
+.partPhrases span {
+  position: absolute;
+  height: 16px;
+  padding: 0 5px;
+  overflow: hidden;
+  white-space: nowrap;
+  border-radius: 3px;
+  background: var(--accent-panel);
+  color: var(--accent-hover);
+}
+.partLane {
+  display: grid;
+  grid-template-columns: var(--names) minmax(0, 1fr);
+  align-items: center;
+  height: 31px;
+}
+.partLane > b {
+  padding-right: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--fg-2);
+}
+.partLane > div {
+  position: relative;
+  height: 27px;
+  overflow: hidden;
+}
+.partBlock {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  height: 27px;
+  min-width: 0;
+  padding: 0 7px;
+  display: block;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--fg);
+  border: 1px solid var(--base);
+  border-left: 3px solid var(--tint);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--tint) 24%, var(--panel));
+}
+.partBlock.active {
+  border-color: var(--accent);
+}
+.partBlock[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.partHandle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 11px;
+  height: auto;
+  margin: 0 0 0 -5px;
+  background: none;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.partHandle::after {
+  content: '';
+  position: absolute;
+  inset: 5px 4px;
+  border-radius: 2px;
+  background: #ffffffc0;
+}
+.partMarks {
+  position: absolute;
+  inset: 0 0 0 var(--names);
+  pointer-events: none;
+}
+.partMarks i {
+  position: absolute;
+  top: 18px;
+  bottom: 0;
+  width: 1px;
+  height: auto;
+  margin: 0;
+  font-style: normal;
+}
+.partMarks .partEdge {
+  background: var(--fg-3);
+  opacity: 0.5;
+}
+.partMarks .partMoment {
+  background: var(--warn);
+}
+.partMarks .partMoment span {
+  position: absolute;
+  top: auto;
+  bottom: 0;
+  left: 3px;
+  width: auto;
+  height: 16px;
+  line-height: 16px;
+  padding: 0 3px;
+  white-space: nowrap;
+  font-size: 11px;
+  border-radius: 2px;
+  background: var(--base);
+  color: var(--warn);
+}
+.partMarks .partNow {
+  width: 2px;
+  background: var(--accent);
+}
+.partViews {
+  flex: 1;
+  min-height: 150px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.partViews figure {
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.partViews figcaption {
+  color: var(--fg-2);
+  font-size: 12px;
+}
+.partFacts,
+.partReport {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.partTiming .lookSide label.inline {
+  align-items: start;
+  margin: 0;
+}
+.partTiming .lookSide input[type='checkbox'] {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 2px 0 0;
+}
+.partTimes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.partTimes label {
+  margin: 0;
+}
+.partTimes input {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.partNudge {
+  flex-wrap: wrap;
+}
+.partReport {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.partReport ul {
+  margin: 0;
+  padding-left: 17px;
+  display: grid;
+  gap: 5px;
+}
+.partSame {
+  color: var(--ok);
+}
+.partSame svg {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+}
+.partTiming .proposalRange select {
+  width: auto;
+  height: 30px;
+}

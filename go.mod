@@ -3,6 +3,7 @@ module github.com/picolume/studio
 go 1.23
 
 require (
+	github.com/Microsoft/go-winio v0.6.1
 	github.com/wailsapp/wails/v2 v2.11.0
 	go.bug.st/serial v1.6.4
 	golang.org/x/sys v0.30.0
@@ -34,6 +35,9 @@ require (
 	github.com/wailsapp/go-webview2 v1.0.22 // indirect
 	github.com/wailsapp/mimetype v1.4.1 // indirect
 	golang.org/x/crypto v0.33.0 // indirect
+	golang.org/x/mod v0.23.0 // indirect
 	golang.org/x/net v0.35.0 // indirect
+	golang.org/x/sync v0.11.0 // indirect
 	golang.org/x/text v0.22.0 // indirect
+	golang.org/x/tools v0.30.0 // indirect
 )

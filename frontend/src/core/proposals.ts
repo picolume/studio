@@ -10,6 +10,7 @@ import { animationKeys, showSchema } from './schema';
 import { planSequence, saveSequence, totalBeats } from './sequences';
 import { placeSet, shapes } from './studio';
 import { sortedSets, moveDuration, countsForSeconds } from './drill';
+import { clockOf, holdHits } from './music';
 import { tempoMapOf } from './tempo';
 import { insertionInfo, type NewSetTiming } from './drillEdit';
 
@@ -17,9 +18,12 @@ const label = z.string().trim().min(1).max(80);
 const ref = z.string().min(1).max(160);
 const beat = z.number().finite().min(0).max(100000);
 const hex = z.string().regex(/^#[0-9a-f]{6}$/i);
-const light = z
+export const light = z
   .object({
-    effect: z.string().refine((id) => Object.hasOwn(EFFECTS, id), 'Unknown effect'),
+    effect: z
+      .string()
+      .refine((id) => Object.hasOwn(EFFECTS, id), 'Unknown effect')
+      .refine((id) => EFFECTS[id]?.kind !== 'design', 'Custom effects can only be made by hand'),
     color: hex.optional(),
     color2: hex.optional(),
     speed: z.number().min(0.05).max(5).optional(),
@@ -111,7 +115,7 @@ function find<T extends { id: string; name?: string; label?: string }>(items: T[
   if (matches.length !== 1) throw Error('Unknown or ambiguous reference “' + key + '”. Use its ID.');
   return matches[0]!;
 }
-function effectStep(input: z.infer<typeof light>, length: number): SequenceStep {
+export function effectStep(input: z.infer<typeof light>, length: number): SequenceStep {
   const { effect, animation, keys, ...params } = input;
   const def = EFFECTS[effect]!;
   for (const key of Object.keys(params))
@@ -200,6 +204,9 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
         if (targets.length !== 1) throw Error('Choose one named part of this clip.');
         const target = targets[0]!;
         const step = effectStep(a.light, clip.length);
+        const replaced = target.custom?.name;
+        delete target.custom;
+        delete target.saved;
         target.effect = step.effect;
         target.params = step.params;
         if (step.keys) target.keys = step.keys;
@@ -210,6 +217,9 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
             ' · beat ' +
             clip.start +
             (a.part ? ' · ' + a.part : '') +
+            (replaced ? ' · remove custom effect “' + replaced + '”' : '') +
+            ('later' in target && target.later ? ' · keep its ' + target.later.length + ' later look(s)' : '') +
+            (clip.layers ? ' · keep its ' + clip.layers.length + ' layer(s) on top' : '') +
             ' · replace lighting with ' +
             step.effect +
             (a.light.color ? ' ' + a.light.color : '') +
@@ -332,12 +342,16 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
       }
       case 'tempo': {
         if (a.beat >= show.lengthBeats) throw Error('Tempo must start before the end.');
+        const before = clockOf(show);
         const meter = a.meter ?? tempoMapOf(show.tempo).position(a.beat).beatsPerMeasure;
         show.tempo = show.tempo
           .filter((t) => t.startBeat !== a.beat)
           .concat({ startBeat: a.beat, bpm: a.bpm, beatsPerMeasure: meter })
           .sort((a, b) => a.startBeat - b.startBeat);
         changes.push(a.bpm + ' BPM · ' + meter + ' beats per measure from beat ' + a.beat);
+        const problems = holdHits(show, before);
+        const fixed = show.music?.moments.filter((m) => m.keeps === 'time').length;
+        if (fixed) changes.push('Keep fixed hits and the lights on them at their recording time', ...problems);
         break;
       }
       case 'layout': {
@@ -362,7 +376,8 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
   if (!checked.success) throw Error(checked.error.issues[0]!.message);
   const result = compileShow(show);
   // A planning-only show can still have no events. Export readiness reports that separately.
-  const error = result.diagnostics.find((d) => d.severity === 'error');
+  // A look still being designed must not stop somebody drafting the rest of the show.
+  const error = result.diagnostics.find((d) => d.severity === 'error' && d.code !== 'preview-only');
   if (error) throw Error(error.message);
   return {
     show,
@@ -370,6 +385,8 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
     changes,
     start: Number.isFinite(start) ? start : 0,
     readiness: exportReadiness(result),
-    warnings: result.diagnostics.filter((d) => d.severity === 'warning').map((d) => d.message),
+    warnings: result.diagnostics
+      .filter((d) => d.severity === 'warning' || d.code === 'preview-only')
+      .map((d) => d.message),
   };
 }

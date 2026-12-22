@@ -22,6 +22,12 @@ Try “Give the next 16 counts a blue chase and a gold finish, then save it as O
 
 Cloud requests including connection tests may incur charges. Enter optional USD rates per million tokens for an estimate based on reported usage. Keys are stored in Windows Credential Manager. **Disable assistant** leaves saved keys available for later. Choose **Remove key** for each provider to delete its local credential.
 
+## Let another AI app read the show
+
+**Project → Connect an AI app** lets an AI app on the same Windows computer answer questions about the open show, including unsaved edits. The app must support local MCP servers. The window shows the settings to copy into it.
+
+Access is off until you turn it on, and Studio asks before it answers. The app can only read. Names and positions stay private unless you turn them on. Your AI app may send what it reads to its own provider. Opening another show ends the connection. See [what is shared](docs/AI-ACCESS.md#what-5a-does).
+
 ## Start with 18 props
 
 The editor opens on **Field Lights**, a 32-second sequence with one **All props** track and an original 120 BPM soundtrack. Press **Space** to play. The six trios move into a line, a chevron and a wave, then return home on the final chord. Open **Formation** to adjust each move or **Soundtrack → Replace** to choose your own music.
@@ -52,6 +58,12 @@ Use **Open show** to open a rehearsal ZIP as an editable copy. On Windows, drop 
 
 Use **Export → Check show.bin** to compare a standalone receiver file with the current show. Studio identifies differences in prop settings, lighting events and remote cues. A match covers the receiver bytes only. It cannot confirm physical playback, music or formation positions.
 
+**Project → Show review** goes through the show passage by passage. It lists what every prop shows and points out props nobody lit, clips hidden under other clips, props a field wipe misses and crowded formations. Write what to look for in each phrase and how it differs from the design. These notes appear on the run sheet and are not sent to the assistant.
+
+**Project → Practice the remote** shows what happens when a cue is missed, early, late, repeated or stopped, and lets you try the buttons with the music. It follows the remote and receiver programs without using either.
+
+**Project → Handoff** separates what is programmed, what is simulated and what people saw on real props. Write field notes there, compare the show with an earlier ZIP or .lum file, and go back to that version if you need to.
+
 Use **Export → Preview rehearsal ZIP** for a printable run sheet, the editable project with music and the matching receiver file. Extract each pack into a separate folder. The run sheet includes the lighting file identifier, remote cues, prop checklist and front-sideline formation diagrams. Packing a show leaves the current save location and undo history alone.
 
 ## Try the full band demo
@@ -69,6 +81,7 @@ Choose **Full band demo** from the project menu to open **Afterglow** during **B
 Use the menu beside **PicoLume Studio → New show**. Pick the size of the ensemble, number of sections, tempo and length. Each player starts with a sequential prop ID and a default 164-LED strip. Review **Roster & hardware** before deploying. Groups can overlap. Click a track name to reassign its group or change priority.
 
 * **Soundtrack** imports one local recording. Check the tempo suggestion against the downbeat or tap along. The estimate uses the envelope of up to 90 seconds of music and can pick half or double time. It never changes the tempo without a click. Scrub to the first downbeat and choose **Beat one is at the playhead**. Use **Fit show to music** after adjusting the tempo.
+* **Soundtrack** also keeps a music map. Play the recording and choose **Mark a hit here**. A hit keeps its time in the recording, so it stays at 5:10 when you correct the tempo. A phrase keeps its counts. Studio suggests places where the loudness changes. Keep or reject each one. If a tempo change affects the map, Studio shows what moves and what no longer lines up before changing anything.
 * **Show settings** edits tempo segments, meter, rehearsal marks and remote slots A–D. Counts start at beat 0. Measure and count displays start at 1. Changing tempo moves clips with their counts. Timecode shows minutes, seconds, and hundredths.
 * **Import drill** accepts coordinate text copied from printed sheets and CSV/TSV data. Match labels, check the field preview, and confirm the import. Assign hardware to any newly added players. Drill is a design aid. Receivers only play lighting events.
 * **Effects → Library** supports drag and drop. Click an effect to insert it on the selected track at the playhead. Drag clip edges to trim. Hold Alt to bypass snap. Shift-click clips for batch editing. Drag the divider above the transport to resize the timeline. The footer lists keyboard shortcuts.
@@ -106,13 +119,47 @@ Choose **New sequence → Use prop profile** to copy the selected track’s part
 
 Choose **Add keyframes** on a strip effect in the sequence editor or inspector. Start with a preset or add a key. Drag points horizontally for time and vertically for brightness. Select a key for precise values and choose how it transitions to the next one. Color, speed and width appear when the effect supports them. Time is a percentage of elapsed step duration. The endpoints stay at 0% and 100%. **Clear** restores the underlying static effect.
 
+### Make your own effect
+
+Choose **Custom effect** in the effect list of a step, part or clip. Color, motion and brightness have separate controls, so shortening a trail leaves its speed and colors alone. Drag color stops along the bar and choose whether they follow the path, height, time or the moving head. Set the lap in seconds or counts, then the head width, trail length and levels. Click a light on the preview strip to see where its color comes from. **Put back** returns to the look you opened.
+
+**Receivers cannot play custom effects yet.** They preview in the editor and on the field, and a show with one on its timeline will not export. Choose a receiver effect for those clips first. Earlier Studio versions refuse to open a show that contains one.
+
+### Layer and blend looks
+
+Select a clip or sequence step. Under **Layers**, choose **Add layer** and enter its lights, such as 83–89. A layer can replace what is below it, mix with it, scale its brightness or add light, for the whole clip or part of it. Everything underneath keeps running. The eye and isolate buttons change only your preview. Turn off **In the show** to leave a layer out.
+
+Set **Starts with** to **Crossfade** or **Fade through black** to blend in from the look before, which can keep moving or hold its last frame. **Explain a light** shows every look, layer and blend behind one light at the playhead. Like custom effects, layers and blends preview in Studio and block export.
+
+### Compare looks
+
+Select a clip, choose a part and choose **Compare looks**. Studio sets the passage to include the approach and the ending. Add up to eight looks, press play and switch between them. They share one clock, so the music never starts over. Each look shows whether a receiver can play it and what the whole show would cost.
+
+**Revise** copies B to B2 and leaves B alone. **Take one detail from** borrows one thing, such as color edges, from another look. **Use** puts a look in the show in one undo step and keeps the one it replaced as an option. Only the chosen part's look changes. Options last until you close the show and are not saved with it. In the desktop app you can also ask your AI provider for looks. Its replies are only added as new options.
+
+### Part timing
+
+Select a clip with several parts and choose **Part timing**. Each part has its own row across the neighboring passages. Choose a look and type when it starts or ends, such as 4:37.900, or drag its edge to a marked moment. A climb that finished at its end still finishes there, and parts playing the same thing move together. **New look** starts another look partway through, on its own clock, without restarting the other parts.
+
+Now and Draft play side by side. **What changes** lists every time that moved and which parts look different. An edge on a fixed hit stays put. **Apply** is one undo step. Receivers can play these changes when they use receiver effects.
+
+### Save and reuse looks
+
+Choose **Save look** on any effect, **Save colors** under its color stops, or **Save all parts as one look** on a clip with parts or layers. Saved items are in **Effects → Custom** and stay in the .lum file. Every use is an independent copy. Saving again under the same name adds a version. Open the item to choose which uses to update.
+
+On a prop with a different number of lights, choose whether to keep the lap time or the pace, and whether trails keep their length. For a look with several parts, choose what plays on each part. Studio fills in matching names only. If a saved sequence does not match the prop, choose **Fit to** in the sequence editor. That makes a copy.
+
+### Protect hidden strip
+
+In **Prop designer**, enter **Lights kept dark** for strip that must never show, such as a run behind the frame. Studio keeps those lights black under everything and blocks export if a receiver would light them.
+
 To try the wing design with music and a matching rehearsal ZIP, run `npm run samples -- --designer` in `frontend` and open **Prism Wings.lum** from `build/bin/rehearsal`.
 
 ### Receiver compatibility
 
 Studio writes **v5** for every show. Receiver 0.3.0 accepts only v5. Open older .lum projects and export them again. Rebuild older rehearsal ZIPs from their Project.lum files. The remote still reads the CUE1 trailer.
 
-Each effect supports up to 16 keys, with 1,024 keys per show including repeats. Each part uses one event per step per play, with 512 events for the entire show. Saved templates consume no events until placed.
+Each effect supports up to 16 keys, with 1,024 keys per show including repeats. Each part uses one event per step per play, with 512 events for the entire show. When a part changes look partway through a clip, every part of that clip uses another event. Saved templates consume no events until placed.
 
 ### Update and test a receiver
 
