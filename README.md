@@ -147,7 +147,7 @@ To try the wing design with music and a matching rehearsal ZIP, run `npm run sam
 
 Studio writes **v5** for every show. Receiver 0.3.0 accepts only v5. Open older .lum projects and export them again. Rebuild older rehearsal ZIPs from their Project.lum files. The remote still reads the CUE1 trailer.
 
-Each effect supports up to 16 keys, with 1,024 keys per show including repeats. Each part uses one event per step per play, with 512 events for the entire show. Saved templates consume no events until placed.
+Each effect supports up to 16 keys, with 1,024 keys per show including repeats. Each part uses one event per step per play, with 512 events for the entire show. When a part changes look partway through a clip, every part of that clip uses another event. Saved templates consume no events until placed.
 
 ### Update and test a receiver
 

@@ -50,3 +50,66 @@ export const clipSpan = (clip: Pick<Clip, 'start' | 'length'>, tm: TempoMap): Sp
 /** Every look under the layers of a step, including the ones that parts change to. */
 export const looksIn = (step: SequenceStep): Look[] =>
   step.segments ? step.segments.flatMap((p) => [p, ...(p.later ?? [])]) : [step];
+
+/** One picture of the whole strip, as a receiver stores it: every part with one shared start and end. */
+export interface StripGroup {
+  startMs: number;
+  endMs: number;
+  looks: Look[];
+}
+/** These look the same whenever they start. The random ones have no beat to lose. */
+const steady = new Set(['solid', 'alternate', 'rainbowHold', 'sparkle', 'fire', 'glitch']);
+const timeless = ({ effect, keys }: Look) => !keys && steady.has(effect);
+
+/**
+ * A receiver cannot change one part of a strip. It draws the first group in the
+ * file that is playing, and a group has one start. So each time a part changes, a
+ * further group repeats the whole strip. It keeps the start its moving parts
+ * already had, and the group before it hides it until the change.
+ *
+ * Returns groups in file order, or the names of two parts that need different starts.
+ */
+export function stripGroups(clip: Clip, span: Span, tm: TempoMap): { groups: StripGroup[]; clash?: string[] } {
+  const parts = clip.segments!.map((part) =>
+    partPhases(part, clip, span, tm).map((p) => ({
+      ...p,
+      name: part.name,
+      startMs: Math.round(p.startMs),
+      endMs: Math.round(p.endMs),
+    })),
+  );
+  const times = [...new Set(parts.flatMap((p) => p.flatMap((v) => [v.startMs, v.endMs])))].sort((a, b) => a - b);
+  const groups: (StripGroup & { from: number; to: number; names: string[] })[] = [];
+  for (let i = 1; i < times.length; i++) {
+    const from = times[i - 1]!,
+      to = times[i]!;
+    const now = parts.map((p) => p.find((v) => v.startMs <= from && v.endMs >= to)!);
+    let start: (typeof now)[number] | undefined, end: typeof start;
+    for (const phase of now) {
+      if (timeless(phase.look)) continue;
+      if (start && start.startMs !== phase.startMs) return { groups: [], clash: [start.name, phase.name] };
+      start ??= phase;
+      // Keys and wipes are spread over the whole look, so they need its end too.
+      if (!phase.look.keys && phase.look.effect !== 'wipe') continue;
+      if (end && end.endMs !== phase.endMs) return { groups: [], clash: [end.name, phase.name] };
+      end ??= phase;
+    }
+    groups.push({
+      from,
+      to,
+      startMs: start?.startMs ?? from,
+      endMs: end?.endMs ?? to,
+      looks: now.map((p) => p.look),
+      names: [start, end].flatMap((p) => (p ? [p.name] : [])),
+    });
+  }
+  // Whatever shows while a longer group is waiting has to come before it.
+  const order: typeof groups = [];
+  const waiting = [...groups];
+  while (waiting.length) {
+    const i = waiting.findIndex((g) => waiting.every((o) => o === g || o.to <= g.startMs || o.from >= g.endMs));
+    if (i < 0) return { groups: [], clash: [...new Set(waiting.flatMap((g) => g.names))].slice(0, 2) };
+    order.push(...waiting.splice(i, 1));
+  }
+  return { groups: order.map(({ startMs, endMs, looks }) => ({ startMs, endMs, looks })) };
+}

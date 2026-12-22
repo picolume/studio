@@ -5,7 +5,7 @@ import { CUSTOM, effectName } from './customEffect';
 import { EFFECTS } from './effects';
 import { activeLayers, blendNames, countLights, formatLights, lookName } from './layers';
 import { positionAt } from './drill';
-import { looksIn, partPhases } from './parts';
+import { looksIn, stripGroups } from './parts';
 import { isSweepDirection, bandOf, bandColor, FIELD_WIPE_BANDS } from './spatial';
 import { tempoMapOf, type TempoMap } from './tempo';
 import { unresolvedPlan } from './plans';
@@ -278,20 +278,25 @@ export function compileShow(show: Show): CompileResult {
       }
       if (clip.segments) {
         const whole = { startMs: tm.beatToMs(clip.start), endMs: tm.beatToMs(end) };
-        let offset = 0;
-        for (const part of clip.segments) {
-          for (const { look, startMs, endMs } of partPhases(part, clip, whole, tm)) {
-            const start = Math.round(startMs),
-              durationMs = Math.round(endMs) - start;
-            if (durationMs > 0)
-              events.push({
-                startMs: start,
-                durationMs,
-                ...baseEvent({ ...clip, ...look }, props),
-                range: { offset, count: part.leds },
-              });
-          }
-          offset += part.leds;
+        const { groups, clash } = stripGroups(clip, whole, tm);
+        if (clash)
+          diagnostics.push({
+            severity: 'error',
+            code: 'part-clocks',
+            clipIds: [clip.id],
+            message: `${clash.length > 1 ? `“${clash[0]}” and “${clash[1]}”` : 'Parts'} on ${track.name} change at different times in one clip while both keep moving. Receivers would restart one of them. Line up those changes in Part timing, or make one of the looks steady.`,
+          });
+        for (const { startMs, endMs, looks } of groups) {
+          let offset = 0;
+          clip.segments.forEach(({ leds }, i) => {
+            events.push({
+              startMs,
+              durationMs: endMs - startMs,
+              ...baseEvent({ ...clip, keys: undefined, ...looks[i]! }, props),
+              range: { offset, count: leds },
+            });
+            offset += leds;
+          });
         }
       } else if (def?.kind === 'native') {
         const s = span(tm, clip.start, end);

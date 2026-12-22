@@ -1,9 +1,11 @@
 import { applyPatches, enablePatches, produce, produceWithPatches } from 'immer';
 import { describe, expect, it } from 'vitest';
-import { compileShow } from './compile';
+import { presetKeys } from './animation';
+import { lightingDifferences, showBinary } from './binary';
+import { compileShow, exportReadiness } from './compile';
 import { sameLook } from './looks';
 import { minuteShow } from './minute.fixture';
-import type { Show } from './model';
+import type { Show, StripSegment } from './model';
 import { clockOf, holdHits } from './music';
 import {
   addChange,
@@ -20,7 +22,7 @@ import {
   twins,
   type PhaseRef,
 } from './partTiming';
-import { stripScene } from './render';
+import { buildFrameContext, evalClip, propScene, stripScene } from './render';
 import { parseShow, serializeShow } from './schema';
 import { clearSpan } from './sequences';
 import { tempoMapOf } from './tempo';
@@ -114,24 +116,126 @@ it('saves later looks in format 3, which older releases refuse to open', () => {
   expect(parseShow(saved)).toEqual(plain);
   expect(parseShow(serializeShow(show)).clips).toEqual(show.clips);
 });
-it('gives receivers one event for each look', () => {
-  const plain = produce(show, (d) => {
-    d.clips = [d.clips[1]!];
-    const clip = d.clips[0]!;
-    delete clip.blend;
-    for (const part of clip.segments!) {
-      delete part.custom;
-      const color = part.name.endsWith('routing') ? '#000000' : '#112233';
-      Object.assign(part, { effect: 'solid', params: { color } });
-    }
+describe('later looks on a receiver', () => {
+  const tm = tempoMapOf(show.tempo);
+  const second = (value: number) => ({ value, unit: 'seconds' as const });
+  const solid = (color: string) => ({ effect: 'solid', params: { color } });
+  const meteor = (reverse: boolean) => ({
+    effect: 'meteor',
+    params: { color: '#00ff00', speed: 0.3, width: 0.2, reverse },
   });
-  const result = compileShow(plain);
-  expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-  const events = result.wire.events.filter((e) => e.range?.offset === 0);
-  expect(events.map((e) => [e.startMs, e.durationMs])).toEqual([
-    [275000, 3400],
-    [278400, 6600],
-  ]);
+  const breathe = { effect: 'breathe', params: { color: '#7800dc', speed: 0.9 } };
+  type Part = Omit<StripSegment, 'name' | 'leds'>;
+  const strip = (leg: Part, shield: Part, eye: Part) =>
+    produce(show, (d) => {
+      delete d.profiles[0]!.dark;
+      d.clips = [
+        { id: 'one', trackId: track, start: 275, length: 10, effect: 'segments', params: {}, segments: [] },
+      ];
+      d.clips[0]!.segments = [
+        { name: 'Leg', leds: 50, ...leg },
+        { name: 'Shield', leds: 94, ...shield },
+        { name: 'Eye', leds: 20, ...eye },
+      ];
+    });
+  /** Plays a file the way the firmware does: the first group that is running, from its own start. */
+  function receiver({ wire }: ReturnType<typeof compileShow>, ms: number) {
+    const at = wire.events.findIndex((e) => ms >= e.startMs && ms < e.startMs + e.durationMs);
+    if (at < 0) return null;
+    const out: number[][] = [];
+    for (let i = at; out.length < 164; i++) {
+      const e = wire.events[i]!;
+      const clip = {
+        id: '',
+        trackId: '',
+        start: 0,
+        length: 1,
+        effect: e.effect,
+        params: { ...e },
+        keys: e.keys,
+      } as never;
+      for (let led = 0; led < e.range!.count; led++)
+        out.push(
+          evalClip(clip, { startMs: e.startMs, endMs: e.startMs + e.durationMs }, tm, ms, led, e.range!.count, 0, {
+            x: 0,
+            y: 0,
+          }),
+        );
+    }
+    return out;
+  }
+  function agrees(made: Show) {
+    const result = compileShow(made);
+    expect(exportReadiness(result).canExport).toBe(true);
+    expect(lightingDifferences(result.wire, showBinary(result.wire))).toEqual([]);
+    const context = buildFrameContext(made, tm, 0);
+    for (let ms = 274990; ms < 285010; ms += 10) {
+      context.tMs = ms;
+      const scene = propScene(context, 0)!;
+      const plays = receiver(result, ms) ?? Array.from({ length: 164 }, () => [0, 0, 0]);
+      expect(plays, 'at ' + ms).toEqual(plays.map((_, led) => scene.color(led)));
+    }
+    return result;
+  }
+  it('settles one part without restarting the parts that keep moving', () => {
+    const made = strip(
+      { ...meteor(false), later: [{ at: second(3.4), ...solid('#00c800') }] },
+      meteor(true),
+      breathe,
+    );
+    const { wire } = agrees(made);
+    // The second group starts with the clip, so the shield and eye keep their place. The first hides it.
+    expect(wire.events.map((e) => [e.startMs, e.durationMs, e.range!.offset])).toEqual([
+      [275000, 3400, 0],
+      [275000, 3400, 50],
+      [275000, 3400, 144],
+      [275000, 10000, 0],
+      [275000, 10000, 50],
+      [275000, 10000, 144],
+    ]);
+  });
+  it('starts a moving look at its own time over steady parts', () => {
+    agrees(
+      strip(
+        { ...solid('#00ff00'), later: [{ at: second(2), ...meteor(false) }] },
+        solid('#123456'),
+        solid('#7800dc'),
+      ),
+    );
+    agrees(
+      strip(
+        {
+          ...solid('#00ff00'),
+          later: [
+            { at: second(2), ...meteor(false) },
+            { at: second(6), ...solid('#ffffff') },
+          ],
+        },
+        { ...solid('#123456'), later: [{ at: second(8), ...solid('#654321') }] },
+        { ...breathe, later: [{ at: second(2), ...solid('#7800dc') }] },
+      ),
+    );
+  });
+  it('refuses parts that would need two starts at once, and names them', () => {
+    const made = strip(
+      { ...solid('#00ff00'), later: [{ at: second(2), ...meteor(false) }] },
+      solid('#123456'),
+      breathe,
+    );
+    const result = compileShow(made);
+    expect(exportReadiness(result).canExport).toBe(false);
+    expect(result.diagnostics[0]).toMatchObject({ code: 'part-clocks', clipIds: ['one'] });
+    expect(result.diagnostics[0]!.message).toContain('“Leg” and “Eye”');
+    // Keys are spread over the whole look, so a change elsewhere would cut them short.
+    const keyed = { ...solid('#7800dc'), keys: presetKeys({ ...solid('#7800dc'), length: 10 }, 'Swell') };
+    const cut = strip(
+      { ...solid('#00ff00'), later: [{ at: second(2), ...solid('#ff0000') }] },
+      solid('#123456'),
+      keyed,
+    );
+    expect(compileShow(cut).diagnostics[0]!.code).toBe('part-clocks');
+    agrees(strip(solid('#00ff00'), solid('#123456'), keyed));
+  });
 });
 
 describe('editing', () => {
