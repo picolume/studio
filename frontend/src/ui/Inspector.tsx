@@ -4,6 +4,7 @@ import {
   Sparkles,
   Trash2,
   Copy,
+  GitCompare,
   ChevronDown,
   ArrowUp,
   ArrowDown,
@@ -35,7 +36,7 @@ import { targetProfile } from '../core/sequenceStart';
 import { EffectDesigner } from './EffectDesigner';
 import { Glyph } from './Timeline';
 import { openRoster } from './RosterEditor';
-import { buildFrameContext, evalClip, propScene } from '../core/render';
+import { buildFrameContext, evalClip, litPerformers, propScene } from '../core/render';
 import { TempoMap, tempoMapOf } from '../core/tempo';
 
 const previewTempo = new TempoMap([{ startBeat: 0, bpm: 120, beatsPerMeasure: 4 }]);
@@ -171,8 +172,7 @@ function OneLight({ track }: { track: Track }) {
   const show = useEditor((s) => s.show);
   const ms = useEditor((s) => (open ? s.playheadMs : 0));
   const view = useSpace((s) => s.layerView);
-  const members = show.groups.find((g) => g.id === track.groupId)?.performerIds ?? [];
-  const people = show.performers.filter((p) => members.includes(p.id) && p.propId != null && p.profileId);
+  const people = litPerformers(show, track.groupId);
   const performer = people.find((p) => p.id === person) ?? people[0];
   const scene =
     open && performer
@@ -294,6 +294,15 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
           </div>
         )}
         <Art clip={c} />
+        <button
+          className="soft wide"
+          disabled={!litPerformers(show, t.groupId).length}
+          title="Try other looks for this passage without changing the show"
+          onClick={() => space({ compare: { clipId: c.id, part: c.segments?.[part]!.name ?? null } })}
+        >
+          <GitCompare />
+          Compare looks{c.segments ? ' for ' + c.segments[part]!.name : ''}
+        </button>
         {t.lock && (
           <button className="soft" onClick={() => select([], t.id)}>
             <Lock />

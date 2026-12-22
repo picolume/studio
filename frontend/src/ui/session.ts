@@ -7,6 +7,7 @@ import { placeSet, type Shape } from '../core/studio';
 import { positionAt } from '../core/drill';
 import type { Clip } from '../core/model';
 import { laterPiece } from '../core/layers';
+import type { LookTarget } from '../core/looks';
 import type { LayerView } from '../core/render';
 
 export const modes = ['Sequence', 'Formation', 'Rehearse'] as const;
@@ -36,6 +37,8 @@ interface Workspace {
   selected: string[];
   /** Layers hidden while somebody works. Never saved or exported. */
   layerView?: LayerView | null;
+  /** The clip part whose looks are being compared. */
+  compare?: LookTarget | null;
   newDrillSet?: boolean;
   exactFormationBeat?: number;
   onDiscard?: () => void;

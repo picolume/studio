@@ -26,7 +26,10 @@ export const toHex = (rgb: readonly number[]): Hex =>
 const turn = (stops: ColorStop[]) => 100 + (stops.length > 1 ? 100 / (stops.length - 1) : 0);
 
 /** The color at a percentage of the pattern. A looping pattern runs past 100 to return to its start. */
-export function paletteAt({ stops, softness, loop }: CustomEffect['color'], at: number): RGB {
+export function paletteAt(
+  { stops, softness, loop }: Pick<CustomEffect['color'], 'stops' | 'softness' | 'loop'>,
+  at: number,
+): RGB {
   const first = stops[0]!,
     last = stops.at(-1)!;
   if (stops.length === 1) return channels(first.color);
@@ -51,6 +54,14 @@ export function paletteAt({ stops, softness, loop }: CustomEffect['color'], at: 
   const x = channels(a.color),
     y = channels(b.color);
   return [0, 1, 2].map((i) => x[i]! + (y[i]! - x[i]!) * mix) as RGB;
+}
+
+/** How soft the edges are at this moment. */
+export function edgeSoftness({ softness, soften }: CustomEffect['color'], { ms, beats }: EffectMoment) {
+  if (!soften) return softness;
+  const since = (soften.unit === 'counts' ? beats : ms / 1000) - soften.at;
+  const k = since <= 0 ? 0 : soften.for ? Math.min(1, since / soften.for) : 1;
+  return softness + (soften.to - softness) * k;
 }
 
 const heightCache = new WeakMap<PropDesign, Map<string, (number | null)[] | null>>();
@@ -152,7 +163,10 @@ export function sampleCustom(
     const size = c.along === 'path' ? (c.size ?? count) : count;
     at = (mod(led - passed * size, size) / Math.max(1, c.loop ? size : size - 1)) * whole;
   }
-  const color = paletteAt(c.along === 'head' ? { ...c, loop: false } : c, at);
+  const color = paletteAt(
+    { stops: c.stops, softness: edgeSoftness(c, moment), loop: c.loop && c.along !== 'head' },
+    at,
+  );
   const motion = m ? trailLevel(m, behind) : 255;
   const wave = b.clock ? (1 - Math.cos(turns(b.clock, moment) * 2 * Math.PI)) / 2 : 1;
   const brightness = b.low + (b.high - b.low) * wave;
@@ -215,6 +229,20 @@ export const customStarts = {
     motion: null,
     brightness: full,
   }),
+  'Rising light': (color) => {
+    const base = toHex(channels(color).map((v) => v * 0.2));
+    return {
+      // The first and last colors meet at the crest, which starts at the bottom.
+      color: {
+        ...still,
+        along: 'height',
+        stops: [stop(0, '#ffffff', 'Crest'), stop(15, base), stop(80, base), stop(100, '#ffffff', 'Crest')],
+        clock: { value: 4, unit: 'counts' },
+      },
+      motion: null,
+      brightness: full,
+    };
+  },
   'Slow pulse': (color) => ({
     color: { ...still, stops: [stop(0, color)], along: 'path' },
     motion: null,
@@ -262,7 +290,17 @@ function facts({ color: c, motion: m, brightness: b, follows }: CustomEffect): R
   return {
     Colors: c.stops.map((s) => (s.name || s.color.toUpperCase()) + ' ' + s.color + ' at ' + s.at + '%').join(', '),
     'Color placement': alongNames[c.along],
-    'Color edges': c.softness + '% soft',
+    'Color edges':
+      c.softness +
+      '% soft' +
+      (c.soften
+        ? ', then ' +
+          c.soften.to +
+          '% after ' +
+          describeClock({ value: c.soften.at, unit: c.soften.unit }) +
+          ', over ' +
+          describeClock({ value: c.soften.for, unit: c.soften.unit })
+        : ''),
     'Pattern length': c.along !== 'path' || c.size === null ? 'whole part' : plural(c.size, 'light'),
     'Last color': c.along === 'head' || !c.loop ? 'stops' : 'returns to the first',
     'Color timing':

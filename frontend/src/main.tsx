@@ -40,6 +40,7 @@ import { Stage } from './ui/Stage';
 import { Inspector } from './ui/Inspector';
 import { PropDesigner, openDesigner } from './ui/PropDesigner';
 import { AssignmentReview } from './ui/AssignmentReview';
+import { CompareLooks } from './ui/CompareLooks';
 import { Timeline, Transport } from './ui/Timeline';
 import { FormationPanel, Rehearsal } from './ui/Modes';
 import { Dialogs } from './ui/Dialogs';
@@ -433,6 +434,7 @@ function App() {
       <RosterEditor />
       <PropDesigner />
       <AssignmentReview />
+      <CompareLooks api={getBackend().assistant} />
       <Notifications />
     </div>
   );

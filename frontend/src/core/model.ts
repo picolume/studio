@@ -271,6 +271,8 @@ export interface CustomEffect {
     along: 'path' | 'height' | 'time' | 'head';
     /** 0 switches halfway between two stops. 100 blends the whole way. */
     softness: number;
+    /** Moves softness to another value while the effect plays. Both times are measured on its clock. */
+    soften?: { to: number; at: number; for: number; unit: EffectClock['unit'] };
     /** Lights in one pattern along a path. Null covers the path once. */
     size: number | null;
     /** The last color leads back to the first. */

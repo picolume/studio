@@ -17,7 +17,7 @@ const label = z.string().trim().min(1).max(80);
 const ref = z.string().min(1).max(160);
 const beat = z.number().finite().min(0).max(100000);
 const hex = z.string().regex(/^#[0-9a-f]{6}$/i);
-const light = z
+export const light = z
   .object({
     effect: z
       .string()
@@ -114,7 +114,7 @@ function find<T extends { id: string; name?: string; label?: string }>(items: T[
   if (matches.length !== 1) throw Error('Unknown or ambiguous reference “' + key + '”. Use its ID.');
   return matches[0]!;
 }
-function effectStep(input: z.infer<typeof light>, length: number): SequenceStep {
+export function effectStep(input: z.infer<typeof light>, length: number): SequenceStep {
   const { effect, animation, keys, ...params } = input;
   const def = EFFECTS[effect]!;
   for (const key of Object.keys(params))

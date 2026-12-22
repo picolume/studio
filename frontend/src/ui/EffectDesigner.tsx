@@ -377,6 +377,65 @@ export function EffectDesigner({
               />
             </div>
           )}
+          {c.stops.length > 1 && (
+            <Choice
+              label="Edges over time"
+              value={c.soften ? 'change' : 'same'}
+              options={[
+                ['same', 'Stay the same'],
+                ['change', 'Change while it plays'],
+              ]}
+              change={(v) =>
+                color({
+                  soften:
+                    v === 'change' ? { to: c.softness < 50 ? 100 : 0, at: 2, for: 1, unit: 'seconds' } : undefined,
+                })
+              }
+            />
+          )}
+          {c.stops.length > 1 && c.soften && (
+            <>
+              <div>
+                Softness after
+                <Num
+                  label="Softness after"
+                  unit="%"
+                  max={100}
+                  value={c.soften.to}
+                  onValue={(to) => color({ soften: { ...c.soften!, to } })}
+                />
+              </div>
+              <div>
+                Starts changing at
+                <Num
+                  label="Edges start changing at"
+                  step={0.05}
+                  max={100000}
+                  value={c.soften.at}
+                  onValue={(at) => color({ soften: { ...c.soften!, at } })}
+                />
+              </div>
+              <div>
+                Change takes
+                <Num
+                  label="Edge change takes"
+                  step={0.05}
+                  max={100000}
+                  value={c.soften.for}
+                  onValue={(v) => color({ soften: { ...c.soften!, for: v } })}
+                />
+              </div>
+              <Choice
+                label="Measured in"
+                value={c.soften.unit}
+                options={[
+                  ['seconds', 'seconds'],
+                  ['counts', 'counts'],
+                ]}
+                change={(unit) => color({ soften: { ...c.soften!, unit } })}
+              />
+            </>
+          )}
           {c.stops.length > 1 && c.along !== 'head' && (
             <Choice
               label="After the last color"
@@ -570,7 +629,7 @@ export function EffectDesigner({
         </div>
         <small>This scales the whole part. The hardware limit is separate and still applies last.</small>
       </Group>
-      {(m || c.clock || b.clock) && (
+      {(m || c.clock || b.clock || c.soften) && (
         <Group title="Clock">
           <Choice
             label="Movement starts with"

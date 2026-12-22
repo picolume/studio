@@ -4,7 +4,7 @@
 
 **First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
 
-**1A through 1D and 2A through 2D are implemented locally, including the phase 2 failure drill. 3A and 3B are implemented as Studio previews. Nothing from phase 2 has been checked on a real prop. The 1D, 3A and 3B volunteer trials are pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+**1A through 1D and 2A through 2D are implemented locally, including the phase 2 failure drill. 3A, 3B and 3C are implemented as Studio previews. Nothing from phase 2 has been checked on a real prop. The 1D, 3A, 3B and 3C volunteer trials are pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
 
 ## Delivery sequence
 
@@ -109,13 +109,21 @@ Studio now compares the show before and after any hardware change. **Review hard
 
 **3A scope.** A custom effect is a choice beside the receiver effects, on a whole strip or one named part. Color, motion and brightness are stored separately. Every value is computed from the time since the clip started, so a direct seek and continuous playback agree. Its lap can follow seconds or counts. Colors by height use the drawn light positions and follow the path, with a notice, when nobody has drawn them.
 
-Receiver 0.3.0 cannot play these looks, so the compiler reports each one by name and blocks export. It never substitutes a native effect. A show with a custom effect is saved as format 3, which released Studio versions refuse. Format 3 development builds made before 3A do not know this effect and should not be used to resave such a show. Still open are layers and transitions in 3B, edges that soften during a clip for the 3C revision, and saving an effect or palette on its own in 3D. Splitting a clip or starting a new step restarts its motion, as it does for receiver effects. See [how to verify 3A](#verify-milestone-3a).
+Receiver 0.3.0 cannot play these looks, so the compiler reports each one by name and blocks export. It never substitutes a native effect. A show with a custom effect is saved as format 3, which released Studio versions refuse. Format 3 development builds made before 3A do not know this effect and should not be used to resave such a show. Still open are layers and transitions in 3B, edges that soften during a clip in 3C, and saving an effect or palette on its own in 3D. Splitting a clip or starting a new step restarts its motion, as it does for receiver effects. See [how to verify 3A](#verify-milestone-3a).
 
 **3B scope.** A clip or step can carry layers and an entry blend, over the whole prop and all of its parts. A layer has its own lights, look, timing and rule: replace, mix, scale brightness or add light. Its lights are listed in travel order, so 50–34 climbs the back of the leg. A blend takes over from whatever played just before on the same track, or from a lower track when there was nothing. The outgoing look keeps moving past its own end, or holds its last frame. An effect can also run from the start of the show, so splitting a clip no longer has to restart it.
 
 A hardware profile can list lights that stay dark. They are applied last, after every track, layer and blend. A profile made from a plan starts with that plan's dark runs. Receivers cannot mask lights, so export stops if a clip would light one. Splitting a clip, trimming its start or replacing part of it keeps timed layers on the same moment of the music.
 
 The field and the light inspector use one calculation. Layers and blends block export, and a show with either one, or with dark lights, is saved as format 3. Format 3 development builds made before 3B drop these fields and should not be used to resave such a show. Layer locks, holding only color or brightness, and a blend out into a gap are not included. End on a Solid black clip with a crossfade to fade out. See [how to verify 3B](#verify-milestone-3b).
+
+**3C scope.** A comparison belongs to one part of one placed clip, or to the whole strip when the clip has no parts. An option holds only that part's look. The other parts, timing, layers, blends and hardware limit come from the show, so an option cannot change them. The look in the show is always the first card. Up to eight options sit beside it as A, B, C, and a revision of B is B2. Revising always adds an option.
+
+The passage starts two seconds before the previous clip when that clip began within ten seconds, and ends when the next clip's blend does. It can be changed. All cards draw from one clock and one recording. One light can be explained in any option. Each option is compiled in a copy of the whole show. It is labeled as fitting the receiver, preview only or not fitting, with event and key totals. A preview-only clip is left out of the totals, and the label says so. Nothing is labeled as observed on a prop.
+
+A custom effect can now change how soft its color edges are while it plays. A show that uses this is saved as format 3, and earlier format 3 development builds refuse it.
+
+In the desktop app, an assistant can draft up to three looks at a time, including custom effects. Studio checks each reply strictly, refuses it whole if any look is invalid, and only adds options. The request contains the part's looks, its light count, its timing and music levels. Options stay in memory until the show is closed. Saving them belongs to 3D. Comparing layers, blends, several clips or saved sequence steps is not included. See [how to verify 3C](#verify-milestone-3c).
 
 **Release decision.** Permit design previews for unsupported effects with a visible limitation. Export only validated output. An accepted approximation retains its original draft and lists visible differences for the next volunteer.
 
@@ -247,3 +255,19 @@ The [effect tests](../frontend/src/core/customEffect.test.ts) compare both trail
 8. Ask a volunteer to explain light 83 during the transition and to add and remove the accent. This step is still open.
 
 The [layer tests](../frontend/src/core/layers.test.ts) compare eight lights at 5:15.500 and 5:16 with colors recorded from the historical program, within two levels of 255 for its rounding. They also check seeking in any order, protected lights, every rule, tempo changes, saved files and blocked export. The [editor tests](../frontend/src/ui/effectDesigner.test.ts) click the real controls.
+
+## Verify milestone 3C
+
+1. Start from the 5:10 hit, 5:15 drive and 5:35 change used [for 3B](#verify-milestone-3b), with a three-second crossfade into the last one. Add the recording if you have it.
+2. Select the drive clip and the Shield part, then choose **Compare looks for Shield**. The passage should be 308 to 338 seconds.
+3. Add a copy of the look in the show, **Soft ribbon** and **Rising light**. They become A, B and C. Each card should say **Preview only** and show the same time.
+4. Play, and switch between all of them and between Prop, Field and Lights. The music should never restart or skip. The hit before 5:15, the eye, the leg and the dark lights should look the same in every option.
+5. Select B and choose **Revise**. In B2, take **Color edges** from A. Set **Edges over time** to change to 100% at 2 seconds, taking 1 second. Set the trail to 4. The list should show only the edges and the trail. B should not change, and the lap should still take 4.34 seconds.
+6. Add **Meteor**. Read the reasons on its card. The pulse and the crossfades in this clip still only preview, so it cannot fit until those change. On a clip without them, Meteor should say **Fits the receiver** and count its events.
+7. Watch 5:35 to 5:38 in B2. Its shield should fade out under the gold eye.
+8. Discard C and bring it back. Close the window and open it again. The options should still be there.
+9. Choose **Use B2**, then undo once. The show should match the original exactly.
+10. In the desktop app, ask for a shorter tail on B. The reply should add a new option and leave B alone.
+11. Ask a volunteer to choose one of the looks and explain what they heard that influenced the choice. This step is still open.
+
+The [comparison tests](../frontend/src/core/looks.test.ts) check that only lights 78 to 139 change between 5:15 and 5:38, that revisions leave their source alone, and that invalid assistant looks are refused. The [window tests](../frontend/src/ui/compareLooks.test.ts) switch looks and views during playback and confirm that the recording starts once.

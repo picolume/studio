@@ -127,9 +127,11 @@ Use the [direction walkthrough](ANIMATION-PARTS.md) to test motion on the same g
 
 Compare [three options at the same point in the music](EFFECTS-DESIGNER.md). Check the draft, saved item and receiver result separately.
 
-Milestone 3A covers color stops along a path, height, time or the moving head from G56, and the separate head, trail, background, wrap and brightness controls from G57. Both only preview in Studio. Saved palettes and edges that soften during a clip remain open.
+Milestone 3A covers color stops along a path, height, time or the moving head from G56, and the separate head, trail, background, wrap and brightness controls from G57. Both only preview in Studio. Saved palettes remain open.
 
 Milestone 3B covers ordered layers, combination rules, isolation, protected lights and the output inspector from G58, and evolving or held crossfades from G59. They preview in Studio only. Layer locks and holding only color or only brightness remain open.
+
+Milestone 3C covers the shared comparison and revisions from G55, edges that change during a clip from G56, and support and totals at selection time from G61. Options are not saved with the show. Suggesting a less costly version of a look and recording a check on a real prop remain open.
 
 | ID · Kind | Where current support ends | Candidate addition | How to decide whether it helps |
 |---|---|---|---|

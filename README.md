@@ -118,6 +118,14 @@ Select a clip or sequence step. Under **Layers**, choose **Add layer** and enter
 
 Set **Starts with** to **Crossfade** or **Fade through black** to blend in from the look before, which can keep moving or hold its last frame. **Explain a light** shows every look, layer and blend behind one light at the playhead. Like custom effects, layers and blends preview in Studio and block export.
 
+### Compare looks
+
+Select a clip, choose a part and choose **Compare looks**. Studio sets the passage to include the approach and the ending. Add up to eight looks, press play and switch between them. They share one clock, so the music never starts over. Each look shows whether a receiver can play it and what the whole show would cost.
+
+**Revise** copies B to B2 and leaves B alone. **Take one detail from** borrows one thing, such as color edges, from another look. **Use** puts a look in the show in one undo step and keeps the one it replaced as an option. Only the chosen part's look changes. Options last until you close the show and are not saved with it. In the desktop app you can also ask your AI provider for looks. Its replies are only added as new options.
+
+### Protect hidden strip
+
 In **Prop designer**, enter **Lights kept dark** for strip that must never show, such as a run behind the frame. Studio keeps those lights black under everything and blocks export if a receiver would light them.
 
 To try the wing design with music and a matching rehearsal ZIP, run `npm run samples -- --designer` in `frontend` and open **Prism Wings.lum** from `build/bin/rehearsal`.

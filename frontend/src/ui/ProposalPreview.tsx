@@ -1,15 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Pause, Play, Repeat } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { Show } from '../core/model';
 import type { Proposal } from '../core/proposals';
 import { formatTime, tempoMapOf } from '../core/tempo';
-import { startClock, useAudio } from '../state/audio';
-import { setPlaying } from '../state/commands';
 import { useEditor } from '../state/store';
-import { Btn } from './kit';
+import { PassageControls, passageRange, usePassage } from './Passage';
 import { useSpace } from './session';
 import { render, scenery, type Camera } from './stadium';
-import './proposal.css';
 
 interface Props {
   base: Show;
@@ -33,38 +29,20 @@ function initialRange({ base, proposal, endBeat }: Props) {
     : endBeat !== undefined
       ? draft.beatToMs(endBeat)
       : Math.max(duration(base), duration(proposal.show));
-  return { from: String(Math.floor(start) / 1000), to: String(Math.ceil(end) / 1000) };
+  return passageRange(start, end);
 }
 
 export function ProposalPreview(props: Props) {
   const { base, proposal, finishBeat } = props;
   const [version, choose] = useState<'Original' | 'Draft'>('Draft');
   const show = version === 'Draft' ? proposal.show : base;
-  const tempo = tempoMapOf(show.tempo);
   const cv = useRef<HTMLCanvasElement>(null);
   const [camera, view] = useState<Camera>(() => useSpace.getState().camera);
-  const [{ from, to }, selectRange] = useState(() => initialRange(props));
-  const start = Math.round(+from * 1000);
-  const end = Math.round(+to * 1000);
-  const limit = Math.ceil(Math.max(duration(base), duration(proposal.show)));
-  const valid = from !== '' && +from >= 0 && start < end && end <= limit;
-  const finish = finishBeat === undefined ? undefined : tempoMapOf(proposal.show.tempo).beatToMs(finishBeat);
-  const [ms, setMs] = useState(start);
-  const [loop, repeat] = useState(true);
-  const [playing, play] = useState(false);
   const stale = useEditor((s) => s.show !== base || s.committedShow !== base);
-  const editorPlaying = useEditor((s) => s.playing);
-  const { status, muted, volume, peaks } = useAudio();
-  const offset = base.audio?.offsetMs ?? 0;
-  const hasMusic = status === 'ready' && peaks && end + offset > 0 && start + offset < peaks.durationMs;
-  let sound = 'Silent preview';
-  if (status === 'loading') sound = 'Loading music…';
-  if (hasMusic) sound = muted || volume === 0 ? 'Silent preview · muted' : 'With music';
-
-  function pauseAt(position: number) {
-    play(false);
-    setMs(position);
-  }
+  const limit = Math.ceil(Math.max(duration(base), duration(proposal.show)));
+  const passage = usePassage(base.audio, () => initialRange(props), limit, stale);
+  const { ms, start, end, valid } = passage;
+  const finish = finishBeat === undefined ? undefined : tempoMapOf(proposal.show.tempo).beatToMs(finishBeat);
 
   useLayoutEffect(() => {
     const canvas = cv.current;
@@ -77,29 +55,6 @@ export function ProposalPreview(props: Props) {
     scenery(ctx, lens);
     render(ctx, lens, show, ms, false, [], false, true);
   }, [ms, show, camera, stale]);
-
-  // A version or camera switch only repaints the current sample. In particular,
-  // a tempo edit in a draft must never seek the shared recording.
-  useEffect(() => {
-    if (!playing) return;
-    if (stale || editorPlaying || !valid) {
-      play(false);
-      return;
-    }
-    const clock = startClock(ms, { startMs: start, endMs: end, loop });
-    let frame = 0;
-    function tick() {
-      const pos = clock.now();
-      setMs(pos);
-      if (pos >= end) play(false);
-      else frame = requestAnimationFrame(tick);
-    }
-    frame = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(frame);
-      clock.stop();
-    };
-  }, [playing, start, end, loop, status, stale, editorPlaying, valid]);
 
   if (stale) return <p role="alert">The project changed. Close this review and start a new draft.</p>;
   return (
@@ -117,7 +72,7 @@ export function ProposalPreview(props: Props) {
             </button>
           ))}
         </div>
-        <small role="status">{sound}</small>
+        <small role="status">{passage.sound}</small>
         <select aria-label="Preview camera" value={camera} onChange={(e) => view(e.target.value as Camera)}>
           {['Overhead', 'Stadium', 'Strips'].map((c) => (
             <option key={c}>{c}</option>
@@ -125,78 +80,17 @@ export function ProposalPreview(props: Props) {
         </select>
       </div>
       <canvas className="proposalCanvas" ref={cv} width="780" height="380" aria-label={version + ' show'} />
-      <div className="inline proposalTransport">
-        <Btn
-          title={playing ? 'Pause preview' : 'Play preview'}
-          disabled={!valid}
-          onClick={() => {
-            if (!playing) {
-              if (editorPlaying) setPlaying(false);
-              if (ms >= end || ms < start) setMs(start);
-            }
-            play(!playing);
-          }}
-        >
-          {playing ? <Pause /> : <Play />}
-        </Btn>
-        <button
-          title="Loop preview"
-          aria-label="Loop preview"
-          aria-pressed={loop}
-          className={loop ? 'active' : ''}
-          onClick={() => repeat(!loop)}
-        >
-          <Repeat /> Loop
-        </button>
-        <input
-          aria-label="Preview time"
-          aria-valuetext={formatTime(ms)}
-          type="range"
-          disabled={!valid}
-          min={valid ? start : 0}
-          max={valid ? end : limit}
-          value={ms}
-          step="1"
-          onChange={(e) => pauseAt(+e.target.value)}
-        />
-        <small>
-          {formatTime(ms)} · Beat {+tempo.msToBeat(ms).toFixed(2)}
-        </small>
-      </div>
-      <div className="inline proposalRange">
-        {(['From', 'To'] as const).map((label) => (
-          <label key={label}>
-            {label} (s)
-            <input
-              type="number"
-              min={0}
-              max={limit / 1000}
-              step="any"
-              aria-invalid={!valid}
-              value={label === 'From' ? from : to}
-              onChange={(e) => {
-                const range = label === 'From' ? { from: e.target.value, to } : { from, to: e.target.value };
-                selectRange(range);
-                pauseAt(Math.max(0, Math.min(limit, Math.round(+range.from * 1000))));
-              }}
-            />
-          </label>
-        ))}
+      <PassageControls passage={passage} detail={'Beat ' + +tempoMapOf(show.tempo).msToBeat(ms).toFixed(2)}>
         {finish !== undefined && (
           <button
             className="soft"
             disabled={!valid || finish < start || finish > end}
-            onClick={() => pauseAt(finish)}
+            onClick={() => passage.pauseAt(finish)}
           >
             Pause at {formatTime(finish)}
           </button>
         )}
-      </div>
-      {!valid && (
-        <p className="error" role="alert">
-          Choose a start before the end, within 0–{limit / 1000} seconds.
-        </p>
-      )}
+      </PassageControls>
     </div>
   );
 }

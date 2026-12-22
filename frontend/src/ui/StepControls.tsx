@@ -52,6 +52,9 @@ export function StepControls({
               update({ ...step, effect, params: next, keys: undefined, custom: undefined });
             }}
           >
+            {!effects.some((d) => d.id === step.effect) && (
+              <option value={step.effect}>{EFFECTS[step.effect]!.name}</option>
+            )}
             {effects.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
@@ -130,7 +133,9 @@ export function StepControls({
           change={(custom) => update({ ...step, custom })}
         />
       ) : (
-        <Keyframes step={step} onSeek={onSeek} change={(keys) => update({ ...step, keys })} />
+        EFFECTS[step.effect]!.kind === 'native' && (
+          <Keyframes step={step} onSeek={onSeek} change={(keys) => update({ ...step, keys })} />
+        )
       )}
       {!params.length && !step.custom && <p>{EFFECTS[step.effect]!.description}</p>}
     </div>

@@ -463,6 +463,12 @@ const lanesOf = (ctx: FrameContext, performerId: Id) =>
     .filter((t) => ctx.audible.has(t.id) && ctx.groupMembers.get(t.groupId)?.has(performerId))
     .map((t) => ctx.clipsByTrack.get(t.id)!);
 
+/** Everyone in a group whose prop can show something. */
+export function litPerformers(show: Show, groupId: Id) {
+  const members = new Set(show.groups.find((g) => g.id === groupId)?.performerIds);
+  return show.performers.filter((p) => members.has(p.id) && p.propId != null && p.profileId);
+}
+
 /** Null when the performer has no prop or profile. */
 export function propScene(ctx: FrameContext, performerIndex: number): PropScene | null {
   const perf = ctx.show.performers[performerIndex]!;

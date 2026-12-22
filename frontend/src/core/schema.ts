@@ -195,6 +195,7 @@ export const planSchema = z
 const clock = z.object({ value: z.number().min(0.05).max(3600), unit: z.enum(['seconds', 'counts']) }).strict();
 const level = z.number().int().min(0).max(255);
 const lights = z.number().int().min(0).max(4096);
+const offset = z.number().min(0).max(100000);
 // Strict for the same reason as plans.
 export const customEffectSchema = z
   .object({
@@ -209,6 +210,7 @@ export const customEffectSchema = z
           .refine((s) => s.every((v, i) => !i || v.at > s[i - 1]!.at), 'color stops are out of order'),
         along: z.enum(['path', 'height', 'time', 'head']),
         softness: percent,
+        soften: z.object({ to: percent, at: offset, for: offset, unit: clock.shape.unit }).strict().optional(),
         size: lights.min(2).nullable(),
         loop: z.boolean(),
         clock: clock.nullable(),
@@ -260,7 +262,6 @@ const stripEffect = {
 function hasControls(step: { effect: string; params: object }) {
   return EFFECTS[step.effect]?.params?.every((key) => Object.hasOwn(step.params, key));
 }
-const offset = z.number().min(0).max(100000);
 /** Whole-prop additions to a clip or step. Strict, like custom effects. */
 const overlays = {
   layers: z
