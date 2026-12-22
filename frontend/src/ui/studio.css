@@ -785,6 +785,16 @@ input[type='range']::-webkit-slider-thumb {
   pointer-events: none;
   background: linear-gradient(to bottom right, #0d1018cc 50%, transparent 50.5%);
 }
+.clip .partChange {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  height: auto;
+  margin: 0;
+  pointer-events: none;
+  background: #ffffffa0;
+}
 .clip b {
   position: absolute;
   left: 0;

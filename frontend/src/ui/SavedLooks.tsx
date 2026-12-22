@@ -47,6 +47,7 @@ import type {
   SequenceStep,
   Show,
 } from '../core/model';
+import { looksIn } from '../core/parts';
 import { planSequence } from '../core/sequences';
 import { targetProfile } from '../core/sequenceStart';
 import { formatTime, tempoMapOf } from '../core/tempo';
@@ -398,7 +399,7 @@ export function FitControls({
 export function SaveLayered({ clip, leds }: { clip: Clip; leds: number }) {
   const [open, toggle] = useState(false);
   const step = layeredStep(clip);
-  const base = clip.segments ?? [clip];
+  const base = looksIn(clip);
   if (!(clip.segments || clip.layers || clip.blend) || !base.every(canSave)) return null;
   if (!open)
     return (
@@ -516,7 +517,7 @@ export function PartMap({
       : [{ name: 'Whole strip', leds: build.leds }]
     : [];
   const { layers, unused } = applyMapping(steps, leds, build, value);
-  const looks = steps.flatMap((s) => [...(s.segments ?? [s]), ...(s.layers ?? [])]);
+  const looks = steps.flatMap((s) => [...looksIn(s), ...(s.layers ?? [])]);
   const resized = targets.length
     ? value.roles.some((r, t) => r && r.from !== null && parts[r.from]!.leds !== targets[t]!.leds)
     : leds !== build.leds;
@@ -524,6 +525,11 @@ export function PartMap({
     change({ ...value, roles: value.roles.map((r, i) => (i === t ? next : r)) });
   return (
     <div className="roleMap">
+      {targets.length === 1 && parts.some((p) => p.later) && (
+        <p className="warning">
+          This prop has one part, so only the look each part starts with carries over. Later looks are left out.
+        </p>
+      )}
       {targets.map((p, t) => {
         const r = value.roles[t] ?? null;
         return (
@@ -942,7 +948,7 @@ function whereIs(show: Show, { place }: Use) {
     place.layer !== null
       ? ' · ' + (step?.layers?.find((l) => l.id === place.layer)?.name ?? 'layer')
       : place.part !== null
-        ? ' · ' + step?.segments?.[place.part]?.name
+        ? ' · ' + step?.segments?.[place.part]?.name + (place.later === undefined ? '' : ', later look')
         : '';
   if (place.in === 'clip') {
     const clip = show.clips.find((c) => c.id === place.id)!;

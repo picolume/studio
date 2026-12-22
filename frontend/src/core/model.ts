@@ -298,6 +298,11 @@ export interface CustomEffect {
     rest: number;
     /** The path joins end to start, so the trail wraps from the first pass. */
     closed: boolean;
+    /**
+     * Travels as if the part had this many lights, so a run with fewer lights stays
+     * level with a longer one beside it. The head and trail are measured on that run.
+     */
+    over?: number;
   } | null;
   /** Scales the whole part. Without a clock it stays at the high level. */
   brightness: { high: number; low: number; clock: EffectClock | null };
@@ -323,7 +328,18 @@ export interface SavedLink {
   fit: LookFit;
 }
 
+/** A look a part changes to partway through its clip. Its motion starts then. */
+export interface PartChange {
+  /** After the clip starts. Seconds keep their time and counts follow the tempo. */
+  at: EffectClock;
+  effect: string;
+  params: Record<string, ParamValue>;
+  keys?: LightKey[];
+  custom?: CustomEffect;
+  saved?: SavedLink;
+}
 export interface StripSegment {
+  later?: PartChange[];
   saved?: SavedLink;
   keys?: LightKey[];
   /** Present only when the effect is "custom". */

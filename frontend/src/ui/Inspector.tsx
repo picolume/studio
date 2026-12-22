@@ -4,6 +4,7 @@ import {
   Sparkles,
   Trash2,
   Copy,
+  AlignHorizontalDistributeCenter,
   GitCompare,
   ChevronDown,
   ArrowUp,
@@ -30,7 +31,7 @@ import { BlendControls, LayerControls } from './Layers';
 import { LightInspector } from './LightInspector';
 import { forPart, withPart, stripLength } from '../core/segments';
 import { Keyframes } from './Keyframes';
-import type { Clip, Track, Show, ParamValue } from '../core/model';
+import type { Clip, Track, Show, ParamValue, StripSegment } from '../core/model';
 import { addClip, targetTrackId, snapBeat, duplicateSelection, deleteSelection } from '../state/commands';
 import { CUSTOM, effectName, lightColor, startCustom } from '../core/customEffect';
 import { EFFECTS, paramsFor, CATEGORIES, HEX_RE } from '../core/effects';
@@ -218,6 +219,14 @@ function OneLight({ track }: { track: Track }) {
     </section>
   );
 }
+const recolor = <T extends Pick<StripSegment, 'custom' | 'keys' | 'params'>>(look: T, color: string): T =>
+  look.custom
+    ? look
+    : {
+        ...look,
+        ...(look.keys && { keys: look.keys.map((k) => ({ ...k, color })) }),
+        params: { ...look.params, color },
+      };
 function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
   const layerView = useSpace((s) => s.layerView);
   // Leaving the clip must not leave anything hidden on the field.
@@ -306,6 +315,24 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
           <GitCompare />
           Compare looks{c.segments ? ' for ' + c.segments[part]!.name : ''}
         </button>
+        {c.segments && (
+          <button
+            className="soft wide"
+            disabled={t.lock || !litPerformers(show, t.groupId).length}
+            title="Change when each part starts, settles or moves on without touching the others"
+            onClick={() => space({ partTiming: { clipId: c.id, part: c.segments![part]!.name } })}
+          >
+            <AlignHorizontalDistributeCenter />
+            Part timing
+          </button>
+        )}
+        {!!c.segments?.[part]!.later && (
+          <small>
+            {c.segments[part]!.name} moves on to{' '}
+            {c.segments[part]!.later!.length === 1 ? 'another look' : 'other looks'} in this clip. The controls
+            below change only the look it starts with.
+          </small>
+        )}
         {t.lock && (
           <button className="soft" onClick={() => select([], t.id)}>
             <Lock />
@@ -716,12 +743,11 @@ export const Inspector = memo(function Inspector() {
                       if (a.segments)
                         // One color would erase a designed palette.
                         a.segments = a.segments.map((p) =>
-                          p.custom
+                          p.custom && !p.later
                             ? p
                             : {
-                                ...p,
-                                keys: p.keys?.map((k) => ({ ...k, color: v })),
-                                params: { ...p.params, color: v },
+                                ...recolor(p, v),
+                                ...(p.later && { later: p.later.map((next) => recolor(next, v)) }),
                               },
                         );
                       else if (!a.custom) {

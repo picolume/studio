@@ -125,6 +125,12 @@ Select a clip, choose a part and choose **Compare looks**. Studio sets the passa
 
 **Revise** copies B to B2 and leaves B alone. **Take one detail from** borrows one thing, such as color edges, from another look. **Use** puts a look in the show in one undo step and keeps the one it replaced as an option. Only the chosen part's look changes. Options last until you close the show and are not saved with it. In the desktop app you can also ask your AI provider for looks. Its replies are only added as new options.
 
+### Part timing
+
+Select a clip with several parts and choose **Part timing**. Each part has its own row across the neighboring passages. Choose a look and type when it starts or ends, such as 4:37.900, or drag its edge to a marked moment. A climb that finished at its end still finishes there, and parts playing the same thing move together. **New look** starts another look partway through, on its own clock, without restarting the other parts.
+
+Now and Draft play side by side. **What changes** lists every time that moved and which parts look different. An edge on a fixed hit stays put. **Apply** is one undo step. Receivers can play these changes when they use receiver effects.
+
 ### Save and reuse looks
 
 Choose **Save look** on any effect, **Save colors** under its color stops, or **Save all parts as one look** on a clip with parts or layers. Saved items are in **Effects → Custom** and stay in the .lum file. Every use is an independent copy. Saving again under the same name adds a version. Open the item to choose which uses to update.

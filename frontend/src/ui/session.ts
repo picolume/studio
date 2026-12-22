@@ -39,6 +39,8 @@ interface Workspace {
   layerView?: LayerView | null;
   /** The clip part whose looks are being compared. */
   compare?: LookTarget | null;
+  /** The clip whose parts are being timed, and the part to start on. */
+  partTiming?: { clipId: string; part: string } | null;
   newDrillSet?: boolean;
   exactFormationBeat?: number;
   onDiscard?: () => void;

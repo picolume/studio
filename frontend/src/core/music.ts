@@ -1,4 +1,5 @@
-import type { Clip, Id, Moment, MusicMap, Phrase, Recording, Show } from './model';
+import { clockMs } from './layers';
+import type { Clip, Id, Moment, MusicMap, PartChange, Phrase, Recording, Show } from './model';
 import { TempoMap, tempoMapOf } from './tempo';
 
 /**
@@ -122,6 +123,30 @@ export function tempoToReach(show: Show, beat: number, ms: number): { index: num
   return { index, bpm };
 }
 
+type Pinned = { change: PartChange; part: string; label: string; to: number };
+/** Part changes inside a clip that sit on a fixed hit. */
+function partsOnHits(c: Clip, tm: TempoMap, on: (beat: number) => { label: string; to: number } | undefined) {
+  return (c.segments ?? []).flatMap((p) =>
+    (p.later ?? []).flatMap((change): Pinned[] => {
+      const ms = tm.beatToMs(c.start) + clockMs(change.at, c.start, tm);
+      const hit = ms < tm.beatToMs(c.start + c.length) && on(tm.msToBeat(ms));
+      return hit ? [{ change, part: p.name, label: hit.label, to: hit.to }] : [];
+    }),
+  );
+}
+function movePinned(c: Clip, pinned: Pinned[], tm: TempoMap, problems: string[]) {
+  for (const { change, part, label, to } of pinned) {
+    const start = tm.beatToMs(c.start);
+    if (to < start + 1 || to >= tm.beatToMs(c.start + c.length))
+      problems.push(part + ' changed on ' + label + ', which is now outside its clip.');
+    else
+      change.at = {
+        unit: change.at.unit,
+        value: change.at.unit === 'counts' ? tm.msToBeat(to) - c.start : (to - start) / 1000,
+      };
+  }
+}
+
 /**
  * Moves what was on a fixed hit so it is still on it. Call after the tempo or first
  * beat has changed, with the clock from before. Returns what could not move, in words.
@@ -141,24 +166,31 @@ export function holdHits(draft: Show, before: Clock): string[] {
   const fits = (h: (typeof hits)[number]) => h.to >= 0 && h.beat <= draft.lengthBeats;
   const moved = new Map<Id, [number, number]>();
   for (const c of draft.clips) {
+    const pinned = partsOnHits(c, before.tm, on);
     const s = on(c.start),
       e = on(c.start + c.length),
       hit = s ?? e;
-    if (!hit) continue;
+    if (!hit && !pinned.length) continue;
     const track = draft.tracks.find((t) => t.id === c.trackId);
     const start = s ? s.beat : c.start,
       end = e ? e.beat : c.start + c.length;
-    if (Math.abs(start - c.start) < 1e-9 && Math.abs(end - c.start - c.length) < 1e-9) continue;
     const what = 'A clip on ' + (track?.name ?? 'a track');
+    if (Math.abs(start - c.start) < 1e-9 && Math.abs(end - c.start - c.length) < 1e-9) {
+      if (!track?.lock) movePinned(c, pinned, after.tm, problems);
+      else if (pinned.length)
+        problems.push('Part changes on ' + track.name + ' cannot stay on a hit because the track is locked.');
+      continue;
+    }
     if ([s, e].some((h) => h && !fits(h)))
-      problems.push(what + ' was on ' + hit.label + ', which is outside the show.');
-    else if (track?.lock) problems.push(what + ' cannot stay on ' + hit.label + ' because the track is locked.');
+      problems.push(what + ' was on ' + hit!.label + ', which is outside the show.');
+    else if (track?.lock) problems.push(what + ' cannot stay on ' + hit!.label + ' because the track is locked.');
     else if (end - start < MIN_LENGTH)
-      problems.push(what + ' would have no length if it stayed on ' + hit.label + '. It follows its counts.');
+      problems.push(what + ' would have no length if it stayed on ' + hit!.label + '. It follows its counts.');
     else {
       moved.set(c.id, [c.start, c.start + c.length]);
       c.start = start;
       c.length = end - start;
+      movePinned(c, pinned, after.tm, problems);
     }
   }
   const reported = new Set<string>();

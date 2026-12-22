@@ -4,7 +4,7 @@
 
 **First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
 
-**1A through 1D and 2A through 2D are implemented locally, including the phase 2 failure drill. 3A through 3D are implemented as Studio previews. 4A is implemented and has been tried only with a generated recording. Nothing from phase 2 has been checked on a real prop. The 1D, 3A through 3D and 4A volunteer trials are pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+**1A through 1D and 2A through 2D are implemented locally, including the phase 2 failure drill. 3A through 3D are implemented as Studio previews. 4A is implemented and has been tried only with a generated recording. 4B is implemented as a Studio preview, and its minute matches a simulation of the 2026 program. Nothing from phase 2 has been checked on a real prop. The 1D, 3A through 3D, 4A and 4B volunteer trials are pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
 
 ## Delivery sequence
 
@@ -156,6 +156,16 @@ Suggestions come only from changes in loudness. Studio does not claim to find do
 
 Links between repeated phrases and a map shared by several shows are not included. A show with a map is format 3. Format 3 development builds made before 4A drop the map and should not be used to resave it. See [how to verify 4A](#verify-milestone-4a).
 
+**4B scope.** A part of a split clip can change to other looks partway through. Each look starts its own clock, so the other parts, the clip's layers and its blend carry on. **Part timing** shows one row for each part across neighboring passages, with moments and phrases above them. A start or end can be typed as a time in the recording, dragged to a moment, nudged or set to the playhead. Parts that play the same thing at the same time move together unless the volunteer unlinks them.
+
+A look that finished its travel or color change at its end still does after the end moves. The volunteer can keep the speed instead. The edge between two passages moves both of them. An edge on a fixed hit does not move here. A change that sits on a fixed hit stays there through a tempo edit.
+
+Now and Draft play side by side on one clock. Studio lists each time that moved, says when an entry blend now shows a different look, and draws both versions to find which parts look different. **Apply** makes one undo step.
+
+An effect can also keep level with a longer run. This lets the 17 lights behind the 2026 leg rise with the 33 in front. [The remaining differences from the 2026 program](CUSTOM-PROP-DESIGN.md#what-studio-recreates-today) are listed with the exercise.
+
+Receivers can play later looks made from receiver effects, at one event each. Custom effects, layers and blends still block export. The assistant can read later looks but cannot create or edit them. **Compare looks** and the Inspector change only the look a part starts with. Later looks make a show format 3. Format 3 development builds made before 4B drop them and should not be used to resave it. See [how to verify 4B](#verify-milestone-4b).
+
 **Separate remote decision.** The historical program’s guarded corrections, current A–D jumps, sequential advance and ten dedicated buttons need distinct tests. Evaluate compatibility across the editor, export, remote and receiver before promising any additional mode. Keep unsupported mappings visible. Use [the historical rehearsal checks](UPDATED-2026.md#rehearsal-checks-for-operator-and-receivers).
 
 ## Phase 5 · External AI access and broader coverage
@@ -289,6 +299,19 @@ The [layer tests](../frontend/src/core/layers.test.ts) compare eight lights at 5
 11. Ask a volunteer to choose one of the looks and explain what they heard that influenced the choice. This step is still open.
 
 The [comparison tests](../frontend/src/core/looks.test.ts) check that only lights 78 to 139 change between 5:15 and 5:38, that revisions leave their source alone, and that invalid assistant looks are refused. The [window tests](../frontend/src/ui/compareLooks.test.ts) switch looks and views during playback and confirm that the recording starts once.
+
+## Verify milestone 4B
+
+Use a show with a leg that climbs once in 3.4 seconds from 4:35 and then turns steady green, beside a moving shield and a pulsing eye.
+
+1. Select the clip at 4:35, choose the leg under **Strip part**, then **Part timing**. Choose the climb in the leg's row. It ends at 4:38.400.
+2. Set **Lasts** to 2.9. It ends at 4:37.900. If the return side plays the same climb, it moves too.
+3. Read **What changes**. It gives the old and new times, says that the last 0.1 s of the entry blend now shows the steady green, and finds no difference in the shield or eye.
+4. Move the preview to 4:37.950. Draft has a green leg while Now is still climbing. The shield and eye match.
+5. Apply. The 4:45 change, the 5:10 hit and the later climb have not moved. One undo restores the original.
+6. Mark a fixed hit at 5:10. Open the passage before it and try to end it sooner. Studio names the hit and changes nothing.
+
+`npx vitest run src/core/partTiming.test.ts src/ui/partTiming.test.ts` covers these steps. With the 2026 sketch available, `npm run check:receiver` compares the whole minute with the original program every 20 ms.
 
 ## Verify milestone 4A
 

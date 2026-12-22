@@ -218,6 +218,7 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
             clip.start +
             (a.part ? ' · ' + a.part : '') +
             (replaced ? ' · remove custom effect “' + replaced + '”' : '') +
+            ('later' in target && target.later ? ' · keep its ' + target.later.length + ' later look(s)' : '') +
             (clip.layers ? ' · keep its ' + clip.layers.length + ' layer(s) on top' : '') +
             ' · replace lighting with ' +
             step.effect +

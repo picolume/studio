@@ -75,7 +75,7 @@ For the return to motion at 5:15, use [the effects comparison](EFFECTS-DESIGNER.
 | **Leg** | Climb once in 3.4 s, then steady green. | Repeat a climb every 1.155 s. | Full green. | Steady green at the lower Drive level. |
 | **Entry** | Blend from the preceding gold eye for 3 s. | Blend for 0.5 s. | Cut immediately, no fade. | Blend back to motion for 1 s. |
 
-The original program uses elapsed recording time. Keep the 4:35–5:35 range anchored to the full recording. Audition from just before 4:35 through the start of the next passage at 5:35. Include the preceding gold eye when previewing the first blend and the following fade when checking the exit. The 60 BPM convention in the [existing walkthrough](UPDATED-2026.md) is an entry aid for today's editor. The proposed editor accepts recording times directly.
+The original program uses elapsed recording time. Keep the 4:35–5:35 range anchored to the full recording. Audition from just before 4:35 through the start of the next passage at 5:35. Include the preceding gold eye when previewing the first blend and the following fade when checking the exit. The 60 BPM convention in the [existing walkthrough](UPDATED-2026.md) is an entry aid for the main timeline. **Part timing** accepts recording times directly.
 
 ### Build it in a volunteer-friendly order
 
@@ -116,7 +116,7 @@ If the 2026 score has already been supplied, the assistant knows the answer abou
 
 ## 6 · How we will tell if it works
 
-These are paper acceptance checks derived from the historical receiver. They have not been run in Studio.
+These acceptance checks come from the historical receiver. All except the operator correction at 5:12 are covered by the [comparison below](#what-studio-recreates-today).
 
 | Inspect | Expected result |
 |---|---|
@@ -129,6 +129,18 @@ These are paper acceptance checks derived from the historical receiver. They hav
 | 5:15.500 | The resumed chase has advanced seven shield positions. Its colors blend with the stationary pattern. A direct seek should match continuous playback. |
 | 5:16 → 5:35 | Motion is fully visible until the next scene starts its fade. The minute does not end in a forced blackout. |
 
+### What Studio recreates today
+
+The minute has been [authored with Studio's own looks](../frontend/src/core/minute.fixture.ts) and [compared with the 2026 program](../frontend/scripts/receiver/checkMinute.ts) every 20 ms from 4:35 to 5:38. Every light is within 3 of 255 levels, except where the table says otherwise. This compares two simulations. It has not been checked on a prop.
+
+| Difference | What it looks like |
+|---|---|
+| In the repeated climb from 4:45, Studio carries the trail over the top into the next climb. The 2026 program clears it. | Up to six lights near the top of the leg stay lit for the first 0.2 s of each climb after the first. |
+| Studio does not round colors during a blend. | At most 3 of 255 levels. |
+| Studio colors drift smoothly and the program's move one light at a time. | None with hard color edges placed on whole lights, as in this version. Evenly spaced color stops shift the bands by half a band. |
+| The still bands at 5:10 need the shield divided into ten parts. | None. It makes ten rows in **Part timing** during the hit. |
+| Receivers cannot play the custom effects or blends. | The minute previews in Studio and blocks export. |
+
 **The test for next season.** Start a blank project with a completely different drawing. First try one whole-strip animation. Then give two disconnected visible runs a name of the builder's choosing, specify their directions, and leave a hidden stretch dark. No Eye, Shield, Leg, six-part layout or 164-address default should be required. A new build with the same LED count may have entirely different wiring. Do not carry over a 2026 range, direction or hidden section automatically.
 
 ## Today and the proposed design
@@ -137,7 +149,7 @@ These are paper acceptance checks derived from the historical receiver. They hav
 |---|---|
 | [Prop designer](../frontend/src/ui/PropDesigner.tsx) supports drawing in wiring order, bends, snapping, mirroring, reversing, virtual chase and named ranges. | Pin known addresses to physical landmarks, protect hidden ranges, group separate runs under custom names and define their travel directions. |
 | [Route geometry](../frontend/src/core/props.ts) distributes addresses by distance along a drawing. | Check physical locations independently of the length of drawn lines. A drawing with equal-height runs can contain 33 addresses on one face and 17 on the other. |
-| [Sequence editing](../frontend/src/core/segments.ts) uses one step duration for every part. A layout change applies across the sequence. | Let parts have independent timing within one sequence. Keep animation-specific subdivisions, such as colored bands, separate from permanent wiring. |
+| [Sequence editing](../frontend/src/core/segments.ts) uses one step duration for every part. On the timeline, [Part timing](../frontend/src/ui/PartTiming.tsx) lets each part change look on its own. A layout change applies across the sequence. | Offer the same timing while building a sequence. Keep animation-specific subdivisions, such as colored bands, separate from permanent wiring. |
 | The [assistant](../frontend/src/core/assistant.ts) can draft segmented steps and layouts. Existing proposals use a fixed action vocabulary. | Let an assistant read the verified layout, explain its intended changes by part, audition synchronized alternatives and disclose any render limitations. |
 | [Compilation](../frontend/src/core/compile.ts) and the general receiver have finite effect, event and key budgets. | Verify that the approved animation can actually run on the chosen hardware. Report any approximation before export. More editor controls alone cannot guarantee playback. |
 

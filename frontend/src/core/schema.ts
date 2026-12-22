@@ -1,6 +1,7 @@
 import { MAX_MOMENTS, MAX_PHRASES, MAX_REJECTED, mapIsEmpty } from './music';
 import { z } from 'zod';
 import { CUSTOM, MAX_STOPS } from './customEffect';
+import { MAX_CHANGES } from './parts';
 import { EFFECTS } from './effects';
 import { MAX_LAYERS, countLights, separate } from './layers';
 import { RECEIVER_MAX_EVENTS } from './compile';
@@ -230,6 +231,7 @@ export const customEffectSchema = z
         tail: level,
         rest: level,
         closed: z.boolean(),
+        over: lights.min(2).optional(),
       })
       .strict()
       .nullable(),
@@ -311,12 +313,22 @@ const overlays = {
     .strict()
     .optional(),
 };
+/** Looks a part changes to. Strict, so a build that cannot keep one refuses the show. */
+const partChange = z
+  .object({
+    at: z.object({ value: offset.min(0.001), unit: clock.shape.unit }).strict(),
+    ...stripEffect,
+  })
+  .strict()
+  .refine(hasControls, 'missing controls for a later look')
+  .refine(ownControls, 'invalid custom effect');
 const segments = z
   .array(
     z
       .object({
         name: z.string().trim().min(1).max(32),
         leds: z.number().int().min(1).max(4096),
+        later: z.array(partChange).min(1).max(MAX_CHANGES).optional(),
         ...stripEffect,
       })
       .refine(hasControls, 'missing segment controls')
@@ -681,12 +693,14 @@ export function parseShow(json: string): Show {
 
 /**
  * Writes the oldest format that keeps everything. Format 2 builds discard fields
- * they do not know, so any plan, exact light position, dark light, custom effect,
+ * they do not know, so any plan, exact light position, dark light, custom effect, later look,
  * layer, blend, saved look or music map requires format 3, which those builds refuse.
  */
 export function serializeShow(show: Show): string {
   const steps = [...show.clips, ...(show.sequences ?? []).flatMap((s) => s.steps)];
-  const designed = steps.some((s) => s.custom || s.layers || s.blend || s.segments?.some((p) => p.custom));
+  const designed = steps.some(
+    (s) => s.custom || s.layers || s.blend || s.segments?.some((p) => p.custom || p.later),
+  );
   if (
     designed ||
     show.library?.length ||

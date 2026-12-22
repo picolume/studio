@@ -2,6 +2,7 @@ import type { Clip, LightSequence, SequenceStep, Show, Track } from './model';
 import { compileShow, RECEIVER_MAX_EVENTS, keyCount } from './compile';
 import { newId } from './ids';
 import { laterPiece } from './layers';
+import { looksIn } from './parts';
 import { tempoMapOf, type TempoMap } from './tempo';
 
 export function totalBeats(steps: SequenceStep[]) {
@@ -31,6 +32,7 @@ export function sequenceClips(steps: SequenceStep[], trackId: string, start: num
               ...p,
               ...(p.keys ? { keys: p.keys.map((k) => ({ ...k })) } : {}),
               ...(p.custom ? { custom: structuredClone(p.custom) } : {}),
+              ...(p.later ? { later: structuredClone(p.later) } : {}),
               params: { ...p.params },
             })),
           }
@@ -58,7 +60,7 @@ export function planSequence(show: Show, steps: SequenceStep[], trackId: string,
   if (!track || track.lock) return { error: 'Choose an unlocked track.' };
   if (!Number.isInteger(repeats) || repeats < 1 || !steps.length || repeats * steps.length > RECEIVER_MAX_EVENTS)
     return { error: 'Choose fewer repeats to fit the receiver event limit.' };
-  if (steps.reduce((n, s) => n + (s.segments?.length ?? 1), 0) * repeats > RECEIVER_MAX_EVENTS)
+  if (steps.reduce((n, s) => n + looksIn(s).length, 0) * repeats > RECEIVER_MAX_EVENTS)
     return { error: 'Reduce the number of parts, steps or plays to fit the 512-event limit.' };
   const end = start + totalBeats(steps) * repeats;
   if (!Number.isFinite(end) || start < 0 || end > show.lengthBeats + 1e-9)

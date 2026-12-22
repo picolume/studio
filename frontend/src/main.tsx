@@ -42,6 +42,7 @@ import { PropDesigner, openDesigner } from './ui/PropDesigner';
 import { AssignmentReview } from './ui/AssignmentReview';
 import { TimingReview } from './ui/TimingReview';
 import { CompareLooks } from './ui/CompareLooks';
+import { PartTiming } from './ui/PartTiming';
 import { Timeline, Transport } from './ui/Timeline';
 import { FormationPanel, Rehearsal } from './ui/Modes';
 import { Dialogs } from './ui/Dialogs';
@@ -436,6 +437,7 @@ function App() {
       <PropDesigner />
       <AssignmentReview />
       <TimingReview />
+      <PartTiming />
       <CompareLooks api={getBackend().assistant} />
       <Notifications />
     </div>

@@ -27,6 +27,8 @@ A gap is the difference between a volunteer's desired result and the support obs
 
 Milestone 4A covers the stored moments, corrections and recording changes from G04, the loudness changes and silences from G05, phrase boundaries, roles and kept rejections from G06, the timing comparison from G07 and the fixed recording time from G33. Confidence levels, downbeat detection, links between repeated phrases, and a choice between trim, insert and ripple remain open. Accuracy against a listener's annotations has not been measured.
 
+Milestone 4B covers part of G08 and G40. On the timeline, a part can change look at its own time while the others continue, and a revision can keep a fixed hit in place. The volunteer moves one boundary and Studio reports the consequence. Working backward from a hit, spreading free counts across several steps and changing the number of bands without dividing the part remain open.
+
 **Dependency to examine.** A phrase can span several tempo segments. An animation key is positioned by elapsed time, a clip by counts and a source hit by recording time. A percentage key at 50% may miss the middle count. Before promising exact synchronization, decide which time reference wins and how much error the listener accepts.
 
 ## Project, people and handoff
@@ -88,7 +90,7 @@ The [minute from 4:35 to 5:35](CUSTOM-PROP-DESIGN.md) distinguishes wiring, phys
 |---|---|---|---|
 | G38 · Extend | Drawing a route spaces the LEDs by distance. A builder cannot pin a known LED number to each physical landmark independently of drawing length. | Allow measured addresses at turns, gaps and endpoints. Distinguish unlit routing LEDs from wire without LEDs. Keep geometry, wiring order and display orientation explicit. | Trace a new prop with uneven spacing. Moving a bend in the drawing must not silently renumber measured boundaries. |
 | G39 · New | A named strip part covers one contiguous span. Wiring order does not establish which separated runs make up one visible feature. | Let a builder name a visible part, associate multiple runs, and match progress using orientation and landmarks. | A single upward command reaches the bottom, middle and top of both 2026 runs together. Repeat on a different shape without requiring any 2026 names. |
-| G40 · Extend | Each sequence step gives all parts a common duration. Pattern-specific subdivisions can force layout changes across the sequence. | Give each visible part its own timing inside a common musical interval. Allow local pattern details without changing the physical layout. | Finish the climb at 4:37.900 while preserving the shield, eye and 5:10 hit. Vary the number of colored bands at the hit without editing the prop profile. |
+| G40 · Extend | Each sequence step gives all parts a common duration. After placement, **Part timing** can change one part partway through a clip. Pattern-specific subdivisions can force layout changes across the sequence. | Give each visible part its own timing inside a common musical interval. Allow local pattern details without changing the physical layout. | Finish the climb at 4:37.900 while preserving the shield, eye and 5:10 hit. Vary the number of colored bands at the hit without editing the prop profile. |
 
 ## Bringing a reference into Prop Designer
 

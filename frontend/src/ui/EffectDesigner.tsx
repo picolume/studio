@@ -18,6 +18,7 @@ import { useEditor } from '../state/store';
 import { Color } from './Color';
 import { Btn, Num, drag, tint } from './kit';
 import { NameInput } from './planFields';
+import { looksIn } from '../core/parts';
 import { PaletteControls } from './SavedLooks';
 import './effect.css';
 
@@ -32,7 +33,7 @@ function showColors(show: Show) {
     if (typeof color === 'string') uses.set(color.toLowerCase(), (uses.get(color.toLowerCase()) ?? 0) + 1);
   };
   for (const clip of show.clips)
-    for (const part of clip.segments ?? [clip]) {
+    for (const part of looksIn(clip)) {
       part.custom?.color.stops.forEach((s) => add(s.color));
       if (part.keys) part.keys.forEach((k) => add(k.color));
       else add(part.params.color);
@@ -569,6 +570,30 @@ export function EffectDesigner({
                 change={(v) => move({ closed: v === 'closed' })}
               />
             </div>
+            <div className="between">
+              Keep level with a longer run
+              <button
+                role="switch"
+                aria-label="Keep level with a longer run"
+                aria-checked={!!m.over}
+                className="switch"
+                onClick={() => move({ over: m.over ? undefined : Math.max(2, leds) })}
+              >
+                <span />
+              </button>
+            </div>
+            {!!m.over && (
+              <label>
+                Lights in that run
+                <Num
+                  label="Lights in that run"
+                  min={2}
+                  max={4096}
+                  value={m.over}
+                  onValue={(over) => move({ over })}
+                />
+              </label>
+            )}
             <div className="between">
               Reverse travel
               <button

@@ -1,6 +1,15 @@
 import { effectName, startCustom } from './customEffect';
 import { newId } from './ids';
-import type { Beat, Clip, EffectClock, LayerMode, LightLayer, LightRange, SequenceStep } from './model';
+import type {
+  Beat,
+  Clip,
+  EffectClock,
+  LayerMode,
+  LightLayer,
+  LightRange,
+  SequenceStep,
+  StripSegment,
+} from './model';
 import type { TempoMap } from './tempo';
 
 /** Layers over chosen lights, and the lights a prop keeps dark. */
@@ -105,10 +114,31 @@ export function layerSpan({ at, for: length, unit }: LightLayer, start: Beat, tm
   return { startMs, endMs };
 }
 
-/** Keeps timed layers on the same moment of the music when their clip starts somewhere else. */
+const tidy = (n: number) => Math.round(n * 1e6) / 1e6;
+/** A look whose time has passed becomes the one the part starts with. */
+function retimePart(part: StripSegment, from: Beat, to: Beat, tm: TempoMap): StripSegment {
+  if (!part.later) return part;
+  const { later, ...rest } = part;
+  const seconds = (tm.beatToMs(to) - tm.beatToMs(from)) / 1000;
+  const moved = later.map((change) => {
+    const { value, unit } = change.at;
+    return { ...change, at: { value: tidy(value - (unit === 'counts' ? to - from : seconds)), unit } };
+  });
+  const order = (change: (typeof moved)[number]) => clockMs(change.at, to, tm);
+  const passed = moved.filter((c) => c.at.value < 0.001).sort((a, b) => order(a) - order(b));
+  const left = moved.filter((c) => c.at.value >= 0.001);
+  const { name, leds } = rest;
+  const { at: _, ...current } = passed.at(-1) ?? { at: null };
+  return {
+    ...(passed.length ? { name, leds, ...(current as Omit<StripSegment, 'name' | 'leds'>) } : rest),
+    ...(left.length && { later: left }),
+  };
+}
+/** Keeps timed layers and part changes on the same moment of the music when their clip starts somewhere else. */
 export function retimeLayers<T extends SequenceStep>(step: T, from: Beat, to: Beat, tm: TempoMap): T {
+  if (step.segments?.some((p) => p.later))
+    step = { ...step, segments: step.segments.map((p) => retimePart(p, from, to, tm)) };
   if (!step.layers) return step;
-  const tidy = (n: number) => Math.round(n * 1e6) / 1e6;
   const layers = step.layers.flatMap((layer): LightLayer[] => {
     // A layer without an end belongs to the clip and starts over with it.
     if (!layer.at && layer.for === null) return [layer];

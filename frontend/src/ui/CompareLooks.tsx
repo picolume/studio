@@ -563,7 +563,7 @@ function Selected({
 const css = (rgb: readonly number[], cap: number) =>
   'rgb(' + rgb.map((v) => Math.round((v * cap) / 255)).join(',') + ')';
 /** The drawn prop, or its strip when nobody has drawn it. */
-function PropView({
+export function PropView({
   scene,
   points,
   cap,

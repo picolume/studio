@@ -145,10 +145,12 @@ export function sampleCustom(
   let behind: number | null = null;
   if (m) {
     // Whole lights only. The small allowance keeps an exact step time from landing one light late.
-    const step = Math.floor(turns(m.clock, moment) * count + 1e-6);
-    const place = m.reverse ? count - 1 - led : led;
-    behind = (step % count) - place;
-    if (behind < 0) behind = m.closed || step >= count ? behind + count : null;
+    const size = m.over ?? count;
+    const step = Math.floor(turns(m.clock, moment) * size + 1e-6);
+    let place = m.reverse ? count - 1 - led : led;
+    if (m.over && count > 1) place = Math.floor((place * (size - 1)) / (count - 1));
+    behind = (step % size) - place;
+    if (behind < 0) behind = m.closed || step >= size ? behind + size : null;
   }
   const passed = c.clock ? turns(c.clock, moment) * (c.backward ? -1 : 1) : 0;
   const whole = c.loop ? turn(c.stops) : 100;
@@ -161,7 +163,9 @@ export function sampleCustom(
   else {
     // A height nobody has drawn follows the path.
     const size = c.along === 'path' ? (c.size ?? count) : count;
-    at = (mod(led - passed * size, size) / Math.max(1, c.loop ? size : size - 1)) * whole;
+    // Rounded so an exact step time never lands a hard edge one light late.
+    const place = Math.round((led - passed * size) * 1e6) / 1e6;
+    at = (mod(place, size) / Math.max(1, c.loop ? size : size - 1)) * whole;
   }
   const color = paletteAt(
     { stops: c.stops, softness: edgeSoftness(c, moment), loop: c.loop && c.along !== 'head' },
@@ -318,6 +322,7 @@ function facts({ color: c, motion: m, brightness: b, follows }: CustomEffect): R
       'End of trail': levelPercent(m.tail) + '%',
       'Other lights': levelPercent(m.rest) + '%',
       Path: m.closed ? 'closed loop' : 'open',
+      'Keeps level with': m.over ? 'a run of ' + plural(m.over, 'light') : 'nothing else',
     }),
     Brightness: b.clock
       ? levelPercent(b.low) + '–' + levelPercent(b.high) + '%, every ' + describeClock(b.clock)

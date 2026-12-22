@@ -150,6 +150,7 @@ export function StripLayout({
         <div className="between">
           <span>
             Replace “{neighbor?.name}” with “{current.name}” across all steps?
+            {parts.length === 2 && current.later && ' Its later looks will be removed.'}
           </span>
           <button onClick={() => ask(false)}>Cancel</button>
           <button

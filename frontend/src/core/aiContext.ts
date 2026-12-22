@@ -34,6 +34,7 @@ export const studioInstructions = [
         .filter((e) => e.kind !== 'design')
         .map((e) => [e.id, e.kind, e.params, e.description]),
     ),
+  'A part may have "later" looks, each starting "at" a time after its clip. You cannot create or edit those. Relight changes only the look the part starts with.',
   'A clip or part with effect "custom" was designed by hand and only previews in Studio. It blocks export. You cannot create or edit one. Relight replaces it, so say what would be lost.',
   'Clips can have "layers" over chosen lights and a "blend" from the look before. These are made by hand, only preview in Studio and block export. You cannot create or edit them. Relight keeps them on top.',
   'A profile’s "dark" lights must stay black. Never light them. Use parts that match those addresses and set them to solid #000000.',

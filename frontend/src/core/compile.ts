@@ -5,6 +5,7 @@ import { CUSTOM, effectName } from './customEffect';
 import { EFFECTS } from './effects';
 import { activeLayers, blendNames, countLights, formatLights, lookName } from './layers';
 import { positionAt } from './drill';
+import { looksIn, partPhases } from './parts';
 import { isSweepDirection, bandOf, bandColor, FIELD_WIPE_BANDS } from './spatial';
 import { tempoMapOf, type TempoMap } from './tempo';
 import { unresolvedPlan } from './plans';
@@ -135,11 +136,12 @@ function lightsAny(clip: Clip, dark: LightRange[]) {
   let from = 1;
   for (const part of clip.segments ?? [{ ...clip, leds: Infinity }]) {
     const to = from + part.leds - 1;
-    const black =
-      part.effect === 'solid' &&
-      (part.keys
-        ? part.keys.every((k) => !k.brightness || k.color === '#000000')
-        : part.params.color === '#000000');
+    const looks = 'later' in part && part.later ? [part, ...part.later] : [part];
+    const black = looks.every(
+      ({ effect, keys, params }) =>
+        effect === 'solid' &&
+        (keys ? keys.every((k) => !k.brightness || k.color === '#000000') : params.color === '#000000'),
+    );
     if (!black && dark.some((r) => Math.max(r.from, r.to) >= from && Math.min(r.from, r.to) <= to)) return true;
     from = to + 1;
   }
@@ -262,7 +264,7 @@ export function compileShow(show: Show): CompileResult {
         }
       }
       // Part of a split strip cannot be left out of a show file, so the whole clip waits.
-      const custom = (clip.segments ?? [clip]).filter((p) => p.effect === CUSTOM);
+      const custom = looksIn(clip).filter((p) => p.effect === CUSTOM);
       for (const name of new Set(custom.map(effectName)))
         wait('“' + name + '”', clip, 'Choose a receiver effect for');
       const layers = activeLayers(clip).length > 0;
@@ -275,13 +277,22 @@ export function compileShow(show: Show): CompileResult {
         if (id && dark?.length && lightsAny(clip, dark)) lit.set(id, [...(lit.get(id) ?? []), clip.id]);
       }
       if (clip.segments) {
-        const s = span(tm, clip.start, end);
+        const whole = { startMs: tm.beatToMs(clip.start), endMs: tm.beatToMs(end) };
         let offset = 0;
-        if (s)
-          for (const part of clip.segments) {
-            events.push({ ...s, ...baseEvent({ ...clip, ...part }, props), range: { offset, count: part.leds } });
-            offset += part.leds;
+        for (const part of clip.segments) {
+          for (const { look, startMs, endMs } of partPhases(part, clip, whole, tm)) {
+            const start = Math.round(startMs),
+              durationMs = Math.round(endMs) - start;
+            if (durationMs > 0)
+              events.push({
+                startMs: start,
+                durationMs,
+                ...baseEvent({ ...clip, ...look }, props),
+                range: { offset, count: part.leds },
+              });
           }
+          offset += part.leds;
+        }
       } else if (def?.kind === 'native') {
         const s = span(tm, clip.start, end);
         if (s) events.push({ ...s, ...baseEvent(clip, props) });

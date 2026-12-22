@@ -10,6 +10,7 @@ import {
 } from './customEffect';
 import { activeLayers, clockMs, combine, countLights, layerModes, layerSpan, lightPlaces } from './layers';
 import { positionAt } from './drill';
+import { phaseAt } from './parts';
 import { isSweepDirection, bandOf, bandColor, FIELD_WIPE_BANDS } from './spatial';
 import type { TempoMap } from './tempo';
 import { keyAt } from './animation';
@@ -84,6 +85,7 @@ export function evalClip(
   pos: FieldPoint,
   design?: PropDesign,
 ): RGB {
+  // A layer keeps its own times, so only a part of a split strip moves the clock.
   let { effect, params: P, keys, custom } = clip;
   const total = count,
     address = led;
@@ -91,10 +93,9 @@ export function evalClip(
     // The field samples physical addresses. Run each effect in its own local coordinates.
     for (const part of clip.segments) {
       if (led < part.leds) {
-        effect = part.effect;
-        P = part.params;
-        keys = part.keys;
-        custom = part.custom;
+        const phase = phaseAt(part, clip, timing, tm, tMs);
+        ({ effect, params: P, keys, custom } = phase.look);
+        timing = phase;
         count = part.leds;
         break;
       }
@@ -343,7 +344,8 @@ function shade(look: Look, strip: Strip, led: number, rows?: TraceRow[]): RGB {
     if (rows) {
       let from = 0;
       const part = clip.segments?.find((p) => led < from + p.leds || ((from += p.leds), false));
-      const own = part ?? clip;
+      const phase = part && phaseAt(part, clip, timing, tm, tMs);
+      const own = phase?.look ?? clip;
       const size = part?.leds ?? count;
       const { custom } = own;
       const detail = custom
@@ -351,7 +353,7 @@ function shade(look: Look, strip: Strip, led: number, rows?: TraceRow[]): RGB {
             custom,
             sampleCustom(
               custom,
-              effectMoment(custom, tm, timing.startMs, tMs),
+              effectMoment(custom, tm, (phase ?? timing).startMs, tMs),
               led - from,
               size,
               custom.color.along === 'height' ? partHeights(design, count, from, size) : null,

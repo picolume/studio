@@ -72,6 +72,7 @@ Sources include [roster rules](../frontend/src/core/roster.ts), [roster editor](
 | L09 · Entire strip, split, merge, name or resize parts, start from a profile | `lighting` can specify named parts for each step | Draft part boundaries from the data input. Check every targeted LED count and preserve a consistent layout across steps. |
 | L10 · Animation presets, custom keys, curves and clearing keys | `lighting` and `relight` accept presets or keys | Draft native strip animation. Validate endpoints, supported parameters, key count and repeat cost. |
 | L11 · Field-aware and beat-aware effects | `lighting` can place compiled effects | Read position bands and event cost. Draft changes after checking formations and tempo, then recompile. |
+| L12 · Part timing. Change when one part starts, settles or moves on | Context for later looks | Read each part's looks with their times. Draft a move with the parts it affects, any fixed hit and the change to the entry blend. |
 
 The [effect catalog](../frontend/src/core/effects.ts) contains 16 native effects including Solid, Flash, Strobe, Breathe, Heartbeat, Alternate, Chase, Wipe, Scanner, Meteor, Rainbow, Rainbow Hold, Energy, Sparkle, Glitch and Fire. Prism, Field Wipe and Beat Pulse compile into receiver events. Use the catalog and [schema](../frontend/src/core/schema.ts) to determine eligible controls, strip parts, templates and keys.
 
@@ -232,7 +233,7 @@ Sources include [effect definitions](../frontend/src/core/effects.ts), [renderer
 
 Sources include [layout defaults](../frontend/src/core/sequenceStart.ts), [preview](../frontend/src/ui/SequencePreview.tsx), [key editor](../frontend/src/ui/Keyframes.tsx), [segment editing](../frontend/src/core/segments.ts) and [placement checks](../frontend/src/core/sequences.ts).
 
-**Different parts of one strip.** A profile defines the route and part boundaries. A segmented sequence gives each part its own effect and animation within a shared step. Each step stores one duration for all parts. The model has no reference to an independently running sequence on each part. Two effects on separate tracks aimed at the same performer can compete for priority. They do not automatically combine into separate physical ranges. See [sequence structure](../frontend/src/core/model.ts) and [part editing](../frontend/src/core/segments.ts).
+**Different parts of one strip.** A profile defines the route and part boundaries. A segmented sequence gives each part its own effect and animation within a shared step. Each step stores one duration for all parts. On the timeline, a part can hold [later looks](../frontend/src/core/parts.ts) that start at their own times. [Part timing](../frontend/src/ui/PartTiming.tsx) edits them. Two effects on separate tracks aimed at the same performer can compete for priority. They do not automatically combine into separate physical ranges. See [sequence structure](../frontend/src/core/model.ts) and [part editing](../frontend/src/core/segments.ts).
 
 ### Formation behavior · D01–D06
 

@@ -18,6 +18,7 @@ import type {
   Show,
   StripSegment,
 } from './model';
+import { looksIn } from './parts';
 import { stripLength } from './segments';
 
 /**
@@ -74,7 +75,8 @@ export function fitLook(look: Look, from: number, { leds, lap, sizes, closed, fl
     const drift = c.along === 'path' && lap === 'step' ? (size ?? leds) / (c.size ?? from) : 1;
     // An unchanged count keeps its settings, even ones longer than the part.
     const room = (n: number, most: number) => (leds === from ? n : Math.min(n, most));
-    const head = m ? room(Math.max(1, length(m.head)), leds) : 0;
+    // A run that keeps level with another is measured on that one.
+    const head = m ? (m.over ? m.head : room(Math.max(1, length(m.head)), leds)) : 0;
     look = {
       ...look,
       custom: {
@@ -82,9 +84,9 @@ export function fitLook(look: Look, from: number, { leds, lap, sizes, closed, fl
         color: { ...c, size, clock: c.clock && scaled(c.clock, drift) },
         motion: m && {
           ...m,
-          clock: scaled(m.clock, lap === 'step' ? k : 1),
+          clock: scaled(m.clock, lap === 'step' && !m.over ? k : 1),
           head,
-          trail: room(length(m.trail), leds - head),
+          trail: m.over ? m.trail : room(length(m.trail), leds - head),
           closed: closed ?? m.closed,
         },
       },
@@ -110,7 +112,7 @@ export function describeFit(look: Look, leds: number) {
   ];
   const clock = m?.clock ?? c.clock;
   return {
-    lap: clock ? describeClock(clock) + ' · ' + describeStep(clock, m ? leds : (c.size ?? leds)) : '',
+    lap: clock ? describeClock(clock) + ' · ' + describeStep(clock, m ? (m.over ?? leds) : (c.size ?? leds)) : '',
     sizes: sizes.join(', '),
   };
 }
@@ -126,6 +128,8 @@ export interface Place {
   step: number;
   part: number | null;
   layer: Id | null;
+  /** One of the looks the part changes to. Absent for the look it starts with. */
+  later?: number;
 }
 export const clipPlace = (id: Id, part: number | null = null, layer: Id | null = null): Place => ({
   in: 'clip',
@@ -143,7 +147,9 @@ function stepAt(show: Show, { in: kind, id, step }: Place): SequenceStep | undef
 export function lookAt(show: Show, place: Place): Look | undefined {
   const step = stepAt(show, place);
   if (place.layer !== null) return step?.layers?.find((l) => l.id === place.layer);
-  return place.part !== null ? step?.segments?.[place.part] : step?.segments ? undefined : step;
+  if (place.part === null) return step?.segments ? undefined : step;
+  const part = step?.segments?.[place.part];
+  return place.later === undefined ? part : part?.later?.[place.later];
 }
 /** Changes a look in a draft of the show. */
 export function putLook(target: Look, next: Look) {
@@ -181,7 +187,11 @@ export function linkedTo(show: Show, look: Look) {
 function* everyLook(show: Show): Generator<[Place, Look]> {
   function* inStep(step: SequenceStep, place: Omit<Place, 'part' | 'layer'>): Generator<[Place, Look]> {
     if (step.segments)
-      for (const [part, look] of step.segments.entries()) yield [{ ...place, part, layer: null }, look];
+      for (const [part, look] of step.segments.entries()) {
+        yield [{ ...place, part, layer: null }, look];
+        for (const [later, next] of (look.later ?? []).entries())
+          yield [{ ...place, part, layer: null, later }, next];
+      }
     else yield [{ ...place, part: null, layer: null }, step];
     for (const layer of step.layers ?? []) yield [{ ...place, part: null, layer: layer.id }, layer];
   }
@@ -329,7 +339,7 @@ export function lookNeeds({ custom, effect, keys }: Look, leds: number): string[
 }
 export function layeredNeeds(step: SequenceStep, leds: number): string[] {
   const { segments, layers = [], blend } = step;
-  const looks: Look[] = [...(segments ?? [step]), ...layers];
+  const looks: Look[] = [...looksIn(step), ...layers];
   const has = (test: (e: CustomEffect) => boolean) => looks.some((l) => l.custom && test(l.custom));
   return [
     segments
@@ -475,12 +485,14 @@ export function retarget(
     const from = starts(segments ?? [{ leds }]);
     const map = segments ? roles : null;
     const whole = map && parts.length < 2;
-    const play = (t: number): Look => {
+    const play = (t: number): Look & Pick<StripSegment, 'later'> => {
       const role = map![t];
       const part = role && role.from !== null ? segments![role.from] : null;
-      return part
-        ? refit(part, part.leds, parts[t]!.leds, !!role!.flip)
-        : { effect: 'solid', params: { color: '#000000' } };
+      if (!part) return { effect: 'solid', params: { color: '#000000' } };
+      const fit = (look: Look) => refit(look, part.leds, parts[t]!.leds, !!role!.flip);
+      // Only a split strip can change one part at a time.
+      const later = !whole && part.later?.map((next) => ({ at: next.at, ...fit(next) }));
+      return { ...fit(part), ...(later && { later }) };
     };
     const base = !map
       ? refit(step, leds, build.leds)

@@ -37,7 +37,9 @@ import { useEditor, beginGesture, edit, toast } from '../state/store';
 import * as cmd from '../state/commands';
 import { tempoMapOf, formatTime } from '../core/tempo';
 import type { Clip, Show, Track } from '../core/model';
+import type { TempoMap } from '../core/tempo';
 import { CUSTOM, effectName } from '../core/customEffect';
+import { clipSpan, looksIn, partPhases } from '../core/parts';
 import { activeLayers, blendNames, clockMs, retimeLayers } from '../core/layers';
 import { EFFECTS } from '../core/effects';
 import { peakRange } from '../core/audio';
@@ -285,7 +287,9 @@ function moveClip(e: PointerEvent<HTMLButtonElement>, clip: Clip, width: number,
             if (edge === 'l') {
               c.start = clamp(at, 0, src.start + src.length - 0.125);
               c.length = src.length + src.start - c.start;
-              if (src.layers) c.layers = retimeLayers(src, src.start, c.start, tm).layers;
+              const { layers, segments } = retimeLayers(src, src.start, c.start, tm);
+              if (layers) c.layers = layers;
+              if (segments) c.segments = segments;
             } else c.length = clamp(at - c.start, 0.125, d.lengthBeats - c.start);
           }
         }
@@ -304,6 +308,13 @@ function moveClip(e: PointerEvent<HTMLButtonElement>, clip: Clip, width: number,
       }
     },
   );
+}
+/** Where any part changes look, in milliseconds after the clip starts. */
+function changeTimes(c: Clip, tm: TempoMap) {
+  if (!c.segments?.some((p) => p.later)) return [];
+  const span = clipSpan(c, tm);
+  const all = c.segments.flatMap((p) => partPhases(p, c, span, tm).slice(1));
+  return [...new Set(all.map((p) => Math.round(p.startMs - span.startMs)))];
 }
 function trackToggle(track: Track, key: 'mute' | 'solo' | 'lock') {
   edit('Toggle ' + key, (d) => {
@@ -584,8 +595,7 @@ export const Timeline = memo(function Timeline() {
                       const selected = selection.clipIds.includes(c.id);
                       const lead = c.segments?.[0] ?? c;
                       const layers = activeLayers(c).length;
-                      const previewOnly =
-                        !!layers || !!c.blend || (c.segments ?? [c]).some((p) => p.effect === CUSTOM);
+                      const previewOnly = !!layers || !!c.blend || looksIn(c).some((p) => p.effect === CUSTOM);
                       const name = c.segments ? c.segments.length + ' parts' : effectName(c);
                       const textWidth = name.length * 6.6 + 17;
                       const short = width < textWidth;
@@ -639,6 +649,9 @@ export const Timeline = memo(function Timeline() {
                         >
                           {(width >= textWidth + 22 || (iconOnly && width >= 18)) && <Glyph id={c.effect} />}
                           {!iconOnly && <span>{label}</span>}
+                          {changeTimes(c, tm).map((at) => (
+                            <i key={at} className="partChange" style={{ left: (at * w) / ms }} />
+                          ))}
                           {c.blend && (
                             <i
                               className="blendIn"
