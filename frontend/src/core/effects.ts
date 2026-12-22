@@ -5,11 +5,12 @@ import type { Hex, ParamValue } from './model';
  *
  * "native" effects map one-to-one to a receiver firmware effect code and
  * compile to a single event. "compiled" effects do not exist in firmware; the
- * compiler expands them into several native events (see compile.ts).
+ * compiler expands them into several native events (see compile.ts). "design"
+ * effects only preview in Studio. No receiver plays them, so they block export.
  */
 
 export type ParamKey = 'color' | 'color2' | 'speed' | 'width' | 'reverse' | 'direction';
-export type EffectCategory = 'Basic' | 'Motion' | 'Texture' | 'Field' | 'Tempo';
+export type EffectCategory = 'Basic' | 'Motion' | 'Texture' | 'Field' | 'Tempo' | 'Custom';
 export type SweepDirection = 'lr' | 'rl' | 'fb' | 'co';
 
 export interface EffectDef {
@@ -17,7 +18,7 @@ export interface EffectDef {
   name: string;
   description: string;
   category: EffectCategory;
-  kind: 'native' | 'compiled';
+  kind: 'native' | 'compiled' | 'design';
   params: ParamKey[];
   defaults: Record<string, ParamValue>;
   /** Default length in beats when added from the library. */
@@ -219,6 +220,16 @@ export const EFFECTS: Record<string, EffectDef> = Object.fromEntries(
       defaults: { color: WHITE },
       defaultLength: 16,
     }),
+    def({
+      id: 'custom',
+      name: 'Custom effect',
+      description: 'Your own colors, trail and brightness. Preview only: receivers cannot play it yet',
+      category: 'Custom',
+      kind: 'design',
+      params: [],
+      defaults: {},
+      defaultLength: 16,
+    }),
   ].map((d) => [d.id, d]),
 );
 
@@ -228,6 +239,7 @@ export const CATEGORIES: { id: EffectCategory; label: string }[] = [
   { id: 'Texture', label: 'Texture' },
   { id: 'Field', label: 'Field-aware' },
   { id: 'Tempo', label: 'Tempo-aware' },
+  { id: 'Custom', label: 'Your own · preview only' },
 ];
 
 export function effectDef(id: string): EffectDef {

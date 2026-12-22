@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CUSTOM, MAX_STOPS } from './customEffect';
 import { EFFECTS } from './effects';
 import { RECEIVER_MAX_EVENTS } from './compile';
 import { CUE_SLOTS, LENGTH_UNITS, MAX_PROP_ID, SCHEMA_VERSION, curves, type Show } from './model';
@@ -185,9 +186,60 @@ export const planSchema = z
     (p) => (p.ledCount === null ? !p.parts.length : p.parts.reduce((n, v) => n + v.leds, 0) === p.ledCount),
     'part lengths must cover the planned strip',
   );
+const clock = z.object({ value: z.number().min(0.05).max(3600), unit: z.enum(['seconds', 'counts']) }).strict();
+const level = z.number().int().min(0).max(255);
+const lights = z.number().int().min(0).max(4096);
+// Strict for the same reason as plans.
+export const customEffectSchema = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    color: z
+      .object({
+        stops: z
+          .array(z.object({ at: percent, color: hex, name: z.string().max(32) }).strict())
+          .min(1)
+          .max(MAX_STOPS)
+          .refine((s) => s.every((v, i) => !i || v.at > s[i - 1]!.at), 'color stops are out of order'),
+        along: z.enum(['path', 'height', 'time', 'head']),
+        softness: percent,
+        size: lights.min(2).nullable(),
+        loop: z.boolean(),
+        clock: clock.nullable(),
+        backward: z.boolean(),
+      })
+      .strict()
+      .refine((c) => c.along !== 'time' || c.clock, 'a color change needs a duration'),
+    motion: z
+      .object({
+        clock,
+        reverse: z.boolean(),
+        head: lights.min(1),
+        trail: lights,
+        fade: z.enum(['even', 'fast', 'slow']),
+        peak: level,
+        tail: level,
+        rest: level,
+        closed: z.boolean(),
+      })
+      .strict()
+      .nullable(),
+    brightness: z
+      .object({ high: level, low: level, clock: clock.nullable() })
+      .strict()
+      .refine((b) => b.low <= b.high, 'the low level is above the high level'),
+  })
+  .strict()
+  .refine((e) => e.motion || e.color.along !== 'head', 'colors follow a head that does not move');
+/** A custom effect carries its own controls. Every other effect must not. */
+const ownControls = (step: { effect: string; custom?: unknown; keys?: unknown }) =>
+  (step.effect === CUSTOM) === !!step.custom && !(step.custom && step.keys);
 const stripEffect = {
   keys: animationKeys.optional(),
-  effect: id.refine((k) => Object.hasOwn(EFFECTS, k) && EFFECTS[k]!.kind === 'native', 'invalid strip effect'),
+  custom: customEffectSchema.optional(),
+  effect: id.refine(
+    (k) => Object.hasOwn(EFFECTS, k) && (EFFECTS[k]!.kind === 'native' || k === CUSTOM),
+    'invalid strip effect',
+  ),
   params: z
     .object({
       color: hex.optional(),
@@ -209,7 +261,8 @@ const segments = z
         leds: z.number().int().min(1).max(4096),
         ...stripEffect,
       })
-      .refine(hasControls, 'missing segment controls'),
+      .refine(hasControls, 'missing segment controls')
+      .refine(ownControls, 'invalid custom effect'),
   )
   .min(2)
   .max(RECEIVER_MAX_EVENTS)
@@ -218,7 +271,8 @@ const length = z.number().finite().min(0.125).max(100000);
 const sequenceStep = z.union([
   z
     .object({ ...stripEffect, length, segments: z.never().optional() })
-    .refine(hasControls, 'missing effect controls'),
+    .refine(hasControls, 'missing effect controls')
+    .refine(ownControls, 'invalid custom effect'),
   z.object({ effect: z.literal('segments'), params: z.object({}), length, segments }),
 ]);
 
@@ -292,7 +346,9 @@ export const showSchema = z
           params: z.record(z.union([z.string(), z.number(), z.boolean()])),
           segments: segments.optional(),
           keys: animationKeys.optional(),
+          custom: customEffectSchema.optional(),
         })
+        .refine(ownControls, 'invalid custom effect')
         .refine((c) => !c.keys || EFFECTS[c.effect]?.kind === 'native', 'keyframes require a strip effect')
         .refine((c) => (c.effect === 'segments') === !!c.segments, 'invalid segmented clip'),
     ),
@@ -457,11 +513,14 @@ export function parseShow(json: string): Show {
 
 /**
  * Writes the oldest format that keeps everything. Format 2 builds discard fields
- * they do not know, so any plan or exact light position requires format 3, which
- * those builds refuse.
+ * they do not know, so any plan, exact light position or custom effect requires
+ * format 3, which those builds refuse.
  */
 export function serializeShow(show: Show): string {
-  if (show.plans.length || show.profiles.some((p) => p.design?.lights)) return JSON.stringify(show, null, 2);
+  const steps = [...show.clips, ...(show.sequences ?? []).flatMap((s) => s.steps)];
+  const custom = steps.some((s) => s.custom || s.segments?.some((p) => p.custom));
+  if (custom || show.plans.length || show.profiles.some((p) => p.design?.lights))
+    return JSON.stringify(show, null, 2);
   const { plans: _, ...rest } = show;
   return JSON.stringify({ ...rest, schemaVersion: 2 }, null, 2);
 }

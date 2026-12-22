@@ -237,8 +237,65 @@ export interface LightKey {
   curve: (typeof curves)[number];
 }
 
+/** Real time, or counts that follow the tempo map. */
+export interface EffectClock {
+  value: number;
+  unit: 'seconds' | 'counts';
+}
+export interface ColorStop {
+  /** Percent of the way through the pattern. */
+  at: number;
+  color: Hex;
+  /** May be empty. */
+  name: string;
+}
+/**
+ * A look drawn from its own controls instead of a receiver effect. Color, motion
+ * and brightness are separate, so editing one leaves the others alone. Levels run
+ * 0-255 and apply before the hardware profile's limit. No receiver plays these yet.
+ */
+export interface CustomEffect {
+  name: string;
+  color: {
+    stops: ColorStop[];
+    /** What the stops are laid across. Head measures back from the moving light. */
+    along: 'path' | 'height' | 'time' | 'head';
+    /** 0 switches halfway between two stops. 100 blends the whole way. */
+    softness: number;
+    /** Lights in one pattern along a path. Null covers the path once. */
+    size: number | null;
+    /** The last color leads back to the first. */
+    loop: boolean;
+    /** One pass through the pattern. Null keeps colors still. */
+    clock: EffectClock | null;
+    backward: boolean;
+  };
+  /** A bright head with lights trailing behind it. Null lights the whole part. */
+  motion: {
+    /** One trip along every light. */
+    clock: EffectClock;
+    reverse: boolean;
+    /** Lights at the head level. */
+    head: number;
+    /** Lights fading behind the head. */
+    trail: number;
+    fade: 'even' | 'fast' | 'slow';
+    peak: number;
+    /** The last trailing light. */
+    tail: number;
+    /** Every light the head and trail are not on. */
+    rest: number;
+    /** The path joins end to start, so the trail wraps from the first pass. */
+    closed: boolean;
+  } | null;
+  /** Scales the whole part. Without a clock it stays at the high level. */
+  brightness: { high: number; low: number; clock: EffectClock | null };
+}
+
 export interface StripSegment {
   keys?: LightKey[];
+  /** Present only when the effect is "custom". */
+  custom?: CustomEffect;
   name: string;
   leds: number;
   effect: string;
@@ -247,6 +304,8 @@ export interface StripSegment {
 
 export interface SequenceStep {
   keys?: LightKey[];
+  /** Present only when the effect is "custom". */
+  custom?: CustomEffect;
   effect: string;
   length: Beat;
   params: Record<string, ParamValue>;

@@ -1,4 +1,5 @@
-import type { Clip, FieldPoint, Id, Show } from './model';
+import type { Clip, FieldPoint, Id, PropDesign, Show } from './model';
+import { momentAt, partHeights, sampleCustom } from './customEffect';
 import { positionAt } from './drill';
 import { isSweepDirection, bandOf, bandColor, FIELD_WIPE_BANDS } from './spatial';
 import type { TempoMap } from './tempo';
@@ -72,8 +73,11 @@ export function evalClip(
   count: number,
   seed: number,
   pos: FieldPoint,
+  design?: PropDesign,
 ): RGB {
-  let { effect, params: P, keys } = clip;
+  let { effect, params: P, keys, custom } = clip;
+  const total = count,
+    address = led;
   if (clip.segments) {
     // The field samples physical addresses. Run each effect in its own local coordinates.
     for (const part of clip.segments) {
@@ -81,6 +85,7 @@ export function evalClip(
         effect = part.effect;
         P = part.params;
         keys = part.keys;
+        custom = part.custom;
         count = part.leds;
         break;
       }
@@ -88,6 +93,14 @@ export function evalClip(
     }
     if (effect === 'segments') return OFF;
   }
+  if (custom)
+    return sampleCustom(
+      custom,
+      momentAt(tm, timing.startMs, tMs),
+      led,
+      count,
+      custom.color.along === 'height' ? partHeights(design, total, address - led, count) : null,
+    ).rgb;
   const lt = tMs - timing.startMs;
   const dur = Math.max(1, timing.endMs - timing.startMs);
   const key = keys && keyAt(keys, Math.max(0, Math.min(100, (100 * lt) / dur)));
@@ -225,7 +238,7 @@ export function performerLeds(ctx: FrameContext, performerIndex: number, ledCoun
       count >= profile.ledCount
         ? Math.floor((i * profile.ledCount) / count)
         : Math.floor(((i + 0.5) / count) * profile.ledCount);
-    out.push(evalClip(clip, timing, ctx.tm, ctx.tMs, led, profile.ledCount, performerIndex, pos));
+    out.push(evalClip(clip, timing, ctx.tm, ctx.tMs, led, profile.ledCount, performerIndex, pos, profile.design));
   }
   return out;
 }

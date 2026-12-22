@@ -28,7 +28,12 @@ export const studioInstructions = [
   'Only include supported effect controls directly on a step/part: colors #RRGGBB, speed 0.05..5, width 0.05..1, reverse boolean, direction lr/rl/fb/co. Native effects also accept optional animation: ' +
     animations.join(', ') +
     '. Effects: ' +
-    JSON.stringify(Object.values(EFFECTS).map((e) => [e.id, e.kind, e.params, e.description])),
+    JSON.stringify(
+      Object.values(EFFECTS)
+        .filter((e) => e.kind !== 'design')
+        .map((e) => [e.id, e.kind, e.params, e.description]),
+    ),
+  'A clip or part with effect "custom" was designed by hand and only previews in Studio. It blocks export. You cannot create or edit one. Relight replaces it, so say what would be lost.',
 ].join('\n');
 
 export type ContextScope = 'Overview' | 'Selection' | 'Full show';

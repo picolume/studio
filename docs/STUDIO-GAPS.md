@@ -127,6 +127,8 @@ Use the [direction walkthrough](ANIMATION-PARTS.md) to test motion on the same g
 
 Compare [three options at the same point in the music](EFFECTS-DESIGNER.md). Check the draft, saved item and receiver result separately.
 
+Milestone 3A covers color stops along a path, height, time or the moving head from G56, and the separate head, trail, background, wrap and brightness controls from G57. Both only preview in Studio. Saved palettes and edges that soften during a clip remain open.
+
 | ID · Kind | Where current support ends | Candidate addition | How to decide whether it helps |
 |---|---|---|---|
 | G55 · New | The custom sequence preview loops one pass. Multiple editable alternatives have no shared musical comparison view. | Synchronize candidate previews to one local recording and playhead. Preserve the original and support a revision based on selected details. | Switch options mid-phrase without jumping. Keep the 5:10 hit and all unrelated parts unchanged. |

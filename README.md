@@ -106,6 +106,12 @@ Choose **New sequence → Use prop profile** to copy the selected track’s part
 
 Choose **Add keyframes** on a strip effect in the sequence editor or inspector. Start with a preset or add a key. Drag points horizontally for time and vertically for brightness. Select a key for precise values and choose how it transitions to the next one. Color, speed and width appear when the effect supports them. Time is a percentage of elapsed step duration. The endpoints stay at 0% and 100%. **Clear** restores the underlying static effect.
 
+### Make your own effect
+
+Choose **Custom effect** in the effect list of a step, part or clip. Color, motion and brightness have separate controls, so shortening a trail leaves its speed and colors alone. Drag color stops along the bar and choose whether they follow the path, height, time or the moving head. Set the lap in seconds or counts, then the head width, trail length and levels. Click a light on the preview strip to see where its color comes from. **Put back** returns to the look you opened.
+
+**Receivers cannot play custom effects yet.** They preview in the editor and on the field, and a show with one on its timeline will not export. Choose a receiver effect for those clips first. Earlier Studio versions refuse to open a show that contains one.
+
 To try the wing design with music and a matching rehearsal ZIP, run `npm run samples -- --designer` in `frontend` and open **Prism Wings.lum** from `build/bin/rehearsal`.
 
 ### Receiver compatibility

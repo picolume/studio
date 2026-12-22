@@ -37,6 +37,7 @@ import { useEditor, beginGesture, edit, toast } from '../state/store';
 import * as cmd from '../state/commands';
 import { tempoMapOf, formatTime } from '../core/tempo';
 import type { Clip, Show, Track } from '../core/model';
+import { CUSTOM, effectName } from '../core/customEffect';
 import { EFFECTS } from '../core/effects';
 import { peakRange } from '../core/audio';
 import { useAudio, toggleMute, setVolume } from '../state/audio';
@@ -546,9 +547,9 @@ export const Timeline = memo(function Timeline() {
                       const width = x(Math.min(show.lengthBeats, c.start + c.length)) - x(c.start);
                       if (width <= 0) return null;
                       const selected = selection.clipIds.includes(c.id);
-                      const name = c.segments
-                        ? c.segments.length + ' parts'
-                        : (EFFECTS[c.effect]?.name ?? c.effect);
+                      const lead = c.segments?.[0] ?? c;
+                      const previewOnly = (c.segments ?? [c]).some((p) => p.effect === CUSTOM);
+                      const name = c.segments ? c.segments.length + ' parts' : effectName(c);
                       const textWidth = name.length * 6.6 + 17;
                       const short = width < textWidth;
                       const iconOnly = short && width < 54;
@@ -569,18 +570,28 @@ export const Timeline = memo(function Timeline() {
                         <button
                           key={c.id}
                           aria-label={name}
-                          title={name + ' · ' + c.length + ' beats'}
+                          title={
+                            name +
+                            ' · ' +
+                            c.length +
+                            ' beats' +
+                            (previewOnly ? ' · preview only, blocks export' : '')
+                          }
                           onPointerDown={(e) => moveClip(e, c, w, ms)}
                           className={
                             'clip ' +
                             (width < textWidth + 22 ? 'compact ' : '') +
                             (selected ? 'selected ' : '') +
+                            (previewOnly ? 'previewOnly ' : '') +
                             c.effect
                           }
                           style={{
                             ...tint(
                               String(
-                                c.segments?.[0]?.params.color ?? c.params.color ?? group?.color ?? 'var(--accent)',
+                                lead.custom?.color.stops[0]!.color ??
+                                  lead.params.color ??
+                                  group?.color ??
+                                  'var(--accent)',
                               ),
                             ),
                             left: x(c.start) + 1,

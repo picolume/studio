@@ -28,6 +28,7 @@ export function sequenceClips(steps: SequenceStep[], trackId: string, start: num
             segments: step.segments.map((p) => ({
               ...p,
               ...(p.keys ? { keys: p.keys.map((k) => ({ ...k })) } : {}),
+              ...(p.custom ? { custom: structuredClone(p.custom) } : {}),
               params: { ...p.params },
             })),
           }
@@ -36,6 +37,7 @@ export function sequenceClips(steps: SequenceStep[], trackId: string, start: num
         ...step,
         ...copy,
         ...(step.keys ? { keys: step.keys.map((k) => ({ ...k })) } : {}),
+        ...(step.custom ? { custom: structuredClone(step.custom) } : {}),
         params: { ...step.params },
         trackId,
         id: newId('clip'),
@@ -71,13 +73,17 @@ export function planSequence(show: Show, steps: SequenceStep[], trackId: string,
     return {
       error: `This would exceed the ${RECEIVER_MAX_EVENTS}-event limit. Shorten the sequence or free up events.`,
     };
-  if (!eventsPerClip[added[0]!.id]) return { error: 'Choose a track with assigned props.' };
+  // A preview-only step has no events, though its track may still have props.
+  const preview = diagnostics.filter((d) => d.code === 'preview-only').flatMap((d) => d.clipIds ?? []);
+  if (!added.some((c) => eventsPerClip[c.id] || preview.includes(c.id)))
+    return { error: 'Choose a track with assigned props.' };
   return {
     clips,
     ids: added.map((c) => c.id),
     overlaps: overlaps.length,
     eventCount,
     keys: keyCount(wire.events),
+    previewOnly: added.some((c) => preview.includes(c.id)),
   };
 }
 

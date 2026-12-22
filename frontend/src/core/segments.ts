@@ -6,7 +6,7 @@ export const stripLength = (parts: StripSegment[]) => parts.reduce((sum, p) => s
 export function splitSegment(steps: SequenceStep[], index: number, leds: number) {
   return steps.map((s): SequenceStep => {
     const parts = s.segments?.slice() ?? [
-      { name: 'Part 1', leds, effect: s.effect, params: s.params, keys: s.keys },
+      { name: 'Part 1', leds, effect: s.effect, params: s.params, keys: s.keys, custom: s.custom },
     ];
     const p = parts[index]!;
     if (p.leds < 2) return s;
@@ -42,7 +42,13 @@ export function mergeSegment(steps: SequenceStep[], index: number) {
     const parts = s.segments!.slice();
     const keep = parts[index]!;
     if (parts.length === 2)
-      return { length: s.length, effect: keep.effect, keys: keep.keys, params: { ...keep.params } };
+      return {
+        length: s.length,
+        effect: keep.effect,
+        keys: keep.keys,
+        custom: keep.custom,
+        params: { ...keep.params },
+      };
     const neighbor = index === parts.length - 1 ? index - 1 : index + 1;
     parts.splice(Math.min(index, neighbor), 2, { ...keep, leds: keep.leds + parts[neighbor]!.leds });
     return { ...s, segments: parts };
@@ -51,7 +57,9 @@ export function mergeSegment(steps: SequenceStep[], index: number) {
 
 export function forPart(step: SequenceStep, index: number): SequenceStep {
   const part = step.segments?.[index];
-  return part ? { effect: part.effect, params: part.params, length: step.length, keys: part.keys } : step;
+  return part
+    ? { effect: part.effect, params: part.params, length: step.length, keys: part.keys, custom: part.custom }
+    : step;
 }
 
 export function withPart(step: SequenceStep, index: number, next: SequenceStep): SequenceStep {
@@ -60,7 +68,7 @@ export function withPart(step: SequenceStep, index: number, next: SequenceStep):
     ...step,
     length: next.length,
     segments: step.segments.map((p, i) =>
-      i === index ? { ...p, effect: next.effect, params: next.params, keys: next.keys } : p,
+      i === index ? { ...p, effect: next.effect, params: next.params, keys: next.keys, custom: next.custom } : p,
     ),
   };
 }

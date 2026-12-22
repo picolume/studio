@@ -19,7 +19,10 @@ const beat = z.number().finite().min(0).max(100000);
 const hex = z.string().regex(/^#[0-9a-f]{6}$/i);
 const light = z
   .object({
-    effect: z.string().refine((id) => Object.hasOwn(EFFECTS, id), 'Unknown effect'),
+    effect: z
+      .string()
+      .refine((id) => Object.hasOwn(EFFECTS, id), 'Unknown effect')
+      .refine((id) => EFFECTS[id]?.kind !== 'design', 'Custom effects can only be made by hand'),
     color: hex.optional(),
     color2: hex.optional(),
     speed: z.number().min(0.05).max(5).optional(),
@@ -200,6 +203,8 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
         if (targets.length !== 1) throw Error('Choose one named part of this clip.');
         const target = targets[0]!;
         const step = effectStep(a.light, clip.length);
+        const replaced = target.custom?.name;
+        delete target.custom;
         target.effect = step.effect;
         target.params = step.params;
         if (step.keys) target.keys = step.keys;
@@ -210,6 +215,7 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
             ' · beat ' +
             clip.start +
             (a.part ? ' · ' + a.part : '') +
+            (replaced ? ' · remove custom effect “' + replaced + '”' : '') +
             ' · replace lighting with ' +
             step.effect +
             (a.light.color ? ' ' + a.light.color : '') +
@@ -362,7 +368,8 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
   if (!checked.success) throw Error(checked.error.issues[0]!.message);
   const result = compileShow(show);
   // A planning-only show can still have no events. Export readiness reports that separately.
-  const error = result.diagnostics.find((d) => d.severity === 'error');
+  // A look still being designed must not stop somebody drafting the rest of the show.
+  const error = result.diagnostics.find((d) => d.severity === 'error' && d.code !== 'preview-only');
   if (error) throw Error(error.message);
   return {
     show,
@@ -370,6 +377,8 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
     changes,
     start: Number.isFinite(start) ? start : 0,
     readiness: exportReadiness(result),
-    warnings: result.diagnostics.filter((d) => d.severity === 'warning').map((d) => d.message),
+    warnings: result.diagnostics
+      .filter((d) => d.severity === 'warning' || d.code === 'preview-only')
+      .map((d) => d.message),
   };
 }

@@ -26,7 +26,10 @@ import { forPart, withPart, stripLength } from '../core/segments';
 import { Keyframes } from './Keyframes';
 import type { Clip, Track, Show, ParamValue } from '../core/model';
 import { addClip, targetTrackId, snapBeat, duplicateSelection, deleteSelection } from '../state/commands';
+import { CUSTOM, lightColor, startCustom } from '../core/customEffect';
 import { EFFECTS, paramsFor, CATEGORIES, HEX_RE } from '../core/effects';
+import { targetProfile } from '../core/sequenceStart';
+import { EffectDesigner } from './EffectDesigner';
 import { Glyph } from './Timeline';
 import { openRoster } from './RosterEditor';
 import { evalClip } from '../core/render';
@@ -51,7 +54,7 @@ function Art({ clip, mini = false }: { clip: Clip; mini?: boolean }) {
       const sample = { ...clip, start: 0, length: 8 };
       c.fillStyle = '#0d0c18';
       c.fillRect(0, 0, w, h);
-      const base = String(clip.params.color ?? '#995aff');
+      const base = lightColor(clip, '#995aff');
       const g = c.createRadialGradient(w * 0.5, h * 0.45, 1, w * 0.5, h * 0.45, w * 0.5);
       if (HEX_RE.test(base)) {
         g.addColorStop(0, base + '36');
@@ -168,7 +171,10 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
       c.params[k] = v;
     });
   const params = def?.params ?? [];
-  const color = String(c.params.color ?? '#af80ff');
+  const color = lightColor(c);
+  const profile = targetProfile(show, c.trackId);
+  const total = c.segments ? stripLength(c.segments) : (profile?.ledCount ?? 164);
+  const drawn = !!profile?.design && profile.ledCount === total;
   return (
     <>
       <section className="details">
@@ -210,7 +216,11 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
                 update((c) => {
                   c.effect = e.target.value;
                   delete c.keys;
-                  c.params = paramsFor(c.effect, { color });
+                  delete c.custom;
+                  if (c.effect === CUSTOM) {
+                    c.params = {};
+                    c.custom = startCustom('Traveling light', color);
+                  } else c.params = paramsFor(c.effect, { color });
                 })
               }
             >
@@ -238,6 +248,8 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
             <StepControls
               key={c.id + ':' + part}
               step={forPart(c, part)}
+              leds={c.segments[part]!.leds}
+              drawn={drawn}
               hideDuration
               update={(next) =>
                 update((clip) => {
@@ -284,6 +296,21 @@ function ClipEditor({ clip: c, track: t }: { clip: Clip; track: Track }) {
             </div>
           </div>
         </section>
+        {c.custom && (
+          <section>
+            <EffectDesigner
+              key={c.id}
+              effect={c.custom}
+              leds={total}
+              drawn={drawn}
+              change={(custom) =>
+                update((clip) => {
+                  clip.custom = custom;
+                })
+              }
+            />
+          </section>
+        )}
         {def?.kind === 'native' && (
           <section>
             <Keyframes
@@ -515,7 +542,15 @@ function Library() {
                     >
                       <Art
                         mini
-                        clip={{ id: '', trackId: '', start: 0, length: 8, effect: d.id, params: d.defaults }}
+                        clip={{
+                          id: '',
+                          trackId: '',
+                          start: 0,
+                          length: 8,
+                          effect: d.id,
+                          params: d.defaults,
+                          ...(d.id === CUSTOM && { custom: startCustom('Soft ribbon') }),
+                        }}
                       />
                       <span>
                         <Glyph id={d.id} />
@@ -558,18 +593,23 @@ export const Inspector = memo(function Inspector() {
             <h4>{clipIds.length} clips selected</h4>
             <Color
               label="Recolor selection"
-              value={String(c?.params.color ?? '#ffffff')}
+              value={c ? lightColor(c, '#ffffff') : '#ffffff'}
               change={(v) =>
                 edit('Recolor clips', (d) => {
                   for (const a of d.clips)
                     if (clipIds.includes(a.id) && !d.tracks.find((t) => t.id === a.trackId)?.lock) {
                       if (a.segments)
-                        a.segments = a.segments.map((p) => ({
-                          ...p,
-                          keys: p.keys?.map((k) => ({ ...k, color: v })),
-                          params: { ...p.params, color: v },
-                        }));
-                      else {
+                        // One color would erase a designed palette.
+                        a.segments = a.segments.map((p) =>
+                          p.custom
+                            ? p
+                            : {
+                                ...p,
+                                keys: p.keys?.map((k) => ({ ...k, color: v })),
+                                params: { ...p.params, color: v },
+                              },
+                        );
+                      else if (!a.custom) {
                         a.params.color = v;
                         a.keys = a.keys?.map((k) => ({ ...k, color: v }));
                       }

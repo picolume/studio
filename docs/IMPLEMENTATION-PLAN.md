@@ -4,7 +4,7 @@
 
 **First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
 
-**1A through 1D and 2A through 2D are implemented locally, including the phase 2 failure drill. Nothing from phase 2 has been checked on a real prop. The 1D volunteer trial is pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+**1A through 1D and 2A through 2D are implemented locally, including the phase 2 failure drill. 3A is implemented as a Studio preview. Nothing from phase 2 has been checked on a real prop. The 1D and 3A volunteer trials are pending.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
 
 ## Delivery sequence
 
@@ -106,6 +106,10 @@ Studio now compares the show before and after any hardware change. **Review hard
 | 3B · Combine animations | Independent clocks, selected-light overlays, transition controls and output inspection | Inspect the outgoing purple and incoming lime at light 83 at 5:15.500. The incoming head is at 85, then 92 at 5:16. End an accent and reveal the current underlying phase. Protected ranges remain black. Seek and continuous playback agree. |
 | 3C · Compare and revise | Three synchronized alternatives on the same excerpt, manual or AI-assisted | Compare A/B/C from 5:08 through 5:38 without restarting music. Revise B using one detail of A. Leave the original and other proposals intact. Display support status and whole-show cost for each. |
 | 3D · Save and retarget | Palette, effect, layered look and sequence saved independently with dependency review | Reopen Soft ribbon without the original prop. Compare a 4.34-second lap and a 2.17-second lap on 31 lights. Updating one placement leaves the original and other uses unchanged. |
+
+**3A scope.** A custom effect is a choice beside the receiver effects, on a whole strip or one named part. Color, motion and brightness are stored separately. Every value is computed from the time since the clip started, so a direct seek and continuous playback agree. Its lap can follow seconds or counts. Colors by height use the drawn light positions and follow the path, with a notice, when nobody has drawn them.
+
+Receiver 0.3.0 cannot play these looks, so the compiler reports each one by name and blocks export. It never substitutes a native effect. A show with a custom effect is saved as format 3, which released Studio versions refuse. Format 3 development builds made before 3A do not know this effect and should not be used to resave such a show. Still open are layers and transitions in 3B, edges that soften during a clip for the 3C revision, and saving an effect or palette on its own in 3D. Splitting a clip or starting a new step restarts its motion, as it does for receiver effects. See [how to verify 3A](#verify-milestone-3a).
 
 **Release decision.** Permit design previews for unsupported effects with a visible limitation. Export only validated output. An accepted approximation retains its original draft and lists visible differences for the next volunteer.
 
@@ -212,3 +216,15 @@ The [motion tests](../frontend/src/core/motion.test.ts) cover every row of the [
 7. On the real prop, run a light test on the shorter or reversed build and compare the first and last lights with the designer. This step is still open.
 
 The [comparison tests](../frontend/src/core/assignment.test.ts) check the unresolved props against the compiler, all six preset routes in both directions, shared edits and removed hardware. The [review tests](../frontend/src/ui/assignmentReview.test.ts) click the real controls and check that a mapped light sits in the same place in the designer, sequence preview and light test, forward and reversed.
+
+## Verify milestone 3A
+
+1. Open **Prism Wings.lum**, made with `npm run samples -- --designer`. Choose **Effects → Custom → New sequence → Use prop profile → Continue**. Select the left wing and enter 62 for **Last LED**.
+2. Set **Effect** to **Custom effect** and **Start over from** to **Soft ribbon**. Studio should show a 4.34-second lap, 70 ms per light on 62 lights and one head light with nine trailing lights. The levels behind the head should read 100, 91, 83 and so on, down to 22 percent, then 5 for the other lights.
+3. Change **Trail behind the head** to 4. The change list should name only the trail. Play the preview. The lap, the head and the other parts should look the same as before.
+4. Set **End of trail** to 21.6%. Hover over the level bars. They should match the shorter trail in the [walkthrough](EFFECTS-DESIGNER.md#head-trail-and-brightness), 255, 205, 155, 105 and 55, then 12.
+5. Click a light on the strip. Studio should name its color, its place behind the head, both levels and the hardware limit. Choose **Put back**. The nine-light trail should return.
+6. Name and place the sequence. The clip has a dashed edge, the field shows the effect and export is blocked with the effect's name. Undo once. The show should be ready to export again.
+7. Ask a volunteer who has not seen the controls to shorten only the trail and explain what stayed the same. This step is still open.
+
+The [effect tests](../frontend/src/core/customEffect.test.ts) compare both trails with the written levels, sample every part each 10 ms for two laps, and check the 5:15.500 and 5:16 head positions, the wrap at 139, color placement, tempo changes, refused files and blocked export. They use the reported 2026 addresses, not a real prop. The [editor tests](../frontend/src/ui/effectDesigner.test.ts) click the real controls.

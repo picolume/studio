@@ -164,12 +164,14 @@ The [receiver 0.3.0 study](RECEIVER-FEASIBILITY.md) measured 1,932 events when t
 
 ## Try a smaller version in Studio today
 
+Milestone 3A added **Custom effect** for the color, trail and brightness controls in section 2. [Try the shorter trail](IMPLEMENTATION-PLAN.md#verify-milestone-3a). It only previews in Studio. The steps below use effects that receivers can play.
+
 1. Open **Effects → Custom → New sequence** on a practice track. Choose **Use prop profile** for a profile with named ranges. Select **Continue**.
 2. On Shield, choose **Meteor** for a single-color moving tail. Adjust speed, width and Reverse. On Eye, choose **Solid → Add keyframes**. Set purple at all three keys and try 18%, 94% and 18% brightness at the start, midpoint and end. This illustrates one bounded pulse over a step. It does not loop independently inside that step.
 3. On the two leg runs, choose steady green. Set both routing ranges explicitly to Solid black in every step. Review other clips because the current profile does not enforce a permanent blackout mask.
 4. Scrub or loop in the editor. Use **Save sequence** for a project template. Place a copy for timeline review with the chosen recording. Save the show to retain the template in the `.lum` file. Editing the template leaves placed copies alone.
 
-Current Studio supports native effects, per-part parameters, animation presets and custom keys. Its built-in assistant can draft a sequence with a name during placement. An assistant relight replaces that part’s lighting settings, so inspect any keys it would remove. You can compare the original with one draft on the same recording. Independent saved custom effects, arbitrary simultaneous layers, moving crossfades and three-way comparisons are proposed capabilities. See [current effects and controls](STUDIO-CAPABILITIES.md#effect-reference--l03l04-l10l11).
+Current Studio supports native effects, per-part parameters, animation presets and custom keys. Its built-in assistant can draft a sequence with a name during placement. An assistant relight replaces that part’s lighting settings, so inspect any keys it would remove. You can compare the original with one draft on the same recording. Custom effects with their own colors and trail preview in Studio without exporting. Saving one independently, arbitrary simultaneous layers, moving crossfades and three-way comparisons are proposed capabilities. See [current effects and controls](STUDIO-CAPABILITIES.md#effect-reference--l03l04-l10l11).
 
 ## First volunteer trial
 

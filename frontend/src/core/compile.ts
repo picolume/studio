@@ -1,6 +1,7 @@
 import type { Clip, Hex, Id, Show, LightKey } from './model';
 import { KEY_BYTES, MAX_KEYS } from './animation';
 import { CUE_SLOTS, MAX_PROP_ID } from './model';
+import { CUSTOM, effectName } from './customEffect';
 import { EFFECTS } from './effects';
 import { positionAt } from './drill';
 import { isSweepDirection, bandOf, bandColor, FIELD_WIPE_BANDS } from './spatial';
@@ -183,6 +184,7 @@ export function compileShow(show: Show): CompileResult {
 
   for (const track of show.tracks) {
     const targets = propsOfGroup(track.groupId);
+    const previewOnly = new Map<string, Id[]>();
     const clips = show.clips
       .filter((c) => c.trackId === track.id)
       .reverse()
@@ -235,6 +237,15 @@ export function compileShow(show: Show): CompileResult {
           });
           continue;
         }
+      }
+      // Part of a split strip cannot be left out of a show file, so the whole clip waits.
+      const custom = (clip.segments ?? [clip]).filter((p) => p.effect === CUSTOM);
+      if (custom.length) {
+        for (const name of new Set(custom.map(effectName)))
+          previewOnly.set(name, [...(previewOnly.get(name) ?? []), clip.id]);
+        continue;
+      }
+      if (clip.segments) {
         const s = span(tm, clip.start, end);
         let offset = 0;
         if (s)
@@ -298,6 +309,13 @@ export function compileShow(show: Show): CompileResult {
       }
       eventsPerClip[clip.id] = events.length - before;
     }
+    for (const [name, clipIds] of previewOnly)
+      diagnostics.push({
+        severity: 'error',
+        code: 'preview-only',
+        clipIds,
+        message: `“${name}” on ${track.name} is a custom effect that only plays in Studio. Receivers cannot play it yet. Choose a receiver effect for ${clipIds.length === 1 ? 'that clip' : 'those ' + clipIds.length + ' clips'} before you export.`,
+      });
   }
 
   // --- same-track overlaps

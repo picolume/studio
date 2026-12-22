@@ -1,5 +1,6 @@
 import type { Id } from '../core/model';
 import { exportReadiness } from '../core/compile';
+import { CUSTOM, startCustom } from '../core/customEffect';
 import { effectDef, paramsFor } from '../core/effects';
 import { newId } from '../core/ids';
 import { importLegacyProject } from '../core/legacy';
@@ -161,7 +162,15 @@ export function addClip(effect: string, trackId: Id | null, startBeat: number, l
   const length = Math.min(lengthBeats ?? def.defaultLength, show.lengthBeats - start);
   const id = newId('clip');
   edit(`Add ${def.name}`, (d) => {
-    d.clips.push({ id, trackId: track.id, effect, start, length, params: paramsFor(effect) });
+    d.clips.push({
+      id,
+      trackId: track.id,
+      effect,
+      start,
+      length,
+      params: paramsFor(effect),
+      ...(effect === CUSTOM ? { custom: startCustom() } : {}),
+    });
   });
   set({ selection: { clipIds: [id], trackId: null } });
 }

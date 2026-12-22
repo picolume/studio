@@ -5,9 +5,17 @@ import { profileLights } from '../core/props';
 import { sequenceClips, totalBeats } from '../core/sequences';
 import { tempoMapOf } from '../core/tempo';
 import { evalClip } from '../core/render';
-import { EFFECTS } from '../core/effects';
+import {
+  effectName,
+  levelPercent,
+  lightColor,
+  momentAt,
+  partHeights,
+  sampleCustom,
+  toHex,
+} from '../core/customEffect';
 import { forPart } from '../core/segments';
-import { Btn } from './kit';
+import { Btn, Num } from './kit';
 
 export function SequencePreview({
   steps,
@@ -36,6 +44,7 @@ export function SequencePreview({
   const fits = profile?.ledCount === leds;
   const points = useMemo(() => (design && fits ? profileLights(design, leds) : undefined), [design, fits, leds]);
   const [playing, play] = useState(false);
+  const [light, inspect] = useState<number | null>(null);
   const tm = tempoMapOf(tempo);
   const clips = useMemo(() => sequenceClips(steps, '', start), [steps, start]);
   const origin = tm.beatToMs(start);
@@ -83,7 +92,7 @@ export function SequencePreview({
     const pitch = cv.width / leds;
     ctx.clearRect(0, 0, cv.width, cv.height);
     for (let i = 0; i < leds; i++) {
-      const rgb = evalClip(clip, timing, tm, now, i, leds, 1, { x: 0, y: 0 });
+      const rgb = evalClip(clip, timing, tm, now, i, leds, 1, { x: 0, y: 0 }, fits ? design : undefined);
       ctx.fillStyle = 'rgb(' + rgb.map((v) => (v * (profile?.brightnessCap ?? 255)) / 255).join(',') + ')';
       const p = points?.[i];
       if (prop && p) {
@@ -98,6 +107,44 @@ export function SequencePreview({
       ctx.fillRect(i * pitch, 0, Math.max(1, pitch - 2), cv.height);
     }
   }, [clip, now, leds, tm, points, showShape, profile]);
+  const facts = light !== null && light < leds ? explain(light) : null;
+
+  /** Says why one light looks the way it does right now, in the order the values apply. */
+  function explain(led: number) {
+    const timing = { startMs: tm.beatToMs(clip.start), endMs: tm.beatToMs(clip.start + clip.length) };
+    const drawing = fits ? design : undefined;
+    const cap = profile?.brightnessCap ?? 255;
+    const rgb = evalClip(clip, timing, tm, now, led, leds, 1, { x: 0, y: 0 }, drawing);
+    const final = toHex(rgb.map((v) => (v * cap) / 255));
+    let from = 0;
+    const own = clip.segments?.find((p) => led < from + p.leds || ((from += p.leds), false));
+    const look = own ?? clip;
+    const steps = [(own ? own.name + ' · ' : '') + effectName(look)];
+    if (look.custom) {
+      const count = own?.leds ?? leds;
+      const s = sampleCustom(
+        look.custom,
+        momentAt(tm, timing.startMs, now),
+        led - from,
+        count,
+        look.custom.color.along === 'height' ? partHeights(drawing, leds, from, count) : null,
+      );
+      steps.push('color ' + toHex(s.color).toUpperCase());
+      const m = look.custom.motion;
+      if (m) {
+        const place =
+          s.behind === null || s.behind >= m.head + m.trail
+            ? 'away from the head'
+            : s.behind < m.head
+              ? 'on the head'
+              : s.behind - m.head + 1 + ' behind the head';
+        steps.push(place + ' ' + levelPercent(s.motion) + '%');
+      }
+      steps.push('brightness ' + levelPercent(s.brightness) + '%');
+    }
+    steps.push('hardware limit ' + levelPercent(cap) + '%');
+    return { final, text: steps.join(' · ') };
+  }
 
   return (
     <div className="seqPreview">
@@ -111,7 +158,7 @@ export function SequencePreview({
           {clip.segments ? clip.segments.length + ' parts' : 'Whole strip'} · {leds} LEDs
         </h4>
         <span>
-          {EFFECTS[forPart(clip, part).effect]!.name} ·{' '}
+          {effectName(forPart(clip, part))} ·{' '}
           <span className="readout">
             {position.toFixed(2)} / {+length.toFixed(3)} beats
           </span>
@@ -125,7 +172,28 @@ export function SequencePreview({
       {points && showShape && (
         <canvas ref={shape} className="propPreview" width="960" height="640" aria-label="Animated prop preview" />
       )}
-      <canvas ref={canvas} width={Math.max(1600, leds)} height="32" aria-label="LED strip preview" />
+      <canvas
+        ref={canvas}
+        className="pickable"
+        width={Math.max(1600, leds)}
+        height="32"
+        aria-label="LED strip preview"
+        title="Click a light to see where its color comes from"
+        onClick={(e) => {
+          const box = e.currentTarget.getBoundingClientRect();
+          inspect(Math.max(0, Math.min(leds - 1, Math.floor(((e.clientX - box.left) / box.width) * leds))));
+        }}
+      />
+      {facts && (
+        <div className="lightFacts inline" role="status">
+          Light
+          <Num label="Light to explain" min={1} max={leds} value={light! + 1} onValue={(n) => inspect(n - 1)} />
+          <span>
+            <em style={{ background: facts.final }} />
+            {facts.text} → {facts.final.toUpperCase()}
+          </span>
+        </div>
+      )}
       <div className="inline">
         <Btn title={playing ? 'Pause preview' : 'Loop preview'} onClick={() => play(!playing)}>
           {playing ? <Pause /> : <Play />}
@@ -140,7 +208,7 @@ export function SequencePreview({
                 key={c.id}
                 style={{
                   flex: c.length,
-                  background: String(forPart(c, part).params.color ?? '#af80ff'),
+                  background: lightColor(forPart(c, part)),
                   opacity: c === clip ? 1 : 0.45,
                 }}
               />

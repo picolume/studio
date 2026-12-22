@@ -772,6 +772,10 @@ input[type='range']::-webkit-slider-thumb {
   background: color-mix(in srgb, var(--tint) 58%, #14151b);
   z-index: 1;
 }
+/* Plays in Studio only. */
+.clip.previewOnly {
+  border-style: dashed;
+}
 .clip b {
   position: absolute;
   left: 0;

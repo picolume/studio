@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2, X } from 'lucide-react';
 import { RECEIVER_MAX_EVENTS } from '../core/compile';
+import { CUSTOM, effectName, lightColor, startCustom } from '../core/customEffect';
 import { EFFECTS, paramsFor } from '../core/effects';
 import { newId } from '../core/ids';
 import type { LightSequence, SequenceStep } from '../core/model';
@@ -10,6 +11,7 @@ import { edit, toast, useEditor } from '../state/store';
 import { beat, seek, select } from './session';
 import { Btn, Num, tint } from './kit';
 import { Color } from './Color';
+import { EffectDesigner } from './EffectDesigner';
 import { SequencePreview } from './SequencePreview';
 import { StripLayout } from './StripLayout';
 import { openDesigner } from './PropDesigner';
@@ -20,9 +22,8 @@ import { Keyframes } from './Keyframes';
 import { MAX_KEYS } from '../core/animation';
 import './sequence.css';
 
-const effects = Object.values(EFFECTS).filter((d) => d.kind === 'native');
+const effects = Object.values(EFFECTS).filter((d) => d.kind === 'native' || d.id === CUSTOM);
 const count = (n: number) => +n.toFixed(3);
-const stepColor = (step: SequenceStep) => String(step.params.color ?? '#af80ff');
 
 export function SequenceLibrary() {
   const show = useEditor((s) => s.show);
@@ -72,7 +73,7 @@ export function SequenceLibrary() {
           </div>
           <div className="seqBar">
             {s.steps.map((step, i) => (
-              <span key={i} style={{ flex: step.length, background: stepColor(forPart(step, 0)) }} />
+              <span key={i} style={{ flex: step.length, background: lightColor(forPart(step, 0)) }} />
             ))}
           </div>
           {removing === s.id && (
@@ -243,6 +244,7 @@ function SequenceEditor({
                           segments: step.segments.map((p) => ({
                             ...p,
                             keys: undefined,
+                            custom: undefined,
                             effect: 'solid',
                             params: paramsFor('solid'),
                           })),
@@ -265,8 +267,8 @@ function SequenceEditor({
                   onClick={() => choose(i)}
                 >
                   <span>{i + 1}</span>
-                  <em style={{ background: stepColor(forPart(s, part)) }} />
-                  {EFFECTS[forPart(s, part).effect]!.name}
+                  <em style={{ background: lightColor(forPart(s, part)) }} />
+                  {effectName(forPart(s, part))}
                   <small>{count(s.length)} beats</small>
                 </button>
               ))}
@@ -304,6 +306,8 @@ function SequenceEditor({
             step={forPart(step, part)}
             update={update}
             shared={!!step.segments}
+            leds={step.segments?.[part]?.leds ?? leds}
+            drawn={!!profile?.design && profile.ledCount === leds}
           />
         </div>
         <div className="seqTarget">
@@ -342,6 +346,12 @@ function SequenceEditor({
             )}
           </div>
         </div>
+        {plan.previewOnly && (
+          <p className="warning">
+            This sequence has a custom effect. You can place and rehearse it here, but the show will not export
+            while it is on the timeline.
+          </p>
+        )}
         {plan.error ? (
           <p className="warning">{plan.error}</p>
         ) : (
@@ -398,12 +408,17 @@ export function StepControls({
   shared = false,
   onSeek,
   hideDuration = false,
+  leds,
+  drawn,
 }: {
   step: SequenceStep;
   update: (s: SequenceStep) => void;
   shared?: boolean;
   onSeek?: (at: number) => void;
   hideDuration?: boolean;
+  /** Lights in the part this step plays on. */
+  leds: number;
+  drawn: boolean;
 }) {
   const params = EFFECTS[step.effect]!.params;
   const set = (key: string, value: string | number | boolean) =>
@@ -418,9 +433,17 @@ export function StepControls({
             value={step.effect}
             onChange={(e) => {
               const effect = e.target.value;
+              if (effect === CUSTOM)
+                return update({
+                  ...step,
+                  effect,
+                  params: {},
+                  keys: undefined,
+                  custom: startCustom('Traveling light', lightColor(step, '#38ceff')),
+                });
               const next = paramsFor(effect);
-              if (next.color && step.params.color) next.color = step.params.color;
-              update({ ...step, effect, params: next, keys: undefined });
+              if (next.color && (step.params.color || step.custom)) next.color = lightColor(step);
+              update({ ...step, effect, params: next, keys: undefined, custom: undefined });
             }}
           >
             {effects.map((d) => (
@@ -493,8 +516,17 @@ export function StepControls({
           </button>
         </div>
       )}
-      <Keyframes step={step} onSeek={onSeek} change={(keys) => update({ ...step, keys })} />
-      {!params.length && <p>{EFFECTS[step.effect]!.description}</p>}
+      {step.custom ? (
+        <EffectDesigner
+          effect={step.custom}
+          leds={leds}
+          drawn={drawn}
+          change={(custom) => update({ ...step, custom })}
+        />
+      ) : (
+        <Keyframes step={step} onSeek={onSeek} change={(keys) => update({ ...step, keys })} />
+      )}
+      {!params.length && !step.custom && <p>{EFFECTS[step.effect]!.description}</p>}
     </div>
   );
 }
