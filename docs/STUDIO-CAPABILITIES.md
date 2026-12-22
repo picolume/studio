@@ -4,7 +4,7 @@
 
 Baseline **0.3.0-beta.15** at `7d776b7`. The designer is the only Studio user so far. These are capabilities identified from the application and source, with no volunteer or field validation. The [season workflow](DISCOVERY.md) separates expectations from current behavior.
 
-**Reading the tables.** The middle column describes the built-in Windows assistant today. Operation names such as `lighting` identify edits it can propose for review. “Context” means information the assistant can receive, depending on scope. “Manual” means a person uses Studio for the action. The right column proposes how to support an external assistant. Three read tools exist since 5A. [AI-ACCESS.md](AI-ACCESS.md#what-5a-does) lists what they return.
+**Reading the tables.** The middle column describes the built-in Windows assistant today. Operation names such as `lighting` identify edits it can propose for review. “Context” means information the assistant can receive, depending on scope. “Manual” means a person uses Studio for the action. The right column proposes how to support an external assistant. Three read tools exist since 5A. [AI-ACCESS.md](AI-ACCESS.md#what-5a-does) lists what they return, and [AI-COVERAGE.md](AI-COVERAGE.md) gives the status of every row.
 
 | Access | What the external assistant could do |
 |---|---|
