@@ -19,6 +19,7 @@
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest",
     "test:run": "vitest run",
+    "abilities": "vite-node scripts/write-abilities.ts",
     "fixture": "vite-node scripts/write-contract-fixture.ts"
   },
   "dependencies": {

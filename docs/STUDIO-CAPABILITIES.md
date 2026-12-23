@@ -4,7 +4,7 @@
 
 Baseline **0.3.0-beta.15** at `7d776b7`. The designer is the only Studio user so far. These are capabilities identified from the application and source, with no volunteer or field validation. The [season workflow](DISCOVERY.md) separates expectations from current behavior.
 
-**Reading the tables.** The middle column describes the built-in Windows assistant today. Operation names such as `lighting` identify edits it can propose for review. “Context” means information the assistant can receive, depending on scope. “Manual” means a person uses Studio for the action. The right column proposes how to support an external assistant. Three read tools exist since 5A and three for drafts since 5B. [AI-ACCESS.md](AI-ACCESS.md#what-5a-does) lists what they return, and [AI-COVERAGE.md](AI-COVERAGE.md) gives the status of every row.
+**Reading the tables.** The middle column lists the actions that both kinds of AI can propose today, the chat in Studio and an outside app. Operation names such as `lighting` identify edits it can propose for review. “Context” means information the assistant can receive, depending on scope. “Manual” means a person uses Studio for the action. The right column is the original proposal for an external assistant. Four read tools and three for drafts exist. [AI-ACCESS.md](AI-ACCESS.md#what-5a-does) lists what they return, and [AI-COVERAGE.md](AI-COVERAGE.md) gives the status of every row.
 
 | Access | What the external assistant could do |
 |---|---|
@@ -34,11 +34,11 @@ Sources include [project menu](../frontend/src/main.tsx), [dialogs](../frontend/
 | ID and Studio feature | Built-in AI today | Proposed access and boundary |
 |---|---|---|
 | T01 · Add, replace or remove a soundtrack, decode and display waveform | Context for sampled peaks | Read readiness and duration. Review local file selection or removal. Keep recordings local. |
-| T02 · Estimate BPM, tap tempo, align beat one, set offset and fit length to music | `tempo` can set a BPM, alignment is manual | Read estimate and offset. Draft alignment and fit with old and new duration. Ask the musician to verify the downbeat. |
-| T03 · Tempo map and meter changes | `tempo` adds or replaces a segment | Draft add, change or remove. Show resulting cue times and preserve count positions. |
-| T04 · Add, rename, move or delete rehearsal marks | `marker` creates or renames at a beat | Draft mark edits with linked cues and resulting loop boundaries. |
-| T05 · Assign or clear remote slots A–D | `marker` can assign a slot | Read all four slots, including empty ones. Draft changes showing the former and new mark. No remote commands. |
-| T06 · Mark moments and phrases, answer suggestions and check a replaced recording | Context for moments and phrases. Editing is manual | Read what each moment keeps and whether it was checked with this recording. Draft moments for a listener to confirm. |
+| T02 · Estimate BPM, tap tempo, align beat one, set offset and fit length to music | `tempo` can set a BPM. Alignment is manual | Read estimate and offset. Draft alignment and fit with old and new duration. Ask the musician to verify the downbeat. |
+| T03 · Tempo map and meter changes | `tempo`, `deleteTempo` | Draft add, change or remove. Show resulting cue times and preserve count positions. |
+| T04 · Add, rename, move or delete rehearsal marks | `marker`, `editMarker`, `deleteMarker` | Draft mark edits with linked cues and resulting loop boundaries. |
+| T05 · Assign or clear remote slots A–D | `marker`, `cue` | Read all four slots, including empty ones. Draft changes showing the former and new mark. No remote commands. |
+| T06 · Mark moments and phrases, answer suggestions and check a replaced recording | `phrase`, `deletePhrase`, `moment`, `deleteMoment`. Checking by ear is manual | Read what each moment keeps and whether it was checked with this recording. Draft moments for a listener to confirm. |
 | T07 · Review a tempo or first-beat change against the music map | `tempo` keeps fixed hits and lists it | Read old and new times and conflicts before drafting. |
 
 Sources include [project settings](../frontend/src/ui/Dialogs.tsx), [the soundtrack window](../frontend/src/ui/MusicMap.tsx), [the music map](../frontend/src/core/music.ts), [suggestions](../frontend/src/core/landmarks.ts), [pulse analysis](../frontend/src/core/pulse.ts), [tempo map](../frontend/src/core/tempo.ts) and [audio state](../frontend/src/state/audio.ts).
@@ -47,12 +47,12 @@ Sources include [project settings](../frontend/src/ui/Dialogs.tsx), [the soundtr
 
 | ID and Studio feature | Built-in AI today | Proposed access and boundary |
 |---|---|---|
-| R01 · Find, filter, add, rename and remove performers | Context for roster | Read counts first. Draft edits with group and drill consequences. |
-| R02 · Sections, colors and bulk section assignment | Context | Draft membership and section edits. Preserve the distinction between a section and a lighting group. |
-| R03 · Overlapping groups, groups from sections, field selection and track dependencies | `group` creates one from performers | Draft create, sync, rename, recolor, edit members or remove. List tracks using the group. |
-| R04 · Assign receiver numbers individually or in order, clear IDs and find conflicts | Context for prop IDs | Draft a before/after assignment table, including displaced assignments. Never treat project edits as changing a board's physical number. |
-| R05 · Create, edit, assign and delete hardware profiles | Context for profile names, lengths and parts | Draft LED count, chipset, color order, brightness cap and assignment changes. Show all affected props. |
-| R06 · Prop designer routes, mirror, point editing, strip parts, test chase and assign on save | `layout` changes an existing profile's parts and optionally a preset route | Draft the design with LED totals and affected groups. Preview wiring order locally. Existing clips and templates own separate layouts. |
+| R01 · Find, filter, add, rename and remove performers | `performer`, `editPerformer`, `removePerformers` | Read counts first. Draft edits with group and drill consequences. |
+| R02 · Sections, colors and bulk section assignment | `section`, `deleteSection`, `editPerformer` | Draft membership and section edits. Preserve the distinction between a section and a lighting group. |
+| R03 · Overlapping groups, groups from sections, field selection and track dependencies | `group`, `editGroup`, `deleteGroup`, `groupSections` | Draft create, sync, rename, recolor, edit members or remove. List tracks using the group. |
+| R04 · Assign receiver numbers individually or in order, clear IDs and find conflicts | `editPerformer`, `numberProps` | Draft a before/after assignment table, including displaced assignments. Never treat project edits as changing a board's physical number. |
+| R05 · Create, edit, assign and delete hardware profiles | `prop`, `editProp`, `deleteProp`, `giveProp` | Draft LED count, chipset, color order, brightness cap and assignment changes. Show all affected props. |
+| R06 · Prop designer routes, mirror, point editing, strip parts, test chase and assign on save | `prop`, `editProp`, `layout`, `plan`, `deletePlan`, `propFromPlan`, `fitParts` | Draft the design with LED totals and affected groups. Preview wiring order locally. Existing clips and templates own separate layouts. |
 | R07 · Save, reuse or remove a local library copy | Manual | Review a selected copy. Keep device-local library management separate from project profiles. |
 
 Sources include [roster rules](../frontend/src/core/roster.ts), [roster editor](../frontend/src/ui/RosterEditor.tsx), [prop designer](../frontend/src/ui/PropDesigner.tsx) and [route presets](../frontend/src/core/props.ts).
@@ -61,18 +61,18 @@ Sources include [roster rules](../frontend/src/core/roster.ts), [roster editor](
 
 | ID and Studio feature | Built-in AI today | Proposed access and boundary |
 |---|---|---|
-| L01 · Add, rename, retarget, reorder or remove a track | `track` creates a new top track | Draft changes. Identify clips removed and lower tracks that will be covered. |
-| L02 · Lock, hide and solo | Context for flags | Read flags. Keep unlocking manual. Draft hide or solo changes because the flags persist in the show even though they affect preview only. |
+| L01 · Add, rename, retarget, reorder or remove a track | `track`, `editTrack`, `deleteTrack` | Draft changes. Identify clips removed and lower tracks that will be covered. |
+| L02 · Lock, hide and solo | `editTrack` for hide and solo. Locks are manual | Read flags. Keep unlocking manual. Draft hide or solo changes because the flags persist in the show even though they affect preview only. |
 | L03 · Browse, search and insert an effect at a beat | `lighting` places one or more steps | Read supported controls from the effect catalog. Draft placements with explicit track, start and length. |
-| L04 · Inspector, change effect or part, colors, speed, width, direction, reverse and reset | `relight` replaces the complete lighting settings on a clip or named part | Draft changes with the parameters and keyframes that would be reset. Preserve timing. |
-| L05 · Select, move, trim, nudge, split, duplicate, cut, copy, paste, delete and batch recolor | Context for selection, `relight` for individual replacements | Draft explicit clip edits by ID. Keep the system clipboard private. Respect locks, bounds and snap choices. |
+| L04 · Inspector, change effect or part, colors, speed, width, direction, reverse and reset | `relight`, `recolor`, `layer`, `editLayer`, `deleteLayer`, `blend` | Draft changes with the parameters and keyframes that would be reset. Preserve timing. |
+| L05 · Select, move, trim, nudge, split, duplicate, cut, copy, paste, delete and batch recolor | `clip`, `splitClip`, `copy`, `clear`, `deleteClip`, `recolor` | Draft explicit clip edits by ID. Keep the system clipboard private. Respect locks, bounds and snap choices. |
 | L06 · Custom sequence start, step order and duration, duplicate, remove, loop and scrub | `lighting` builds ordered steps | Draft steps on an identified track. Preview one pass using the target profile. |
-| L07 · Save, edit, reuse and remove sequence templates | `lighting` with `saveAs` creates a template during placement, `place` reuses it | Draft template-only edits too. Existing placements stay independent. Saving a template does not save the .lum file. |
+| L07 · Save, edit, reuse and remove sequence templates | `lighting` with `saveAs`, `editSequence`, `deleteSequence` | Draft template-only edits too. Existing placements stay independent. Saving a template does not save the .lum file. |
 | L08 · Place repeated sequences and replace overlaps | `lighting` and `place` support repeats | Draft an exact replacement span. Report split clips, restarted tails and the resulting event count. |
-| L09 · Entire strip, split, merge, name or resize parts, start from a profile | `lighting` can specify named parts for each step | Draft part boundaries from the data input. Check every targeted LED count and preserve a consistent layout across steps. |
+| L09 · Entire strip, split, merge, name or resize parts, start from a profile | `lighting` with parts, `fitParts` | Draft part boundaries from the data input. Check every targeted LED count and preserve a consistent layout across steps. |
 | L10 · Animation presets, custom keys, curves and clearing keys | `lighting` and `relight` accept presets or keys | Draft native strip animation. Validate endpoints, supported parameters, key count and repeat cost. |
 | L11 · Field-aware and beat-aware effects | `lighting` can place compiled effects | Read position bands and event cost. Draft changes after checking formations and tempo, then recompile. |
-| L12 · Part timing. Change when one part starts, settles or moves on | Context for later looks | Read each part's looks with their times. Draft a move with the parts it affects, any fixed hit and the change to the entry blend. |
+| L12 · Part timing. Change when one part starts, settles or moves on | `later`, `editLater`, `deleteLater` | Read each part's looks with their times. Draft a move with the parts it affects, any fixed hit and the change to the entry blend. |
 
 The [effect catalog](../frontend/src/core/effects.ts) contains 16 native effects including Solid, Flash, Strobe, Breathe, Heartbeat, Alternate, Chase, Wipe, Scanner, Meteor, Rainbow, Rainbow Hold, Energy, Sparkle, Glitch and Fire. Prism, Field Wipe and Beat Pulse compile into receiver events. Use the catalog and [schema](../frontend/src/core/schema.ts) to determine eligible controls, strip parts, templates and keys.
 
@@ -82,9 +82,9 @@ Sources include [timeline](../frontend/src/ui/Timeline.tsx), [inspector](../fron
 
 | ID and Studio feature | Built-in AI today | Proposed access and boundary |
 |---|---|---|
-| D01 · Create a set from previous, copied, current or preset positions | `formation` creates or replaces by beat using a shape or Snapshot | Draft an arrival with its source and incoming move. Flag occupied beats, replacements, shortened moves and extensions. |
-| D02 · Name, retime, navigate or remove sets | `formation` can name a set, `move` changes incoming duration | Draft explicit set edits by ID. Distinguish moving an arrival from changing its duration. |
-| D03 · Select performers, drag together, nudge and enter exact coordinates | `position` sets one performer at a beat and may create a snapshot | Draft positions in yards. List new sets and any missing positions. Support batches for large ensembles. |
+| D01 · Create a set from previous, copied, current or preset positions | `formation`, `arrange` | Draft an arrival with its source and incoming move. Flag occupied beats, replacements, shortened moves and extensions. |
+| D02 · Name, retime, navigate or remove sets | `editSet`, `deleteSet`, `move` | Draft explicit set edits by ID. Distinguish moving an arrival from changing its duration. |
+| D03 · Select performers, drag together, nudge and enter exact coordinates | `arrange` places many people at once, `position` places one | Draft positions in yards. List new sets and any missing positions. Support batches for large ensembles. |
 | D04 · Set move duration in counts or seconds and preview the transition | `move` or `formation`, context includes longest moves | Read distance and available time. Draft timing within the preceding gap. Preview through arrival. A director evaluates whether the move works on the field. |
 | D05 · Import coordinate sheets, CSV or TSV, choose start measure, match labels and preview | Manual | Review parsed rows, unmatched labels, new performers and skipped lines. Import replaces the drill and can extend the show. Flag new performers needing hardware. |
 | D06 · Generate with AI inside New Drill Set | Restricted `formation` and `position` flow | Draft only the requested set. Studio owns its name, beat, duration and any extension. |

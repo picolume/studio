@@ -7,6 +7,8 @@ import { describeShow, studioInstructions, type ContextScope } from '../core/aiC
 import { savedEffects, type ListedEffect } from '../core/access';
 import { loadMyEffects, useMyEffects } from '../state/myEffects';
 import { ClosesShow, OpenShow } from './NewShowDraft';
+import { chatFrames } from '../core/pictures';
+import { drawFrames } from './picture';
 import { ProposalPreview } from './ProposalPreview';
 import type { Assistant } from '../platform/backend';
 import { useAudio } from '../state/audio';
@@ -25,7 +27,10 @@ const prompts = [
   ],
   ['Formations', 'Review the longest moves between formations. Suggest more comfortable transition timings.'],
   ['Music', 'Use the soundtrack peaks and tempo map to design lighting for the next 16 beats.'],
-  ['Props', 'Use my prop profile to design a two-color sequence with independent effects for each part.'],
+  [
+    'Props',
+    'Help me describe my prop. Ask how many lights it has, how they are laid out and what strip it uses. Then draw it and give it parts.',
+  ],
   ['Rehearsal', 'Propose four rehearsal markers and assign cues A to D for the major sections.'],
   [
     'Custom effect',
@@ -67,6 +72,7 @@ export function AssistantDialog({
   const [proposal, review] = useState<Proposal | null>(null);
   const [previous, markPrevious] = useState(false);
   const [withEffects, shareEffects] = useState(false);
+  const [withPicture, sharePicture] = useState(false);
   const [error, fail] = useState('');
   const [busy, wait] = useState(false);
   useEffect(() => {
@@ -130,7 +136,8 @@ export function AssistantDialog({
           newSet.beat +
           ', optionally followed by position actions at the same beat. The editor sets the name, duration and show length. Never include other actions.'
         : studioInstructions;
-      result = await api.AIRequest(config.provider, config.model, instructions, input, false);
+      const picture = withPicture ? drawFrames(chatFrames(base, proposal, beat())) : undefined;
+      result = await api.AIRequest(config.provider, config.model, instructions, input, false, picture);
     } catch (e) {
       if (!session.isPending(request)) return;
       session.cancelRequest();
@@ -283,6 +290,8 @@ export function AssistantDialog({
                   : scope === 'Overview'
                     ? 'Shares show structure, roster labels, lighting, movement summaries, the music map and music peaks.'
                     : 'Also shares full positions, profile paths and sequence details.'}{' '}
+                {withPicture &&
+                  'Also shares a picture of the field at the playhead, or of the draft, and of up to 4 props. '}
                 {withEffects && 'Also shares the names and settings of effects in My effects and this show. '}
                 Recent messages and drafts go to {provider?.name}. Audio stays on this PC.
               </p>
@@ -312,6 +321,15 @@ export function AssistantDialog({
                   Saved effects
                 </label>
               )}
+              <label className="aiShare" title="Needs a model that can see pictures">
+                <input
+                  type="checkbox"
+                  checked={withPicture}
+                  disabled={busy}
+                  onChange={(e) => sharePicture(e.target.checked)}
+                />
+                Picture
+              </label>
               <div className="between">
                 <small>Shift + Enter for a new line</small>
                 {busy ? (

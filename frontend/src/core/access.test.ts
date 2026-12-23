@@ -79,6 +79,7 @@ describe('reads for an outside AI app', () => {
       'studio_overview',
       'studio_inspect',
       'studio_check_show',
+      'studio_look',
       'studio_draft_status',
     ]);
     expect(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name)).toEqual([

@@ -22,6 +22,7 @@ var aiEndpoints = map[string]string{
 	"meta":      "https://api.meta.ai/v1/chat/completions",
 	"ollama":    "http://127.0.0.1:11434/v1/chat/completions",
 }
+var pictureURL = regexp.MustCompile(`^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}$`)
 var modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)
 var aiHTTP = &http.Client{
 	Timeout:       150 * time.Second,
@@ -70,16 +71,21 @@ func (a *App) AICancel() {
 	}
 }
 
-func (a *App) AIRequest(provider, model, instructions, input string, test bool) (AIReply, error) {
+// AIRequest asks a model once. A picture is a JPEG data URL, or empty.
+func (a *App) AIRequest(provider, model, instructions, input string, test bool, picture string) (AIReply, error) {
 	if aiEndpoints[provider] == "" || !modelName.MatchString(model) {
 		return AIReply{}, errors.New("Choose a provider and enter a valid model ID.")
 	}
 	if test {
 		instructions = "Answer with the single word OK."
 		input = "Connection test."
+		picture = ""
 	}
-	if len(input) > 192*1024 || len(instructions) > 24000 || strings.TrimSpace(input) == "" {
+	if len(input) > 192*1024 || len(instructions) > 64000 || strings.TrimSpace(input) == "" {
 		return AIReply{}, errors.New("Reduce the request size or use selection context.")
+	}
+	if picture != "" && (len(picture) > 6<<20 || !pictureURL.MatchString(picture)) {
+		return AIReply{}, errors.New("Studio could not send that picture. Turn off Picture and try again.")
 	}
 	session := &a.assistant
 	session.mu.Lock()
@@ -107,10 +113,10 @@ func (a *App) AIRequest(provider, model, instructions, input string, test bool) 
 			return AIReply{}, errors.New("Save an API key for this provider in AI settings.")
 		}
 	}
-	return requestModel(ctx, aiHTTP, provider, model, key, instructions, input, test)
+	return requestModel(ctx, aiHTTP, provider, model, key, instructions, input, test, picture)
 }
 
-func requestModel(ctx context.Context, client *http.Client, provider, model, key, instructions, input string, test bool) (AIReply, error) {
+func requestModel(ctx context.Context, client *http.Client, provider, model, key, instructions, input string, test bool, picture string) (AIReply, error) {
 	limit := 6000
 	if test {
 		limit = 256
@@ -119,10 +125,23 @@ func requestModel(ctx context.Context, client *http.Client, provider, model, key
 	if provider == "openai" {
 		payload["instructions"] = instructions
 		payload["input"] = input
+		if picture != "" {
+			payload["input"] = []any{map[string]any{"role": "user", "content": []any{
+				map[string]any{"type": "input_text", "text": input},
+				map[string]any{"type": "input_image", "image_url": picture},
+			}}}
+		}
 		payload["store"] = false
 		payload["max_output_tokens"] = limit
 	} else {
-		payload["messages"] = []map[string]string{{"role": "system", "content": instructions}, {"role": "user", "content": input}}
+		var content any = input
+		if picture != "" {
+			content = []any{
+				map[string]any{"type": "text", "text": input},
+				map[string]any{"type": "image_url", "image_url": map[string]any{"url": picture}},
+			}
+		}
+		payload["messages"] = []map[string]any{{"role": "system", "content": instructions}, {"role": "user", "content": content}}
 		if provider == "meta" {
 			payload["max_completion_tokens"] = limit
 		} else {

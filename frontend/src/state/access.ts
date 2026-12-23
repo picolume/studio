@@ -1,10 +1,13 @@
 import { create } from 'zustand';
 import { AccessError, answerAccess, savedEffects, type Sharing } from '../core/access';
 import { newId } from '../core/ids';
+import { chooseFrames, type Frame } from '../core/pictures';
 import type { Access } from '../platform/backend';
 import {
   clearDrafts,
+  draftedShow,
   draftStatus,
+  fields,
   forgetRecords,
   openingOwnShow,
   previewDraft,
@@ -12,6 +15,7 @@ import {
   useDrafts,
   watchDrafts,
 } from './appDrafts';
+import { useAudio } from './audio';
 import { loadMyEffects, useMyEffects } from './myEffects';
 import { compiled, toast, useEditor } from './store';
 
@@ -48,10 +52,19 @@ export const readSelection = (read: () => readonly string[]) => {
   selectedPerformers = read;
 };
 
+/** Draws frames as a JPEG data URL. Set by the window, which has the drawing code. */
+let draw: (frames: Frame[]) => string = () => {
+  throw Error('Nothing can draw here.');
+};
+export const drawWith = (painter: typeof draw) => {
+  draw = painter;
+};
+
 const words: Record<string, string> = {
   studio_overview: 'the overview',
   studio_check_show: 'the show check',
   studio_inspect: 'show details',
+  studio_look: 'a picture',
 };
 
 export async function openAccess() {
@@ -123,6 +136,8 @@ function answer(tool: string, args: string) {
   if (tool === 'studio_propose') return proposeDraft(parsed, caller);
   if (tool === 'studio_draft_status') return draftStatus(parsed, caller);
   if (tool === 'studio_preview') return previewDraft(parsed, caller);
+  if (tool === 'studio_look')
+    return look(fields(parsed, ['document', 'revision', 'draft', 'prop', 'plan', 'beats', 'camera']));
   return answerAccess(tool, parsed, get().sharing, {
     document: grant.document,
     revision: s.revision,
@@ -136,7 +151,25 @@ function answer(tool: string, args: string) {
       selectedPerformerIds: selectedPerformers(),
     },
     effects: phase === 'ready' ? effects : null,
+    peaks: useAudio.getState().peaks,
   });
+}
+/** The helper turns image into a picture and leaves the rest as text. */
+function look({ document, revision, draft, ...ask }: Record<string, unknown>) {
+  const s = useEditor.getState();
+  if (document !== grant!.document || revision !== s.revision)
+    throw new AccessError('stale_revision', 'The show changed since then.', 'Call studio_overview again.');
+  const base = s.committedShow;
+  const next = draft === undefined ? base : draftedShow(draft);
+  const { frames, note } = chooseFrames(ask, base, next, get().sharing);
+  return {
+    document,
+    revision,
+    ...(draft === undefined ? {} : { draft }),
+    captions: frames.map((f) => f.caption),
+    note,
+    image: { mimeType: 'image/jpeg', data: draw(frames).split(',')[1] },
+  };
 }
 
 export function startAccessWatch(access: Access | undefined, show: typeof bring) {

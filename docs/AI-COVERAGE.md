@@ -2,7 +2,7 @@
 
 [Feature map](STUDIO-CAPABILITIES.md) · [How reading works](AI-ACCESS.md#what-5a-does) · [How suggestions work](AI-ACCESS.md#what-5b-does) · [Plan](IMPLEMENTATION-PLAN.md)
 
-This is the 5C record for every row of the feature map. It covers an outside AI app reading the open show and suggesting changes, each with permission. A person applies every change. The built-in assistant is separate, and the feature map lists what it can draft.
+This is the 5C record for every row of the feature map. It covers an outside AI app reading the open show and suggesting changes, each with permission. A person applies every change. The chat in Studio takes the same actions from [the same list](../frontend/src/core/abilities.ts).
 
 | Status | Meaning |
 |---|---|
@@ -11,7 +11,11 @@ This is the 5C record for every row of the feature map. It covers an outside AI 
 | **Deferred** | It needs information or an operation that is not offered yet. |
 | **Person** | It stays in Studio with a person. |
 
-“Topic” means a topic of `studio_inspect`. [access.test.ts](../frontend/src/core/access.test.ts) tests them unless another test is named. No row has been tried by a volunteer. OpenAI's Codex has made drafts. It had to click through Studio for nine tasks that are now operations, and nobody has tried those with a commercial AI app yet. [appDraft.test.ts](../frontend/src/core/appDraft.test.ts) tries every operation. OpenAI's Codex has read the overview, the performers and the show check of Field Lights. The other topics have not been tried with a commercial AI app.
+“Topic” means a topic of `studio_inspect`. [access.test.ts](../frontend/src/core/access.test.ts) tests them unless another test is named. No row has been tried by a volunteer. OpenAI's Codex has made drafts. It had to click through Studio for nine tasks that are now operations. Nobody has tried those, or the ones added after them, with a commercial AI app yet. [abilities.test.ts](../frontend/src/core/abilities.test.ts) tries the example of every operation. OpenAI's Codex has read the overview, the performers and the show check of Field Lights. The other topics have not been tried with a commercial AI app.
+
+## Keeping this up to date
+
+[aiCoverage.ts](../frontend/src/core/aiCoverage.ts) names every edit somebody can undo and every field a project saves. Each one lists the actions an AI uses for it, or why it stays with a person. [Its test](../frontend/src/core/aiCoverage.test.ts) reads the edits from the interface and the fields from the saved format, and fails when a new one has no decision. After changing what AI is told, run `npm run abilities` in `frontend`. That writes the list into the helper, and a test fails when it was forgotten.
 
 ## Projects, music and timing
 
@@ -20,50 +24,50 @@ This is the 5C record for every row of the feature map. It covers an outside AI 
 | P01 | Supported | A draft can start a show with its name, performers, sections, tempo and length, and prop IDs in order. A person decides whether to save the open one first. |
 | P02 | Person | Opening a file. It also ends the app's access. |
 | P03 | Deferred | The import report is not shared. |
-| P04 | Partial | The overview has length and timing. A draft can make the show longer or shorter. Renaming it stays in Studio. |
+| P04 | Supported | The overview has length and timing. A draft can rename the show and make it longer or shorter. |
 | P05 | Person | Saving. The overview says whether there are unsaved changes. |
 | P06 | Person | Recent files and recovery copies are never shared. |
 | P07 | Partial | The overview has unsaved state and how much is selected, not which items. Undo stays with a person. |
 | P08 | Person | Choosing a mode. |
-| T01 | Partial | The overview says whether there is music. The recording, its name and its levels are not shared. |
-| T02 | Partial | Topic timing has tempo. The offset and estimates are not shared. |
-| T03 | Partial | Topic timing has every tempo and meter change. A draft can set one at a beat, not remove one. |
-| T04 | Partial | Topic timing has every mark. A draft can add, rename or move one, not delete one. |
-| T05 | Supported | The overview has all four slots, including empty ones. A draft can give a slot a mark. |
-| T06 | Partial | Topic timing has moments and phrases, without descriptions. It does not say what a moment keeps or whether it was checked. |
+| T01 | Partial | Topic music has the length, how loud the recording is by beat and where that changes clearly. The recording and its name are never shared. Choosing or removing music stays with a person. |
+| T02 | Person | Topic music says where beat one is. Lining it up by ear stays with a person. |
+| T03 | Supported | Topic timing has every tempo and meter change. A draft can set or delete one. |
+| T04 | Supported | Topic timing has every mark. A draft can add, rename, move or delete one. |
+| T05 | Supported | The overview has all four slots, including empty ones. A draft can point a slot at a mark or clear it. |
+| T06 | Supported | Topic timing has phrases and moments, what each moment keeps and whether it was checked with the recording. A draft can add, change or delete them. Descriptions of phrases are private, and checking a moment by ear stays with a person. |
 | T07 | Partial | A draft that changes tempo lists cue times before and after. What stops lining up is only in Studio. |
 
 ## People, props and lighting
 
 | ID | Status | What works, and what does not |
 |---|---|---|
-| R01 | Partial | Topic performers has everybody. Drafts cannot change the roster. |
-| R02 | Partial | Sections only appear with names shared. Drafts cannot change them. |
-| R03 | Partial | Topic groups has members and tracks. A draft can make a new group, not change one. |
-| R04 | Partial | Topics performers and lit have prop IDs and conflicts. A project ID does not prove which board has it. |
-| R05 | Partial | Topic props has light counts, brightness limit and dark lights. Chipset and color order are not shared. |
-| R06 | Partial | Topic props has part sizes. Routes and wiring are not shared. |
+| R01 | Supported | Topic performers has everybody. A draft can add, rename and remove people. |
+| R02 | Supported | Topic sections has members and colors. A draft can add, change and delete them. |
+| R03 | Supported | Topic groups has members and tracks. A draft can make, change and delete groups, or make one for each section. |
+| R04 | Supported | Topics performers and lit have prop IDs and conflicts. A draft can give one or number a row of props. A project ID does not prove which board has it. |
+| R05 | Supported | Topic props has light counts, strip type, color order, brightness limit and dark lights. A draft can add, change, delete and give out prop types. The app is told never to guess wiring, and the list says what it was not told. |
+| R06 | Supported | Topic props has parts and the outline, and topic plans has measured plans with where each light lands. A draft can draw a shape of its own, record a plan and make a prop from it. `studio_look` shows it with numbered lights. |
 | R07 | Person | The library belongs to this computer. |
-| L01 | Partial | Topic tracks has order, group and flags. A draft can add a track at the top, not move or delete one. |
-| L02 | Partial | Topic tracks has the flags. Unlocking stays with a person. |
+| L01 | Supported | Topic tracks has order, group and flags. A draft can add, rename, retarget, reorder and delete tracks. |
+| L02 | Partial | Topic tracks has the flags. A draft can mute and solo. Locking and unlocking stay with a person. |
 | L03 | Supported | Topic effects lists effects and their controls. A draft can place receiver effects. |
-| L04 | Partial | Topic clips has effects, colors and controls. A draft can replace them. Topic customEffects has every control of a custom effect, and a draft can make, change or place one. Adding layers stays in Studio. |
-| L05 | Partial | Topic clips has times and tracks. A draft can move, resize or replace clips, not delete one and leave a gap. The clipboard is private. |
+| L04 | Supported | Topic clips has everything a clip plays, with each layer and blend. A draft can change any of it, and recolor without changing the rest. |
+| L05 | Supported | A draft can move, resize, split, copy, clear and delete clips. The clipboard is private. |
 | L06 | Supported | A draft can build a sequence and save it. |
-| L07 | Deferred | Saved sequences are not shared. |
-| L08 | Partial | A draft can place a sequence that it saved. Others are not shared. |
-| L09 | Partial | Topic clips has each part and its light count. A draft can light each part or change one. Resizing parts means a new layout. |
-| L10 | Partial | Topic clips has the number of keyframes, not their values. |
+| L07 | Supported | Topic sequences has each saved step. A draft can save, rename, change or delete a sequence. |
+| L08 | Supported | A draft can place any sequence saved in the show. |
+| L09 | Supported | Topic clips has each part and its light count. A draft can light each part or change one, and fit parts to a prop with another light count. |
+| L10 | Supported | Topic clips has every keyframe. A draft can use an animation or keyframes of its own. |
 | L11 | Partial | Topics clips and lit show who a field effect covers, not when it reaches each prop. |
-| L12 | Partial | Topic clips has how many later looks a part has, not their times. |
+| L12 | Supported | Topic clips has each later look with its time. A draft can add, move, change and remove them. |
 
 ## Drill, rehearsal and equipment
 
 | ID | Status | What works, and what does not |
 |---|---|---|
 | D01 | Supported | A draft can add a formation from a shape or from where people are. |
-| D02 | Partial | Topic drill has every set and its timing. A draft can change how long a move takes, not when a set arrives. |
-| D03 | Partial | Topic positions has everybody at one set when positions are shared. A draft can then place people one at a time. |
+| D02 | Supported | Topic drill has every set and its timing. A draft can rename and delete sets, and change when people arrive and how long a move takes. |
+| D03 | Supported | Topic positions has everybody at one set when positions are shared. A draft can then place everybody at once, or one person. |
 | D04 | Partial | Topic drill has the five longest moves with positions shared, and the time for each. Whether a move works is for the director. |
 | D05 | Person | Choosing and matching an imported file. |
 | D06 | Partial | A draft can add a set with its name and duration. The New Drill Set window does not take outside drafts. |
@@ -95,4 +99,4 @@ This is the 5C record for every row of the feature map. It covers an outside AI 
 | Refuse a duplicate receiver ID | Two performers with one ID block export. Two connected receivers with one ID block the whole upload before anything is written. | [coverage.test.ts](../frontend/src/core/coverage.test.ts) and `TestRefuseChangesBeforeWriting` in [app_devices_test.go](../app_devices_test.go) |
 | Explain a device nobody has verified | Studio says which fact is missing: upload mode, identity, firmware version or show format. A prop never seen reads Unknown, not outdated. | [fleet.test.ts](../frontend/src/core/fleet.test.ts) |
 
-The built-in assistant can make 96 changes in one draft. It cannot place 120 people one by one. A drill import or a preset shape can.
+One draft holds 96 actions. A single `arrange` places everybody, so 120 people fit in one.

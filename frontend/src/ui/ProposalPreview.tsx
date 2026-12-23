@@ -1,9 +1,11 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Show } from '../core/model';
+import { changedProps } from '../core/pictures';
 import type { Proposal } from '../core/proposals';
 import { formatTime, tempoMapOf } from '../core/tempo';
 import { useEditor } from '../state/store';
 import { PassageControls, passageRange, usePassage } from './Passage';
+import { drawProps } from './picture';
 import { useSpace } from './session';
 import { render, scenery, type Camera } from './stadium';
 
@@ -18,6 +20,7 @@ interface Props {
   alone?: boolean;
 }
 
+const same = (a: Show, b: Show) => JSON.stringify([a.clips, a.drill]) === JSON.stringify([b.clips, b.drill]);
 function duration(show: Show) {
   return tempoMapOf(show.tempo).beatToMs(show.lengthBeats);
 }
@@ -43,7 +46,13 @@ export function ProposalPreview(props: Props) {
   const [version, choose] = useState<'Original' | 'Draft'>('Draft');
   const show = version === 'Draft' ? proposal.show : base;
   const cv = useRef<HTMLCanvasElement>(null);
-  const [camera, view] = useState<Camera>(() => play?.camera ?? useSpace.getState().camera);
+  const redrawn = useMemo(() => changedProps(base, proposal.show, proposal.show).length > 0, [base, proposal]);
+  // A draft that is only about props has nothing to show on the field.
+  const [camera, view] = useState<Camera | 'Props'>(() =>
+    redrawn && !alone && !play && same(base, proposal.show)
+      ? 'Props'
+      : (play?.camera ?? useSpace.getState().camera),
+  );
   const stale = useEditor((s) => s.show !== base || s.committedShow !== base);
   const limit = Math.ceil(alone ? duration(proposal.show) : Math.max(duration(base), duration(proposal.show)));
   const passage = usePassage(alone ? null : base.audio, () => initialRange(props), limit, stale, !!play, alone);
@@ -54,13 +63,17 @@ export function ProposalPreview(props: Props) {
     const canvas = cv.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d')!;
+    if (camera === 'Props') {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      return drawProps(ctx, changedProps(base, proposal.show, show), canvas.width, canvas.height);
+    }
     // Keep strip labels readable in the narrow dialog.
     const scale = camera === 'Strips' && show.performers.length <= 48 ? 1.5 : 1;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     const lens = { camera, w: canvas.width / scale, h: canvas.height / scale, zoom: 1, dx: 0, dy: 0, grid: true };
     scenery(ctx, lens);
     render(ctx, lens, show, ms, false, [], false, true);
-  }, [ms, show, camera, stale]);
+  }, [ms, base, proposal, show, camera, stale]);
 
   if (stale) return <p role="alert">The project changed. Close this review and start a new draft.</p>;
   return (
@@ -83,8 +96,12 @@ export function ProposalPreview(props: Props) {
           </div>
         )}
         <small role="status">{passage.sound}</small>
-        <select aria-label="Preview camera" value={camera} onChange={(e) => view(e.target.value as Camera)}>
-          {['Overhead', 'Stadium', 'Strips'].map((c) => (
+        <select
+          aria-label="Preview camera"
+          value={camera}
+          onChange={(e) => view(e.target.value as Camera | 'Props')}
+        >
+          {['Overhead', 'Stadium', 'Strips', ...(redrawn ? ['Props'] : [])].map((c) => (
             <option key={c}>{c}</option>
           ))}
         </select>

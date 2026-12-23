@@ -4,7 +4,8 @@ import { afterglow, openingShow } from '../core/studio';
 import { getBackend } from '../platform/backend';
 import { forget, loadMyEffects, useMyEffects } from './myEffects';
 import type { Access } from '../platform/backend';
-import { closeAccess, decideAccess, openAccess, share, startAccessWatch, useAccess } from './access';
+import type { Frame } from '../core/pictures';
+import { closeAccess, decideAccess, drawWith, openAccess, share, startAccessWatch, useAccess } from './access';
 import { applyDraft, declineDraft, openNewShow, useDrafts } from './appDrafts';
 import { createReview } from './review';
 import { beginGesture, compiled, edit, loadDocument, redo, undo, useEditor } from './store';
@@ -123,6 +124,68 @@ describe('suggestions from an AI app', () => {
     expect(editor().show).toEqual(before.show);
     redo();
     expect(compiled(editor().show).eventCount).toBe(23);
+  });
+
+  it('applies every kind of change at once, and one undo takes all of it back', async () => {
+    await connect();
+    const before = editor().show;
+    const answer = propose('all', {
+      actions: [
+        { op: 'rename', name: 'Renamed' },
+        { op: 'section', name: 'Brass', performers: ['person1'] },
+        { op: 'prop', name: 'Hoop', leds: 120 },
+        { op: 'performer', name: 'New one', prop: 'Hoop', section: 'Brass' },
+        {
+          op: 'plan',
+          name: 'Arch',
+          unit: 'in',
+          pieces: [
+            {
+              points: [
+                [0, 0],
+                [0, 40],
+              ],
+            },
+          ],
+        },
+        { op: 'phrase', name: 'Verse', from: 0, to: 16 },
+        { op: 'moment', name: 'Hit', beat: 8 },
+        { op: 'palette', name: 'Fall', colors: [{ color: '#8B2500' }] },
+        { op: 'deleteMarker', marker: 'mark1' },
+      ],
+    });
+    expect(answer.summary).toMatchObject({
+      showRenamed: true,
+      items: { performers: { added: 1 }, props: { added: 1 }, plans: { added: 1 }, moments: { added: 1 } },
+    });
+    accept();
+    expect(editor().show).toMatchObject({ name: 'Renamed', plans: [{ name: 'Arch' }] });
+    expect(editor().show.performers).toHaveLength(before.performers.length + 1);
+    // What somebody saw on real props is not for an app to touch, or the recording.
+    expect(editor().show.observations).toBe(before.observations);
+    expect(editor().show.audio).toBe(before.audio);
+    undo();
+    expect(editor().show).toEqual(before);
+  });
+
+  it('draws the show, and a draft while it waits', async () => {
+    await connect();
+    const drawn: Frame[][] = [];
+    drawWith((frames) => {
+      drawn.push(frames);
+      return 'data:image/jpeg;base64,AAAA';
+    });
+    const { draft } = propose('look', {
+      actions: [{ op: 'prop', name: 'Hoop', leds: 120, shape: [{ arc: { x: 0, y: 0, width: 36 } }] }],
+    });
+    const seen = use('studio_look', { ...pin(), draft, prop: 'Hoop' });
+    expect(seen).toMatchObject({ captions: ['Hoop'], image: { mimeType: 'image/jpeg', data: 'AAAA' } });
+    expect(drawn[0]).toMatchObject([{ kind: 'prop', lights: { length: 120 } }]);
+    expect(use('studio_look', { ...pin(), prop: 'Hoop' }).error.code).toBe('unknown_ref');
+    expect(use('studio_look', { ...pin(), beats: [0, 8] }).captions).toEqual(['Beat 0', 'Beat 8']);
+    expect(use('studio_look', { ...pin(), beats: [0], extra: 1 }).error.code).toBe('bad_request');
+    accept();
+    expect(use('studio_look', { ...pin(), draft, prop: 'Hoop' }).error.code).toBe('draft_closed');
   });
 
   it('answers a retry with the same draft, before and after somebody decides', async () => {

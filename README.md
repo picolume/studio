@@ -32,7 +32,7 @@ Cloud requests including connection tests may incur charges. Enter optional USD 
 
 Access is off until you turn it on, and Studio asks before it answers. Names and positions stay private unless you turn them on. Your AI app may send what it reads to its own provider. Opening another show ends the connection. See [what is shared](docs/AI-ACCESS.md#what-5a-does).
 
-Turn on **Suggest changes** if the app may draft edits. It can edit lighting, clips, markers, drill and length, make custom effects, reuse the ones in My effects and start a new show. Each draft opens in Studio with a list of changes and a comparison. Nothing changes until you choose **Apply changes**, and one Undo takes it back. Opening a new show cannot be undone, so Studio offers to save the open one first. The app cannot apply, save, export or upload anything. See [how suggestions work](docs/AI-ACCESS.md#what-5b-does).
+Turn on **Suggest changes** if the app may draft edits. It can describe and draw props, build and change lighting with layers, blends and custom effects, edit people, groups, tracks and drill, mark the music and start a new show. It can also look at a picture of a prop or of its own draft. The [coverage list](docs/AI-COVERAGE.md) says what stays with a person. Each draft opens in Studio with a list of changes and a comparison. Nothing changes until you choose **Apply changes**, and one Undo takes it back. Opening a new show cannot be undone, so Studio offers to save the open one first. The app cannot apply, save, export or upload anything. See [how suggestions work](docs/AI-ACCESS.md#what-5b-does).
 
 ## Start with 18 props
 
@@ -203,7 +203,7 @@ On Windows, **Recent & recovery** lists the last eight projects you opened or sa
 
 The [Updated Show 2026 volunteer walkthrough](docs/UPDATED-2026.md) and [33-scene score](docs/UPDATED-2026-SCENES.md) examine what Studio can reproduce today and which visual and playback behaviors remain open.
 
-For development planning, see the [architecture review and baseline checks](docs/ARCHITECTURE-REVIEW.md) and [phased implementation plan](docs/IMPLEMENTATION-PLAN.md). The [season workflow and four inventories](docs/DISCOVERY.md), [2025 and 2026 show examples](docs/SEASON-EXAMPLES.md) and [custom sequence walkthrough](docs/MUSIC-TO-SEQUENCE.md) describe the volunteer needs. The built-in Windows assistant is available today. The [external MCP connection](docs/AI-ACCESS.md) is a proposal.
+For development planning, see the [architecture review and baseline checks](docs/ARCHITECTURE-REVIEW.md) and [phased implementation plan](docs/IMPLEMENTATION-PLAN.md). The [season workflow and four inventories](docs/DISCOVERY.md), [2025 and 2026 show examples](docs/SEASON-EXAMPLES.md) and [custom sequence walkthrough](docs/MUSIC-TO-SEQUENCE.md) describe the volunteer needs. The built-in Windows assistant is available today. So is the [connection for outside AI apps](docs/AI-ACCESS.md).
 
 For an independent conversion comparison, run `npm run check:migration -- "path/to/old.lum" "path/to/show.bin"` in frontend. Use a binary exported by the original Studio from that project. This checks an in-memory save and reopen, audio entry preservation and the complete receiver output.
 

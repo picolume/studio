@@ -1,17 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import tools from '../../../internal/access/tools.json';
 import { AccessError, refs, type ListedEffect, type Sharing } from './access';
-import { animations } from './animation';
 import { describeAppDraft, describeDraft, parseDraft, planAppDraft } from './appDraft';
 import { startCustom } from './customEffect';
 import { showBinary } from './binary';
 import { compileShow } from './compile';
 import type { Show } from './model';
 import { productionShow } from './production.fixture';
-import { routes } from './props';
 import { planProposal } from './proposals';
 import { parseShow, serializeShow } from './schema';
-import { afterglow, openingShow, shapes, starter } from './studio';
+import { afterglow, openingShow, starter } from './studio';
 
 const off: Sharing = { names: false, positions: false, drafts: true, playback: false };
 const on: Sharing = { ...off, names: true, positions: true };
@@ -76,37 +74,18 @@ describe('drafts from an outside AI app', () => {
     expect(describeDraft(base, draft, on)).toHaveProperty('changes', draft.changes);
   });
 
-  it('documents every operation with an example that works', () => {
-    const tool = tools.find((t) => t.name === 'studio_propose')!;
-    const actions = (tool.inputSchema.properties as Record<string, { description?: string; items?: unknown }>)
-      .actions!;
-    const ops = (actions.items as { properties: { op: { enum: string[] } } }).properties.op.enum;
-    const text = actions.description!;
-    const examples = text
-      .split('\n')
-      .filter((l) => l.startsWith('{'))
-      .map((l) => {
-        for (let end = l.indexOf('}'); end >= 0; end = l.indexOf('}', end + 1))
-          try {
-            return JSON.parse(l.slice(0, end + 1)) as { op: string; sequence?: string };
-          } catch {
-            // Not the whole object yet.
-          }
-        throw Error('No example in ' + l);
-      });
-    expect(examples.map((e) => e.op).sort()).toEqual([...ops].sort());
-    const base = openingShow();
-    const light = examples.find((e) => e.op === 'lighting')!;
-    for (const e of examples)
-      expect(
-        planAppDraft(base, e.op === 'place' ? [light, e] : [e], on, kept).changes.length,
-        e.op,
-      ).toBeGreaterThan(0);
-    for (const word of [...shapes, ...animations, ...Object.keys(routes)]) expect(text).toContain(word);
-    // The planner knows no operation that the app is not told about.
-    const wrong = refusal(() => planAppDraft(base, [{ op: 'save' }], off));
-    for (const op of wrong.message.match(/'([a-zA-Z]+)'/g) ?? [])
-      if (op !== "'save'") expect(ops).toContain(op.slice(1, -1));
+  // abilities.test.ts tries every example.
+  it('lists every operation, and says where the rest of them are explained', () => {
+    const { actions } = tools.find((t) => t.name === 'studio_propose')!.inputSchema.properties as Record<
+      string,
+      { description?: string; items?: { properties: { op: { enum: string[] } } } }
+    >;
+    for (const op of actions!.items!.properties.op.enum)
+      expect(actions!.description).toMatch(new RegExp('\\b' + op + '\\b'));
+    expect(actions!.description).toContain('topic actions');
+    const wrong = refusal(() => planAppDraft(openingShow(), [{ op: 'save' }], off));
+    expect(wrong.message).toContain('no action called “save”');
+    expect(wrong.next).toContain('topic actions');
   });
 
   it('takes refs, never names or saved IDs, and says the same whether or not a name exists', () => {

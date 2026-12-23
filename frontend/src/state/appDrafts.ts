@@ -102,7 +102,7 @@ function summary(r: Kept, sharing: Sharing) {
   return waiting?.id === r.id ? { summary: describeAppDraft(waiting.base, waiting.proposal, sharing) } : {};
 }
 
-function fields(raw: unknown, allowed: string[]): Record<string, unknown> {
+export function fields(raw: unknown, allowed: string[]): Record<string, unknown> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw))
     throw new AccessError('bad_request', 'Arguments must be an object.');
   if (Object.keys(raw).some((k) => !allowed.includes(k)))
@@ -190,6 +190,14 @@ export function proposeDraft(raw: unknown, caller: Caller) {
   set({ waiting: { id, app: caller.app, explanation: ask.explanation || undefined, base, proposal } });
   const showing = caller.show();
   return { ...report(record, caller.document), showing, ...summary(record, caller.sharing) };
+}
+
+/** The show as this draft would leave it, while it waits. */
+export function draftedShow(id: unknown): Show {
+  const { waiting } = get();
+  if (waiting?.id !== find(id).id)
+    throw new AccessError('draft_closed', 'That draft is no longer waiting.', 'Call studio_draft_status.');
+  return waiting.proposal.show;
 }
 
 export function draftStatus(raw: unknown, caller: Caller) {

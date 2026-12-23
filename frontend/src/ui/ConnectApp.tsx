@@ -159,8 +159,9 @@ export function ConnectApp() {
       <section>
         <h4>What it can read</h4>
         <p>
-          Lengths, cue times, effects and colors, who is in which group by number, prop IDs, light counts and the
-          show check. Also the settings of effects in My effects, so it can reuse them.
+          Lengths, cue times, effects and colors, who is in which group by number, prop IDs, how props are made,
+          how loud the music is and the show check. Also the settings of effects in My effects, so it can reuse
+          them. It can look at pictures of props and of the show, which follow the choices below.
         </p>
         <Choice
           kind="names"
@@ -178,7 +179,7 @@ export function ConnectApp() {
         <Choice
           kind="drafts"
           title="Suggest changes"
-          about="You see each change before anything happens, and only you can apply it. One Undo takes back a change to this show. It can also suggest a new show."
+          about="Props, lighting, people, drill, music marks and whole new shows. You see each change before anything happens, and only you can apply it. One Undo takes back a change to this show."
         />
         <Choice
           kind="playback"

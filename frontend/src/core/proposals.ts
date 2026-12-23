@@ -1,16 +1,40 @@
 import { z } from 'zod';
-import { animations, presetKeys } from './animation';
 import { compileShow, exportReadiness } from './compile';
 import { CUSTOM } from './customEffect';
 import { effectDesign } from './effectDesign';
-import { EFFECTS, paramsFor } from './effects';
+import { EFFECTS } from './effects';
 import { newId } from './ids';
 import { MAX_SAVED, savedLook } from './library';
-import { CUE_SLOTS, FIELD, type CustomEffect, type Id, type Show, type SequenceStep } from './model';
-import { aboutEffect, adoptEffect, isEffect, quickStep, type Reusable } from './myEffects';
+import { CUE_SLOTS, FIELD, type Id, type Show, type SequenceStep } from './model';
+import { adoptEffect, isEffect, quickStep, type Reusable } from './myEffects';
+import {
+  PlanError,
+  anyStep,
+  beat,
+  checkNewName,
+  clipOf,
+  describeDesign,
+  find,
+  has,
+  label,
+  length,
+  nth,
+  pick,
+  lit,
+  makeStep,
+  oneOf,
+  part,
+  ref,
+  span,
+  step,
+  type Draft,
+} from './planning';
+import { lightAbilities, nameClip } from './lightAbilities';
+import { propAbilities } from './propAbilities';
+import { showAbilities } from './showAbilities';
 import { addGroup } from './roster';
 import { routes } from './props';
-import { animationKeys, showSchema } from './schema';
+import { showSchema } from './schema';
 import { planSequence, saveSequence, totalBeats } from './sequences';
 import { targetProfile } from './sequenceStart';
 import { placeSet, shapes } from './studio';
@@ -19,84 +43,22 @@ import { clockOf, holdHits } from './music';
 import { tempoMapOf } from './tempo';
 import { insertionInfo, type NewSetTiming } from './drillEdit';
 
-/** Why a draft could not be made. An app that may not read names gets `plain`, or the meaning of `check`. */
-export class PlanError extends Error {
-  readonly code: string;
-  /** The same reason without a name, label or saved ID from the project. */
-  readonly plain?: string;
-  /** The compiler check that failed, when its message may quote the project. */
-  readonly check?: string;
-  constructor(message: string, reason: { code?: string; plain?: string; check?: string } = {}) {
-    super(message);
-    this.code = reason.code ?? 'bad_change';
-    this.plain = reason.plain ?? (reason.check ? undefined : message);
-    this.check = reason.check;
-  }
-}
+export { PlanError, effectStep, light } from './planning';
 
-const label = z.string().trim().min(1).max(80);
-const ref = z.string().min(1).max(160);
-const beat = z.number().finite().min(0).max(100000);
-const hex = z.string().regex(/^#[0-9a-f]{6}$/i);
-export const light = z
-  .object({
-    effect: z
-      .string()
-      .refine((id) => Object.hasOwn(EFFECTS, id), 'Unknown effect')
-      .refine((id) => EFFECTS[id]?.kind !== 'design', 'A custom effect needs its design'),
-    color: hex.optional(),
-    color2: hex.optional(),
-    speed: z.number().min(0.05).max(5).optional(),
-    width: z.number().min(0.05).max(1).optional(),
-    reverse: z.boolean().optional(),
-    direction: z.enum(['lr', 'rl', 'fb', 'co']).optional(),
-    animation: z.enum(animations).optional(),
-    keys: animationKeys.optional(),
-  })
-  .strict();
-const designed = z.object({ effect: z.literal(CUSTOM), design: effectDesign }).strict();
-const has = (value: unknown, key: string) => !!value && typeof value === 'object' && key in value;
-const isCustom = (value: unknown) => has(value, 'effect') && (value as { effect: unknown }).effect === CUSTOM;
-/** Checks against the one shape that was meant, so a mistake is named instead of only “Invalid input”. */
-function oneOf<T extends z.ZodTypeAny>(choose: (value: unknown) => T) {
-  return z.unknown().transform((value, ctx): z.output<T> => {
-    const r = choose(value).safeParse(value);
-    if (r.success) return r.data as z.output<T>;
-    r.error.issues.forEach((issue) => ctx.addIssue(issue));
-    return z.NEVER;
-  }) as z.ZodType<z.output<T>, z.ZodTypeDef, z.input<T>>;
-}
-const part = z.object({ name: label.max(32), leds: z.number().int().min(1).max(4096) });
-const length = beat.min(0.125);
-const lit = oneOf((v) => (isCustom(v) ? designed : light));
-const partStep = { plain: light.extend(part.shape), custom: designed.extend(part.shape) };
-const wholeStep = {
-  plain: light.extend({ length }),
-  custom: designed.extend({ length }),
-  parts: z
-    .object({
-      length,
-      parts: z
-        .array(oneOf((v) => (isCustom(v) ? partStep.custom : partStep.plain)))
-        .min(2)
-        .max(64),
-    })
-    .strict(),
-};
-const step = oneOf((v) => (has(v, 'parts') ? wholeStep.parts : isCustom(v) ? wholeStep.custom : wholeStep.plain));
 const placement = { track: ref, start: beat, repeats: z.number().int().min(1).max(64).default(1) };
 const timing = { counts: beat.optional(), seconds: beat.optional() };
-const action = z.discriminatedUnion('op', [
+const first = z.discriminatedUnion('op', [
   z
     .object({
       op: z.literal('lighting'),
       ...placement,
       steps: z.array(step).min(1).max(128),
       saveAs: label.optional(),
+      as: label.optional(),
     })
     .strict(),
   z.object({ op: z.literal('place'), ...placement, sequence: ref }).strict(),
-  z.object({ op: z.literal('relight'), clip: ref, part: label.optional(), light: lit }).strict(),
+  z.object({ op: z.literal('relight'), clip: ref, part: nth.optional(), light: lit }).strict(),
   z.object({ op: z.literal('group'), name: label, performers: z.array(ref).min(1).max(1024) }).strict(),
   z.object({ op: z.literal('track'), name: label, group: ref }).strict(),
   z
@@ -164,67 +126,41 @@ const action = z.discriminatedUnion('op', [
       start: beat,
       length: length.optional(),
       repeats: z.number().int().min(1).max(64).default(1),
+      as: label.optional(),
     })
     .strict(),
 ]);
 
-export const MAX_PROPOSAL_ACTIONS = 96;
-export type ProposalAction = z.input<typeof action>;
-const batch = z.array(action).min(1).max(MAX_PROPOSAL_ACTIONS);
-
-function checkNewName(items: { id: string; name: string }[], name: string, kind: string) {
-  // A subsequent action can refer to the new item by name. Never redirect it to an existing ID.
-  if (items.some((item) => item.id === name || item.name.trim().toLowerCase() === name.toLowerCase()))
-    throw new PlanError('Choose a new ' + kind + ' name.', { code: 'name_taken' });
-}
-
-function find<T extends { id: string; name?: string; label?: string }>(items: T[], key: string) {
-  const exact = items.find((i) => i.id === key);
-  if (exact) return exact;
-  const matches = items.filter((i) => (i.name ?? i.label)?.toLowerCase() === key.toLowerCase());
-  if (matches.length !== 1)
-    throw new PlanError('Unknown or ambiguous reference “' + key + '”. Use its ID.', {
-      code: 'unknown_ref',
-      plain: 'An earlier change in this draft removed something that a later one needs.',
+/** Everything here is one thing an AI can suggest, on its own. */
+const abilities = new Map([...propAbilities, ...lightAbilities, ...showAbilities].map((a) => [a.op, a]));
+const more = z.discriminatedUnion(
+  'op',
+  [...abilities.values()].map((a) => a.input) as unknown as [
+    z.ZodDiscriminatedUnionOption<'op'>,
+    ...z.ZodDiscriminatedUnionOption<'op'>[],
+  ],
+);
+export const abilityOf = (op: unknown) => (typeof op === 'string' ? abilities.get(op) : undefined);
+/** Every action the planner takes, apart from newShow. */
+export const plannedOps = [...first.optionsMap.keys(), ...abilities.keys()] as string[];
+const isMore = (v: unknown): boolean => has(v, 'op') && abilities.has((v as { op: string }).op);
+const action = oneOf((v): z.ZodTypeAny => {
+  if (isMore(v)) return more;
+  if (has(v, 'op') && !plannedOps.includes((v as { op: string }).op))
+    return z.never({
+      invalid_type_error: 'Studio has no action called “' + String((v as { op: unknown }).op).slice(0, 40) + '”',
     });
-  return matches[0]!;
-}
-export function effectStep(input: z.infer<typeof light>, length: number): SequenceStep {
-  const { effect, animation, keys, ...params } = input;
-  const def = EFFECTS[effect]!;
-  for (const key of Object.keys(params))
-    if (!def.params.some((p) => p === key)) throw new PlanError(def.name + ' does not support ' + key + '.');
-  const result: SequenceStep = { effect, length, params: paramsFor(effect, params) };
-  if (animation && keys) throw new PlanError('Choose an animation preset or custom keyframes.');
-  if (animation || keys) {
-    if (def.kind !== 'native') throw new PlanError('Animations require a strip effect.');
-    result.keys = animation ? presetKeys(result, animation) : keys!;
-  }
-  return result;
-}
-function anyStep(input: z.infer<typeof light> | z.infer<typeof designed>, length: number): SequenceStep {
-  if (!('design' in input)) return effectStep(input, length);
-  return { effect: CUSTOM, params: {}, length, custom: input.design };
-}
-function makeStep(input: z.infer<typeof step>): SequenceStep {
-  const { length, ...value } = input;
-  if (!('parts' in value)) return anyStep(value, length);
-  return {
-    effect: 'segments',
-    length,
-    params: {},
-    segments: value.parts.map(({ name, leds, ...light }) => {
-      if (EFFECTS[light.effect]!.kind === 'compiled') throw new PlanError('Parts require strip effects.');
-      const { effect, params, keys, custom } = anyStep(light, length);
-      return { name, leds, effect, params, ...(keys && { keys }), ...(custom && { custom }) };
-    }),
-  };
-}
+  return first;
+}) as z.ZodType<z.output<typeof first>, z.ZodTypeDef, unknown>;
+
+export const MAX_PROPOSAL_ACTIONS = 96;
+export type ProposalAction = z.input<typeof first>;
+const batch = z.array(action).min(1).max(MAX_PROPOSAL_ACTIONS);
 
 export interface Proposal {
   show: Show;
   /** As planned, so a revision can start from them. A new show begins with newShow. */
-  actions: (z.output<typeof action> | ({ op: 'newShow' } & Record<string, unknown>))[];
+  actions: ({ op: string } & Record<string, unknown>)[];
   readiness: ReturnType<typeof exportReadiness>;
   changes: string[];
   start: number;
@@ -235,23 +171,6 @@ export interface Proposal {
   newShow?: true;
 }
 
-const span = (from: number, length: number) => +from.toFixed(3) + '–' + +(from + length).toFixed(3);
-/** The parts of a custom effect somebody would want to check before using it. */
-const describeDesign = (custom: CustomEffect) => {
-  const about = aboutEffect({
-    id: '',
-    kind: 'effect',
-    name: '',
-    note: '',
-    versions: [{ leds: 1, look: { effect: CUSTOM, params: {}, custom } }],
-  });
-  return (
-    about.map((line) => line.replace(/ · set up on .*$/, '')).join(' · ') +
-    ' · ' +
-    custom.color.stops.map((s) => s.color.toUpperCase()).join(', ')
-  );
-};
-
 /** What a shorter show no longer plays. */
 export function pastEnd({ clips, marks, drill, lengthBeats: end }: Show) {
   return {
@@ -260,6 +179,12 @@ export function pastEnd({ clips, marks, drill, lengthBeats: end }: Show) {
     marks: marks.filter((m) => m.beat >= end).length,
     sets: drill.filter((s) => s.beat > end).length,
   };
+}
+
+function nameNew(draft: Draft, name: string | undefined, ids: Id[]) {
+  if (name === undefined) return;
+  if (ids.length !== 1) throw new PlanError('"as" names one new clip, so use it with one step and no repeats.');
+  nameClip(draft, name, ids[0]);
 }
 
 /** Validate one ordered batch, then build an isolated candidate. No editor or provider access. */
@@ -303,10 +228,22 @@ export function planProposal(
   const keeps: Id[] = [];
   const moved = new Set<Id>();
   let start = Infinity;
+  const draft: Draft = {
+    show,
+    effects,
+    clips: new Map(),
+    say: (...lines) => void changes.push(...lines),
+    touch: (at) => void (start = Math.min(start, at)),
+    keep: (id) => void (keeps.includes(id) || keeps.push(id)),
+  };
   for (const a of actions) {
     if ('beat' in a && a.beat !== undefined) {
       if (a.beat > show.lengthBeats) throw new PlanError('Beat ' + a.beat + ' is outside the show.');
       start = Math.min(start, a.beat);
+    }
+    if (isMore(a)) {
+      abilities.get(a.op)!.run(draft, a as never);
+      continue;
     }
     switch (a.op) {
       case 'extend':
@@ -333,10 +270,9 @@ export function planProposal(
         break;
       }
       case 'clip': {
-        const clip = find(show.clips, a.clip);
-        const from = find(show.tracks, clip.trackId);
+        const { clip, track: from } = clipOf(draft, a.clip);
         const to = a.track === undefined ? from : find(show.tracks, a.track);
-        if (from.lock || to.lock) throw new PlanError('Choose an unlocked track.', { code: 'locked_track' });
+        if (to.lock) throw new PlanError('Choose an unlocked track.', { code: 'locked_track' });
         if (a.start === undefined && a.length === undefined && a.track === undefined)
           throw new PlanError('Give a clip a new start, length or track.');
         const was = { start: clip.start, length: clip.length };
@@ -440,6 +376,7 @@ export function planProposal(
         const plan = planSequence(show, [placed], track.id, a.start, a.repeats);
         if (plan.error !== undefined) throw new PlanError(plan.error, plan);
         show.clips = plan.clips;
+        nameNew(draft, a.as, plan.ids);
         start = Math.min(start, a.start);
         changes.push(
           track.name +
@@ -454,12 +391,13 @@ export function planProposal(
         break;
       }
       case 'relight': {
-        const clip = find(show.clips, a.clip);
-        const track = find(show.tracks, clip.trackId);
-        if (track.lock) throw new PlanError('Choose an unlocked track.', { code: 'locked_track' });
-        const targets = clip.segments ? clip.segments.filter((p) => p.name === a.part) : a.part ? [] : [clip];
-        if (targets.length !== 1) throw new PlanError('Choose one named part of this clip.');
-        const target = targets[0]!;
+        const { clip, track } = clipOf(draft, a.clip);
+        if (!clip.segments !== (a.part === undefined))
+          throw new PlanError(
+            clip.segments ? 'Choose one part of this split clip.' : 'That clip is not split into parts.',
+          );
+        const target = a.part === undefined ? clip : pick(clip.segments, a.part, 'part').item;
+        const partName = 'leds' in target ? target.name : '';
         const step = anyStep(a.light, clip.length);
         const replaced = target.custom?.name;
         delete target.custom;
@@ -474,7 +412,7 @@ export function planProposal(
           track.name +
             ' · beat ' +
             clip.start +
-            (a.part ? ' · ' + a.part : '') +
+            (partName ? ' · ' + partName : '') +
             (replaced ? ' · ' + (step.custom ? 'replace' : 'remove') + ' custom effect “' + replaced + '”' : '') +
             ('later' in target && target.later ? ' · keep its ' + target.later.length + ' later look(s)' : '') +
             (clip.layers ? ' · keep its ' + clip.layers.length + ' layer(s) on top' : '') +
@@ -495,6 +433,7 @@ export function planProposal(
         const plan = planSequence(show, steps, track.id, a.start, a.repeats);
         if (plan.error !== undefined) throw new PlanError(plan.error, plan);
         show.clips = plan.clips;
+        if (a.op === 'lighting') nameNew(draft, a.as, plan.ids);
         start = Math.min(start, a.start);
         const effects = steps.map(
           (s) => s.segments?.map((p) => p.custom?.name ?? p.effect).join(' + ') ?? s.custom?.name ?? s.effect,

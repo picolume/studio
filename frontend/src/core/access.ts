@@ -1,3 +1,5 @@
+import { abilities, refWords, tell } from './abilities';
+import { peakRange, type Peaks } from './audio';
 import type { CompileResult } from './compile';
 import { exportReadiness } from './compile';
 import { CUSTOM } from './customEffect';
@@ -5,11 +7,25 @@ import { readDesign } from './effectDesign';
 import { moveDuration, sortedSets, transitionTiming } from './drill';
 import { EFFECTS } from './effects';
 import { inspectShow, type InspectionContext } from './inspection';
-import { activeLayers } from './layers';
-import { CUE_SLOTS, type Clip, type CustomEffect, type Id, type SequenceStep, type Show } from './model';
-import { momentShowMs, phraseRoles } from './music';
+import { MM } from './drawing';
+import { findLandmarks } from './landmarks';
+import {
+  CUE_SLOTS,
+  type Clip,
+  type CustomEffect,
+  type HardwareProfile,
+  type Id,
+  type LightKey,
+  type PropPlan,
+  type SequenceStep,
+  type Show,
+} from './model';
+import { momentRecordingMs, momentShowMs, needsCheck, phraseRoles } from './music';
 import { isEffect, newest, type Reusable } from './myEffects';
+import { planLights, unresolvedPlan } from './plans';
+import { orderName, planSections, stripName } from './propAbilities';
 import { isBlackout, reviewShow } from './review';
+import { totalBeats } from './sequences';
 import { tempoMapOf } from './tempo';
 
 /**
@@ -56,6 +72,8 @@ export interface AccessSnapshot {
   context: InspectionContext;
   /** Null while My effects cannot be read. */
   effects: ListedEffect[] | null;
+  /** How loud the loaded music is. Null without music, or before it has loaded. */
+  peaks?: Peaks | null;
 }
 export class AccessError extends Error {
   constructor(
@@ -82,6 +100,12 @@ export const accessTopics = [
   'effects',
   'myEffects',
   'customEffects',
+  'sections',
+  'sequences',
+  'palettes',
+  'plans',
+  'music',
+  'actions',
 ] as const;
 type Topic = (typeof accessTopics)[number];
 type Item = { ref: string } & Record<string, unknown>;
@@ -123,6 +147,15 @@ export function refs(show: Show) {
     prop: of('prop', show.profiles),
     set: of('set', sortedSets(show.drill)),
     mark: of('mark', show.marks),
+    section: of('section', show.sections),
+    sequence: of('sequence', show.sequences ?? []),
+    palette: of(
+      'palette',
+      (show.library ?? []).filter((s) => s.kind === 'palette'),
+    ),
+    plan: of('plan', show.plans),
+    phrase: of('phrase', show.music?.phrases ?? []),
+    moment: of('moment', show.music?.moments ?? []),
   };
 }
 type Refs = ReturnType<typeof refs>;
@@ -146,18 +179,64 @@ function controls(effect: string, params: Record<string, unknown>) {
   return out;
 }
 function look(
-  x: { effect: string; params: Clip['params']; keys?: unknown[]; custom?: Clip['custom'] },
+  x: { effect: string; params: Clip['params']; keys?: LightKey[]; custom?: Clip['custom'] },
+  names: boolean,
+) {
+  const def = Object.hasOwn(EFFECTS, x.effect) ? EFFECTS[x.effect]! : undefined;
+  return {
+    effect: def?.name ?? 'Unknown effect',
+    ...(def ? { id: x.effect } : {}),
+    ...(x.effect === CUSTOM ? say(names, x.custom?.name) : { controls: controls(x.effect, x.params) }),
+    ...(x.keys ? { keys: x.keys.map((k) => ({ ...k })) } : {}),
+  };
+}
+/** What a clip, a saved step or a saved effect plays. Parts, later looks and layers count from one, in this order. */
+function plays(
+  step: Pick<SequenceStep, 'effect' | 'params' | 'keys' | 'custom' | 'segments' | 'layers' | 'blend'>,
   names: boolean,
 ) {
   return {
-    effect: Object.hasOwn(EFFECTS, x.effect) ? EFFECTS[x.effect]!.name : 'Unknown effect',
-    ...(x.effect === CUSTOM ? say(names, x.custom?.name) : { controls: controls(x.effect, x.params) }),
-    ...(x.keys ? { keyframes: x.keys.length } : {}),
+    ...(step.segments
+      ? {
+          parts: step.segments.map((s) => ({
+            leds: s.leds,
+            ...say(names, s.name),
+            ...look(s, names),
+            ...(s.later?.length
+              ? { later: s.later.map((l) => ({ at: l.at.value, unit: l.at.unit, ...look(l, names) })) }
+              : {}),
+          })),
+        }
+      : look(step, names)),
+    ...(step.layers?.length
+      ? {
+          layers: step.layers.map((l) => ({
+            ...say(names, l.name),
+            ...(l.off ? { off: true } : {}),
+            lights: l.lights.length ? l.lights.map(({ from, to }) => ({ from, to })) : 'all',
+            mode: l.mode,
+            amount: l.amount,
+            start: l.at,
+            length: l.for,
+            unit: l.unit,
+            ...look(l, names),
+          })),
+        }
+      : {}),
+    ...(step.blend
+      ? {
+          blend: {
+            kind: step.blend.kind,
+            length: step.blend.length.value,
+            unit: step.blend.length.unit,
+            hold: step.blend.hold,
+          },
+        }
+      : {}),
   };
 }
 
 function clipItem(show: Show, r: Refs, clip: Clip, tm: ReturnType<typeof tempoMapOf>, names: boolean): Item {
-  const layers = activeLayers(clip);
   const end = Math.min(clip.start + clip.length, show.lengthBeats);
   return {
     ref: r.clip.get(clip.id)!,
@@ -166,20 +245,146 @@ function clipItem(show: Show, r: Refs, clip: Clip, tm: ReturnType<typeof tempoMa
     lengthBeats: round(clip.length),
     startMs: Math.round(tm.beatToMs(clip.start)),
     endMs: Math.round(tm.beatToMs(end)),
-    ...(clip.segments
-      ? {
-          parts: clip.segments.map((s) => ({
-            leds: s.leds,
-            ...say(names, s.name),
-            ...look(s, names),
-            ...(s.later?.length ? { laterLooks: s.later.length } : {}),
-          })),
-        }
-      : look(clip, names)),
+    ...plays(clip, names),
     ...(isBlackout(clip) ? { blackout: true } : {}),
-    ...(layers.length ? { layers: layers.map((l) => ({ ...say(names, l.name), ...look(l, names) })) } : {}),
-    ...(clip.blend ? { blend: clip.blend.kind } : {}),
   };
+}
+
+/** A prop as the prop action takes it. Its outline is measured from the lower left, and has no physical size. */
+export function propFacts(p: HardwareProfile, names: boolean) {
+  return {
+    leds: p.ledCount,
+    stripType: stripName(p.ledType),
+    colorOrder: orderName(p.colorOrder),
+    brightnessPercent: Math.round((p.brightnessCap / 255) * 100),
+    parts: p.design?.parts.map((x) => ({ leds: x.leds, ...say(names, x.name) })) ?? [],
+    dark: p.dark?.map(({ from, to }) => ({ from, to })) ?? [],
+    ...(p.design
+      ? {
+          outline: p.design.points.map(({ x, y }) => [round(x, 1), round(320 - y, 1)]),
+          ...(p.design.lights
+            ? { lightsPlaced: 'Each light has its own place, which the outline does not show.' }
+            : {}),
+        }
+      : { outline: null }),
+  };
+}
+/** A plan in the unit it was measured in, as the plan action takes it, with what Studio worked out. */
+export function planFacts(plan: PropPlan, names: boolean) {
+  const { drawing, installation } = plan;
+  const mm = MM[drawing.unit];
+  const of = (n: number) => round(n / mm, 3);
+  const sections = new Map(planSections(drawing).map((s, i) => [s.id, i + 1]));
+  const map = planLights(plan);
+  return {
+    unit: drawing.unit,
+    pieces: drawing.pieces.map((p) =>
+      p.kind === 'oval'
+        ? {
+            section: sections.get(p.id),
+            ...say(names, p.name),
+            oval: {
+              x: of(p.x),
+              y: of(p.y),
+              width: of(p.width),
+              height: of(p.height),
+              rotation: p.rotation,
+              start: p.start,
+              clockwise: p.clockwise,
+            },
+          }
+        : {
+            points: p.corners.map((c) => [of(c.x), of(c.y)]),
+            closed: p.closed,
+            sections: p.sections.map((s) => ({
+              section: sections.get(s.id),
+              ...say(names, s.name),
+              curve: s.curve,
+              measured: s.locked,
+            })),
+          },
+    ),
+    runs: map.runs.map(({ run, first, last, count, estimated, length }) => ({
+      ...say(names, run.name),
+      use: run.use,
+      back: run.back,
+      first: run.first,
+      leds: run.leds,
+      spacing: run.spacing === null ? null : of(run.spacing),
+      start: of(run.start),
+      end: of(run.end),
+      path: run.path.map((l) => ({ section: sections.get(l.section), reverse: l.reverse })),
+      workedOut: {
+        firstLight: first,
+        lastLight: last,
+        lights: count,
+        counted: !estimated,
+        pathLength: of(length),
+      },
+    })),
+    pins: installation.pins.map((p) => ({
+      light: p.address,
+      section: sections.get(p.section),
+      from: p.from,
+      at: of(p.at),
+    })),
+    leds: plan.ledCount,
+    stripType: plan.ledType === null ? null : stripName(plan.ledType),
+    colorOrder: plan.colorOrder === null ? null : orderName(plan.colorOrder),
+    brightnessPercent: Math.round((plan.brightnessCap / 255) * 100),
+    parts: plan.parts.map((x) => ({ leds: x.leds, ...say(names, x.name) })),
+    unknown: unresolvedPlan(plan),
+    conflicts: names
+      ? map.issues.filter((i) => i.kind === 'conflict').map((i) => i.message)
+      : map.issues.filter((i) => i.kind === 'conflict').length,
+  };
+}
+
+const MOST_LEVELS = 256;
+const loudness = (peaks: Peaks, fromMs: number, toMs: number) => {
+  const range = peakRange(peaks, fromMs, toMs);
+  return range ? Math.round(100 * Math.max(-range[0], range[1])) : 0;
+};
+/** What can be measured about the music. Nobody here can hear what it is. */
+function listen(show: Show, peaks: Peaks | null, from: number, to: number): Item[] {
+  if (!show.audio) return [];
+  if (!peaks) throw new AccessError('not_ready', 'The music has not loaded.', 'Try again in a few seconds.');
+  const tm = tempoMapOf(show.tempo);
+  const { offsetMs } = show.audio;
+  const beatAt = (ms: number) => round(tm.msToBeat(ms - offsetMs));
+  const end = Math.min(to, show.lengthBeats);
+  const stride = Math.max(0.25, Math.ceil(((end - from) / MOST_LEVELS) * 4) / 4);
+  const steps = Math.max(0, Math.ceil((end - from) / stride));
+  return [
+    {
+      ref: 'recording',
+      durationMs: Math.round(peaks.durationMs),
+      beatOneMs: Math.round(offsetMs),
+      endsAtBeat: beatAt(peaks.durationMs),
+      showEndsAtBeat: show.lengthBeats,
+    },
+    {
+      ref: 'levels',
+      fromBeat: from,
+      beatsPerLevel: stride,
+      percent: Array.from({ length: steps }, (_, i) =>
+        loudness(
+          peaks,
+          tm.beatToMs(from + i * stride) + offsetMs,
+          tm.beatToMs(Math.min(end, from + (i + 1) * stride)) + offsetMs,
+        ),
+      ),
+    },
+    ...findLandmarks(peaks)
+      .map((l, i) => ({
+        ref: 'sound' + (i + 1),
+        change: l.why,
+        beat: beatAt(l.ms),
+        recordingMs: Math.round(l.ms),
+        decibels: round(l.strength, 1),
+      }))
+      .filter((l) => l.beat >= from && l.beat < to),
+  ];
 }
 
 /** Every custom effect in a clip or a saved effect, with all of its controls and where it plays. */
@@ -264,7 +469,13 @@ interface Query {
   to?: number;
   cursor?: string;
 }
-function list(show: Show, q: Query, sharing: Sharing, effects: ListedEffect[] | null): Item[] {
+function list(
+  show: Show,
+  q: Query,
+  sharing: Sharing,
+  effects: ListedEffect[] | null,
+  peaks: Peaks | null,
+): Item[] {
   const { names, positions } = sharing;
   const r = refs(show);
   const tm = tempoMapOf(show.tempo);
@@ -295,6 +506,7 @@ function list(show: Show, q: Query, sharing: Sharing, effects: ListedEffect[] | 
       return show.groups.map((g) => ({
         ref: r.group.get(g.id)!,
         ...say(names, g.name),
+        color: g.color,
         performers: g.performerIds.length,
         members: g.performerIds.flatMap((id) => r.person.get(id) ?? []),
         tracks: show.tracks.filter((t) => t.groupId === g.id).map((t) => r.track.get(t.id)),
@@ -303,7 +515,7 @@ function list(show: Show, q: Query, sharing: Sharing, effects: ListedEffect[] | 
       return show.performers.map((p) => ({
         ref: r.person.get(p.id)!,
         ...say(names, p.label),
-        ...(names ? { section: show.sections.find((s) => s.id === p.sectionId)?.name ?? null } : {}),
+        section: (p.sectionId && r.section.get(p.sectionId)) || null,
         propId: p.propId,
         prop: (p.profileId && r.prop.get(p.profileId)) || null,
         groups: show.groups.filter((g) => g.performerIds.includes(p.id)).map((g) => r.group.get(g.id)),
@@ -312,11 +524,8 @@ function list(show: Show, q: Query, sharing: Sharing, effects: ListedEffect[] | 
       return show.profiles.map((p) => ({
         ref: r.prop.get(p.id)!,
         ...say(names, p.name),
-        leds: p.ledCount,
-        brightnessLimitPercent: Math.round((p.brightnessCap / 255) * 100),
         performers: show.performers.filter((x) => x.profileId === p.id).length,
-        parts: p.design?.parts.map((x) => ({ leds: x.leds, ...say(names, x.name) })) ?? [],
-        darkLights: p.dark?.map(({ from, to }) => ({ from, to })) ?? [],
+        ...propFacts(p, names),
       }));
     case 'drill':
       return sets.flatMap((s, i) => {
@@ -389,6 +598,9 @@ function list(show: Show, q: Query, sharing: Sharing, effects: ListedEffect[] | 
           kind: m.kind,
           ...say(names, m.label),
           ...at(tm.msToBeat(momentShowMs(show, m))),
+          recordingSeconds: round(momentRecordingMs(show, m) / 1000),
+          keeps: m.keeps,
+          checkedWithMusic: !!m.recording && !needsCheck(show.music!, m),
         })),
       ]
         .filter((x) => within(x.beat, 'endBeat' in x ? x.endBeat : x.beat))
@@ -424,9 +636,7 @@ function list(show: Show, q: Query, sharing: Sharing, effects: ListedEffect[] | 
           kind: item.kind === 'effect' ? 'one effect' : 'parts or layers',
           leds: v.leds,
           ...('step' in v ? { lengthBeats: v.step.length } : {}),
-          ...(step.segments
-            ? { parts: step.segments.map((s) => ({ leds: s.leds, ...say(names, s.name), ...look(s, names) })) }
-            : look(step, names)),
+          ...plays(step, names),
           ...(own.length ? { designs: own } : {}),
         };
       });
@@ -449,6 +659,39 @@ function list(show: Show, q: Query, sharing: Sharing, effects: ListedEffect[] | 
           ];
         });
     }
+    case 'sections':
+      return show.sections.map((s) => ({
+        ref: r.section.get(s.id)!,
+        ...say(names, s.name),
+        color: s.color,
+        performers: show.performers.filter((p) => p.sectionId === s.id).map((p) => r.person.get(p.id)),
+      }));
+    case 'sequences':
+      return (show.sequences ?? []).map((s) => ({
+        ref: r.sequence.get(s.id)!,
+        ...say(names, s.name),
+        lengthBeats: round(totalBeats(s.steps)),
+        steps: s.steps.map((step) => ({ length: step.length, ...plays(step, names) })),
+      }));
+    case 'palettes':
+      return (show.library ?? []).flatMap((s) =>
+        s.kind === 'palette'
+          ? [
+              {
+                ref: r.palette.get(s.id)!,
+                ...say(names, s.name),
+                colors: s.versions.at(-1)!.colors.map(({ color, name }) => ({ color, ...say(names, name) })),
+                versions: s.versions.length,
+              },
+            ]
+          : [],
+      );
+    case 'plans':
+      return show.plans.map((p) => ({ ref: r.plan.get(p.id)!, ...say(names, p.name), ...planFacts(p, names) }));
+    case 'music':
+      return listen(show, peaks, from, to);
+    case 'actions':
+      return abilities.map((t) => ({ ref: t.op, about: tell(t, refWords) }));
   }
 }
 
@@ -483,10 +726,10 @@ function query(a: Record<string, unknown>): Query {
   if (topic === 'lit' && a.beat === undefined) throw bad('lit needs a beat.');
   if (topic !== 'lit' && a.beat !== undefined) throw bad('Only lit takes a beat. Use from and to instead.');
   if (
-    !['clips', 'drill', 'timing', 'customEffects'].includes(topic) &&
+    !['clips', 'drill', 'timing', 'customEffects', 'music'].includes(topic) &&
     (a.from !== undefined || a.to !== undefined)
   )
-    throw bad('Only clips, customEffects, drill and timing take from and to.');
+    throw bad('Only clips, customEffects, drill, timing and music take from and to.');
   return { ...(a as unknown as Query), topic };
 }
 /** Ties a cursor to its question, so a page cannot continue a different list. */
@@ -533,6 +776,9 @@ export function answerAccess(tool: string, raw: unknown, sharing: Sharing, snaps
         clips: report.clips,
         drillSets: show.drill.length,
         hardwareProfiles: show.profiles.length,
+        propPlans: show.plans.length,
+        sections: show.sections.length,
+        savedSequences: show.sequences?.length ?? 0,
         marks: show.marks.length,
         phrases: show.music?.phrases.length ?? 0,
         moments: show.music?.moments.length ?? 0,
@@ -626,7 +872,7 @@ export function answerAccess(tool: string, raw: unknown, sharing: Sharing, snaps
   const q = query(args);
   if (q.topic === 'positions' && !positions)
     throw new AccessError('not_shared', 'The user has not shared positions.', canShare('Positions'));
-  let items = list(show, q, sharing, snapshot.effects);
+  let items = list(show, q, sharing, snapshot.effects, snapshot.peaks ?? null);
   if (q.refs && q.topic !== 'positions') {
     const known = new Set(items.map((x) => x.ref));
     const missing = q.refs.filter((x) => !known.has(x));

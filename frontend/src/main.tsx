@@ -43,7 +43,8 @@ import { compiled, toast, useEditor } from './state/store';
 import * as cmd from './state/commands';
 import { startDeviceWatch, useDevices, openPropsPanel } from './state/devices';
 import { startAudioWatch } from './state/audio';
-import { readSelection, startAccessWatch, useAccess } from './state/access';
+import { drawFrames } from './ui/picture';
+import { drawWith, readSelection, startAccessWatch, useAccess } from './state/access';
 import { useDrafts } from './state/appDrafts';
 import { AIButton } from './ui/AIHelp';
 import { Stage } from './ui/Stage';
@@ -439,6 +440,7 @@ function App() {
       stopRecovery = startRecovery(getBackend()),
       end = packageProbe ? () => {} : startDeviceWatch();
     readSelection(() => useSpace.getState().selected);
+    drawWith(drawFrames);
     void loadMyEffects();
     if (packageProbe) void checkPackage(packageProbe);
     const sync = useEditor.subscribe((s, p) => {

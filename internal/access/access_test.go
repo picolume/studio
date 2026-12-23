@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"strings"
@@ -105,7 +106,7 @@ func TestOlderAndNewerApps(t *testing.T) {
 	has(t, a.ask(old), `"protocolVersion":"2025-06-18"`)
 	a.send(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
 	list := a.ask(`{"jsonrpc":"2.0","id":"x","method":"tools/list"}`)
-	if n := len(list["result"].(map[string]any)["tools"].([]any)); n != 6 || strings.Contains(text(list), `"destructiveHint":true`) {
+	if n := len(list["result"].(map[string]any)["tools"].([]any)); n != 7 || strings.Contains(text(list), `"destructiveHint":true`) {
 		t.Fatal("unexpected tools", text(list))
 	}
 	if len(s.asked) != 0 {
@@ -285,6 +286,17 @@ func TestLongDraftsAndNoWayToApply(t *testing.T) {
 	has(t, a.ask(call("studio_preview", `{}`)), `"tool":"studio_preview"`)
 	for _, tool := range []string{"studio_apply", "studio_save", "studio_export", "studio_upload"} {
 		has(t, a.ask(call(tool, `{}`)), "Unknown tool")
+	}
+}
+
+// An app shows its model the picture, and nobody pays to read one as text.
+func TestPictures(t *testing.T) {
+	rest, picture := takePicture(json.RawMessage(`{"note":"n","image":{"mimeType":"image/jpeg","data":"AAAA"}}`))
+	if string(rest) != `{"note":"n"}` || fmt.Sprint(picture) != `map[data:AAAA mimeType:image/jpeg type:image]` {
+		t.Fatal(string(rest), picture)
+	}
+	if rest, picture = takePicture(json.RawMessage(`{"note":"n"}`)); picture != nil || string(rest) != `{"note":"n"}` {
+		t.Fatal(string(rest), picture)
 	}
 }
 

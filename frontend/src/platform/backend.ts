@@ -36,6 +36,8 @@ export interface Assistant {
     instructions: string,
     input: string,
     test: boolean,
+    /** A JPEG data URL, for models that can see. */
+    picture?: string,
   ): Promise<{ text: string; input: number; output: number }>;
   AICancel(): Promise<void>;
 }
@@ -210,7 +212,8 @@ const desktop = (app: WailsApp): Backend => ({
       ? {
           AIHasKey: (provider) => call(app.AIHasKey(provider)),
           AISetKey: (provider, key) => call(app.AISetKey(provider, key)),
-          AIRequest: (...args) => call(app.AIRequest(...args)),
+          AIRequest: (provider, model, instructions, input, test, picture = '') =>
+            call(app.AIRequest(provider, model, instructions, input, test, picture)),
           AICancel: () => call(app.AICancel()),
         }
       : undefined,

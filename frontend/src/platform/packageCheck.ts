@@ -79,6 +79,7 @@ async function checkEffects({ effects }: ReturnType<typeof getBackend>) {
 // Everything an app once had to click through Studio for, sent the way an AI app sends it.
 async function checkAbilities(
   read: (name: string, args?: object) => Promise<any>,
+  see: (args: object) => Promise<any>,
   wait: (what: string, ready: () => unknown) => Promise<void>,
   button: (name: string) => HTMLButtonElement | undefined,
 ) {
@@ -160,6 +161,43 @@ async function checkAbilities(
     'place a saved effect and read it back',
   );
   must((await read('studio_check_show', await pin())).canExport, 'place an effect that exports');
+
+  // A prop of its own, seen before anybody applies it, then lit with a layer.
+  const hoop = await read('studio_propose', {
+    ...(await pin()),
+    request: 'hoop',
+    actions: [
+      {
+        op: 'prop',
+        name: 'Hoop',
+        leds: 120,
+        stripType: 'WS2812B',
+        colorOrder: 'GRB',
+        shape: [{ arc: { x: 0, y: 0, width: 36 } }],
+      },
+      { op: 'layer', clip: placed.ref, light: { effect: 'sparkle', color: '#FFFFFF' } },
+      { op: 'blend', clip: placed.ref, kind: 'cross', length: 1 },
+    ],
+  });
+  if (hoop.error) throw Error('AI draft refused: ' + hoop.error.message);
+  const seen = await see({ ...(await pin()), draft: hoop.draft, prop: 'Hoop' });
+  must(
+    seen.content[0].type === 'image' &&
+      atob(seen.content[0].data).startsWith('\xff\xd8') &&
+      !JSON.stringify(seen.structuredContent).includes('image'),
+    'see the prop it drew',
+  );
+  await wait('Studio did not show the prop', () => button('Apply changes'));
+  button('Apply changes')!.click();
+  await wait('AI draft did not apply', () => !document.querySelector('.appDraft'));
+  must(
+    (await inspect('props')).some((p: { name: string; leds: number }) => p.name === 'Hoop' && p.leds === 120),
+    'add a prop',
+  );
+  const layered = (await inspect('clips')).find((c: { ref: string }) => c.ref === placed.ref);
+  must(layered.layers.length === 1 && layered.blend.kind === 'cross', 'read back a layer and a blend');
+  const field = await see({ ...(await pin()), beats: [4, 8] });
+  must(field.content[0].data.length > 5000, 'see the show');
 
   const first = await pin();
   const opened = await propose(
@@ -260,7 +298,7 @@ async function checkAccess(probe: Probe) {
   undo();
   if (JSON.stringify(useEditor.getState().show) !== JSON.stringify(original))
     throw Error('Undo did not take back the AI draft');
-  await checkAbilities(read, wait, button);
+  await checkAbilities(read, (args) => ask('tools/call', { name: 'studio_look', arguments: args }), wait, button);
 
   loadDocument(lightCheck(), null, 'sample');
   const gone = [(await read('studio_overview')).error?.code, (await read('studio_overview')).error?.code];

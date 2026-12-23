@@ -3,6 +3,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { isEffect } from '../core/myEffects';
+import type { Frame } from '../core/pictures';
 import { openingShow } from '../core/studio';
 import { getBackend, type Assistant } from '../platform/backend';
 import { useMyEffects } from '../state/myEffects';
@@ -13,13 +14,20 @@ import { useSpace } from './session';
 let root: Root;
 let answer: { message: string; actions: unknown[] };
 let sent: { show: { savedEffects?: { name: string; design?: unknown }[] }; previousProposal?: unknown[] };
+let seen: string | undefined;
+let shown: string[] = [];
+vi.mock('./picture', () => ({
+  drawProps: (_: unknown, frames: Frame[]) => void (shown = frames.map((f) => f.caption)),
+  drawFrames: (frames: Frame[]) => frames.map((f) => f.caption).join(),
+}));
 const close = vi.fn();
 const api: Assistant = {
   AIHasKey: async () => true,
   AISetKey: async () => {},
   AICancel: async () => {},
-  AIRequest: async (_provider, _model, _instructions, input) => {
+  AIRequest: async (_provider, _model, _instructions, input, _test, picture) => {
     sent = JSON.parse(input);
+    seen = picture;
     return { text: JSON.stringify(answer), input: 0, output: 0 };
   },
 };
@@ -106,6 +114,22 @@ it('designs, keeps and places a custom effect, then finds it among the saved one
   expect(sent.show.savedEffects).toMatchObject([{ name: 'Comet', design: { motion: { trail: 24 } } }]);
   await click('Apply changes');
   expect(get().show.clips.find((c) => c.start === 0)).toMatchObject({ effect: 'custom', length: 8 });
+});
+
+it('sends a picture only when somebody ticks it, then of the draft', async () => {
+  await ask();
+  expect(seen).toBeUndefined();
+  act(() => document.querySelectorAll<HTMLInputElement>('.aiShare input')[1]!.click());
+  expect(text()).toContain('Also shares a picture');
+  await ask({ op: 'prop', name: 'Hoop', leds: 120 });
+  // Nobody carries it, so the field would show nothing.
+  expect(document.querySelector<HTMLSelectElement>('[aria-label="Preview camera"]')!.value).toBe('Props');
+  expect(shown).toEqual(['Hoop']);
+  await click('Original');
+  expect(shown).toEqual([]);
+  expect(seen).toMatch(/^The show at beat \d.*,Prop Standard strip$/);
+  await ask();
+  expect(seen).toMatch(/^Your last draft at beat .*Prop Hoop$/);
 });
 
 it('starts a new show, revises it and opens it only when asked', async () => {

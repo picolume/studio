@@ -27,8 +27,15 @@ const assistant = [
   'sequences',
   'library',
   'lengthBeats',
+  'name',
+  'performers',
+  'sections',
+  'plans',
+  'music',
+  'legacyDefaultProfileId',
 ] as const;
-// Only the planner can supply a candidate. Fail closed if a future operation
+// Never the recording, or what somebody saw on real props. Only the planner can
+// supply a candidate. Fail closed if a future operation
 // introduces a project field that the review path does not yet support.
 const allowed: Record<ReviewScope['kind'], readonly (keyof Show)[]> = {
   finale: ['tracks', 'clips', 'sequences'],

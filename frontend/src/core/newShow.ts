@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { compileShow, exportReadiness } from './compile';
 import { MAX_PROP_ID, type Show } from './model';
 import { MAX_PROPOSAL_ACTIONS, PlanError, type Proposal } from './proposals';
+import { buildProp, describeProp, propFields } from './propAbilities';
 import { starter } from './studio';
 import { tempoMapOf } from './tempo';
 
@@ -15,6 +16,7 @@ const newShow = z
     bpm: z.number().min(20).max(400).default(120),
     beats: z.number().int().min(1).max(100000).optional(),
     seconds: z.number().positive().max(36000).optional(),
+    prop: propFields.optional(),
   })
   .strict()
   .refine((a) => (a.beats === undefined) !== (a.seconds === undefined), 'give its length as beats or as seconds')
@@ -38,8 +40,13 @@ export function planNewShow(
       code: 'bad_request',
     });
   }
-  const { name, performers, sections, bpm, beats, seconds } = asked.data;
+  const { name, performers, sections, bpm, beats, seconds, prop } = asked.data;
   const show = starter(name, performers, sections, bpm, beats ?? Math.max(1, Math.round((seconds! * bpm) / 60)));
+  if (prop) {
+    // Everyone carries it, in place of the plain strip a new show starts with.
+    const { id } = show.profiles[0]!;
+    show.profiles[0] = { ...buildProp(prop), id, name: prop.name };
+  }
   const proposal: Proposal = rest.length
     ? plan(show, rest)
     : {
@@ -65,6 +72,9 @@ export function planNewShow(
         ' · ' +
         sections +
         (sections === 1 ? ' section' : ' sections'),
+      ...(prop
+        ? describeProp(show.profiles[0]!, prop)
+        : ['Everyone carries a plain strip of 164 lights, because the AI did not say what the props are']),
       ...proposal.changes,
     ],
   };
