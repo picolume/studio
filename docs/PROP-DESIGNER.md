@@ -9,7 +9,7 @@ This is a proposed walkthrough for a first volunteer session. Only the next sect
 ## What you can do in Studio today
 
 1. Open **Effects → Sequences → Prop designer → New**. Keep the reference beside Studio. Give this build its own profile. Check the LED count and hardware settings before splitting the strip. Changing the count later resizes the parts proportionally.
-2. Choose **Draw**, click along the route starting at the data input and choose **Finish**. Draw replaces the current path. Drag a corner or click a line to insert a point. **Mirror route** flips the drawing horizontally. **Reverse path** changes which end comes first. Check the part boundaries separately.
+2. Choose **Draw**, click along the route starting at the data input and choose **Finish**. Draw replaces the current path, and **Continue** goes on from its last point. Clicking the first point again closes the shape. **Curved** runs a smooth line through the points, and holding the mouse button draws freehand. Drag a point to move it, click a line to insert one and double-click a point to switch it between smooth and sharp. Turn the mouse wheel to zoom and drag an empty spot to move the view. **Trace a photo or drawing** places a picture under the route. **Mirror route** flips the drawing horizontally. **Reverse path** changes which end comes first. Check the part boundaries separately.
 3. Use **Split strip**, then **Split part**. Name each range and adjust **Last LED** at the interior boundaries. For the 2026 example, make six ranges ending at 33, 50, 77, 139, 144 and 164. **Test chase** shows the simulated order.
 4. Review **Assign on save** and the number already assigned. **Save profile** updates the project profile for everyone linked to it. Save the show to keep it in the `.lum` file. **Save a library copy** keeps a separate local copy. New sequences can take the profile layout. Existing sequences and clips keep their own copies.
 5. If the new build has another LED count, other part boundaries or its data input at the opposite end, **Review hardware change** lists the affected clips, props and saved sequences before anything is saved. **Cancel** returns to the design. **Save without assigning** keeps a new profile and leaves every prop on its current build. Direction is compared from the two drawings, so check a build without a drawing with a light test.
@@ -19,6 +19,7 @@ This is a proposed walkthrough for a first volunteer session. Only the next sect
 A plan is drawn to size:
 
 - **Draw** by clicking, or enter a length in **Next section** and choose a direction. Lengths such as `36`, `3 ft 2 in` and `914 mm` all work.
+- **Curved**, freehand drawing, zooming and moving work here too. A section beside a smooth point follows the curve, so it has no length, direction or lock of its own. Enter **Overall width** or **Overall height** to give the whole piece its real size.
 - Select a section to change its name, length, direction or curve. Entering a length locks it. **≈** marks a length that is only drawn.
 - Select a corner to enter its position or fix it in place. If a change would break a lock, Studio leaves the drawing alone and offers the locks you can release.
 - **Close shape** makes a loop. **Add oval** makes a ring. **Mirror and join** continues one path down the other side. **Mirror copy** makes a separate piece.
@@ -43,7 +44,7 @@ Motion is a preview. It is not added to a sequence or show.bin, and its settings
 
 Lights on the back appear as rings. Dark lights are gray. **Create profile from plan** copies every light’s position into the profile. A plan with separate pieces needs runs before it can become a profile.
 
-A hardware profile gives an approximate drawing and an address list. Unless it came from a mapped plan, Studio distributes LEDs by distance along one path. A bend cannot hold a specific address when other lines change length. Changing the route or count of a mapped profile returns it to even spacing. Neither a dark run nor a range named “Keep dark” enforces a blackout, so leave those lights black in each sequence. Profiles have no reference picture or dimension entry, and neither profiles nor plans have a separate rear view. The built-in assistant can edit named ranges on an existing profile and optionally use a preset route.
+A hardware profile gives an approximate drawing and an address list. Unless it came from a mapped plan, Studio distributes LEDs by distance along one path. A bend cannot hold a specific address when other lines change length. Changing the route or count of a mapped profile returns it to even spacing. Neither a dark run nor a range named “Keep dark” enforces a blackout, so leave those lights black in each sequence. Profiles have no dimension entry, and neither profiles nor plans have a separate rear view. The built-in assistant can edit named ranges on an existing profile and optionally use a preset route.
 
 ## Proposed first session
 

@@ -87,6 +87,7 @@ function draw(...points: [number, number][]) {
       document
         .querySelector('.routeCanvas')!
         .dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX, clientY }));
+      window.dispatchEvent(new MouseEvent('pointerup', { clientX, clientY }));
     });
 }
 // The stub maps client pixels to millimeters. SVG y grows down.
@@ -156,6 +157,115 @@ it('clears a mistaken count, undoes it and discards without touching the show', 
   click('Discard');
   expect(get().past).toHaveLength(0);
   expect(get().show.plans).toEqual([]);
+});
+
+const canvas = () => document.querySelector<SVGSVGElement>('.routeCanvas')!;
+const knots = () => document.querySelectorAll('[data-knot]').length;
+/** Holds the button down along a path. */
+function sketch(at: (t: number) => [number, number], steps = 80) {
+  const send = (el: EventTarget, type: string, t: number) => {
+    const [clientX, clientY] = at(t);
+    act(() => void el.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY })));
+  };
+  send(canvas(), 'pointerdown', 0);
+  for (let i = 1; i <= steps; i++) send(window, 'pointermove', i / steps);
+  send(window, 'pointerup', 1);
+}
+const S: [number, number][] = [
+  [310, 80],
+  [240, 40],
+  [170, 90],
+  [240, 150],
+  [310, 220],
+  [240, 280],
+  [170, 230],
+];
+const profile = () => get().show.profiles[0]!;
+
+it('draws an S in seven clicks and reopens the same seven points', () => {
+  click('Draw');
+  click('Curved');
+  draw(...S);
+  click('Finish');
+  expect(knots()).toBe(7);
+  click('Save profile');
+  expect(profile().design!.knots).toHaveLength(7);
+  expect(profile().design!.points.length).toBeGreaterThan(40);
+  act(() => loadDocument(parseShow(serializeShow(get().show)), null, 'next'));
+  act(() => openDesigner());
+  expect(knots()).toBe(7);
+  // Making it all corners leaves the plain points.
+  click('Make all corners');
+  click('Save profile');
+  expect(profile().design!.knots).toBeUndefined();
+  expect(profile().design!.points).toEqual(S.map(([x, y]) => ({ x, y })));
+});
+
+it('turns a freehand line into a few points, and closes one that returns to its start', () => {
+  click('Draw');
+  sketch((t) => [80 + 300 * t, 160 + 60 * Math.sin(2 * Math.PI * t)]);
+  expect(knots()).toBeGreaterThan(2);
+  expect(knots()).toBeLessThan(12);
+  click('Finish');
+  click('Draw');
+  sketch((t) => [240 + 90 * Math.cos(2 * Math.PI * t), 160 + 90 * Math.sin(2 * Math.PI * t)]);
+  // A closed line needs no more points, so the pen is down.
+  expect(button('Draw')).toBeTruthy();
+  click('Save profile');
+  const { points } = profile().design!;
+  expect(points[0]).toEqual(points.at(-1));
+});
+
+it('closes a route by clicking its first point, and moves both ends together', () => {
+  click('Draw');
+  click('Straight');
+  draw([100, 100], [300, 100], [200, 250], [102, 101]);
+  expect(knots()).toBe(4);
+  const first = document.querySelector('[data-knot="0"]')!;
+  act(
+    () => void first.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 100, clientY: 100 })),
+  );
+  act(() => void window.dispatchEvent(new MouseEvent('pointermove', { clientX: 80, clientY: 60 })));
+  act(() => void window.dispatchEvent(new MouseEvent('pointerup', { clientX: 80, clientY: 60 })));
+  click('Save profile');
+  const { points } = profile().design!;
+  expect(points[0]).toEqual({ x: 80, y: 60 });
+  expect(points.at(-1)).toEqual({ x: 80, y: 60 });
+});
+
+it('zooms at the pointer with the wheel, and fits the prop again', () => {
+  const box = () => canvas().getAttribute('viewBox')!.split(' ').map(Number);
+  const [, , wide] = box();
+  act(
+    () =>
+      void canvas().dispatchEvent(
+        new WheelEvent('wheel', { deltaY: -300, clientX: 120, clientY: 80, bubbles: true, cancelable: true }),
+      ),
+  );
+  const [x, y, w, h] = box() as [number, number, number, number];
+  expect(w).toBeLessThan(wide! * 0.8);
+  // The spot under the pointer stays there.
+  expect((120 - x) / w).toBeCloseTo(120 / 480);
+  expect((80 - y) / h).toBeCloseTo(80 / 320);
+  click('Fit whole prop');
+  expect(box()[2]).toBe(wide);
+});
+
+it('keeps the plan still while somebody draws a smooth line, then saves and resizes it', () => {
+  click('New plan');
+  click('Curved');
+  const before = canvas().getAttribute('viewBox');
+  draw(...S.map(([x, y]): [number, number] => [x, y - 320]));
+  expect(canvas().getAttribute('viewBox')).toBe(before);
+  click('Finish');
+  const width = Number.parseFloat(field('Overall width').value);
+  enter('Overall width', width * 2 + ' in');
+  click('Save plan');
+  expect(planLine().corners).toHaveLength(7);
+  expect(planLine().corners.every((c) => c.smooth)).toBe(true);
+  act(() => loadDocument(parseShow(serializeShow(get().show)), null, 'next'));
+  act(() => openDesigner(get().show.plans[0]!.id));
+  expect(Number.parseFloat(field('Overall width').value)).toBeCloseTo(width * 2, 1);
 });
 
 it('still edits hardware profiles as before', () => {

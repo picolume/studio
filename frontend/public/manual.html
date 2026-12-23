@@ -358,8 +358,8 @@ figure img{max-height:120mm;width:auto;max-width:100%}kbd,code{background:#eee;c
 <ol>
 <li>Choose <strong>Project menu → Prop designer</strong>, then <strong>New</strong>.</li>
 <li>Name it <strong>Triangle</strong> and set <strong>LED count</strong> to 150.</li>
-<li>Choose <strong>Draw</strong>. Click where the data wire goes in, then each corner in the order the strip runs. Click the first corner again to close the shape.</li>
-<li>Choose <strong>Finish</strong>.</li>
+<li>Choose <strong>Draw</strong>. Click where the data wire goes in, then each corner in the order the strip runs. Click the first corner again to close the shape, which also finishes it.</li>
+<li>For a shape that stays open, choose <strong>Finish</strong> after the last point.</li>
 </ol>
 <figure><img src="manual/prop-route.webp" alt="The Prop designer with a triangle drawn and LED 1 marked at the lower left">
 <figcaption><ol class="key">
@@ -369,7 +369,17 @@ figure img{max-height:120mm;width:auto;max-width:100%}kbd,code{background:#eee;c
 <li>LEDs on one prop.</li>
 <li>The kind of LED. Color order is beside it.</li>
 </ol></figcaption></figure>
-<p>Drag a corner to move it. Click a line to add a bend. <strong>LED 1</strong> marks the end with the data wire.</p>
+<p>Drag a corner to move it. Click a line to add a point. <strong>LED 1</strong> marks the end with the data wire.</p>
+<h4 id="prop-curves">Curved shapes, such as an S</h4>
+<ul>
+<li><strong>Click it.</strong> Choose <strong>Draw → Curved</strong>, then click a few points along the shape. Studio runs a smooth line through them. Seven clicks make an S.</li>
+<li><strong>Draw it.</strong> Choose <strong>Draw</strong>, hold the mouse button and follow the shape. Studio evens out a shaky hand and leaves a few points you can drag.</li>
+<li><strong>Trace it.</strong> Choose <strong>Trace a photo or drawing</strong> below the canvas, then click or draw over the picture. It stays in that window and is not saved with the show.</li>
+</ul>
+<figure><img src="manual/prop-curve.webp" alt="A smooth S drawn through seven points in the Prop designer"></figure>
+<p>Round points are smooth and square points are sharp. Double-click a point to switch it, or use <strong>Smooth point</strong>. <strong>Smooth all</strong> changes every point.</p>
+<h4 id="prop-zoom">Zoom and move around</h4>
+<p>Turn the mouse wheel to zoom in where you point. Drag an empty spot to move the view. While drawing, hold <kbd>Space</kbd> and drag, or drag with the right mouse button. <strong>Fit whole prop</strong> shows everything again. All of this works in plans too.</p>
 <h3 id="prop-test">Step 2. Check the direction</h3>
 <div class="pair"><figure><img src="manual/prop-chase.webp" alt="A light running up the triangle during a test chase"></figure>
 <div style="flex:1 1 300px"><p>Choose <strong>Test chase</strong>. The light should travel the way your strip is wired. If it runs backward, choose <strong>Reverse path</strong>.</p><p>This matters. If the drawing runs the wrong way, Studio shows wipes and chases backward, and the parts you name in the next step will be on the wrong side of the real prop.</p></div></div>
@@ -408,17 +418,18 @@ figure img{max-height:120mm;width:auto;max-width:100%}kbd,code{background:#eee;c
 <li>In Prop designer choose <strong>New plan</strong> and name it.</li>
 <li>Type a length in <strong>Next section</strong>, such as <code>72 in</code>, and choose <strong>Up</strong>, <strong>Right</strong>, <strong>Down</strong> or <strong>Left</strong>. Repeat for each piece, then choose <strong>Finish</strong>. Inches, feet, centimeters and millimeters all work.</li>
 <li>To curve or angle a piece, select it and change <strong>Curve</strong> or <strong>Direction</strong>.</li>
+<li>For a freer shape, <a href="#prop-curves">click smooth points or draw it by hand</a>. Then type its real <strong>Overall width</strong> or <strong>Overall height</strong>, and the whole piece resizes to match.</li>
 <li>To copy a sketch or photo, choose <strong>Trace a photo or drawing</strong>. The picture stays in that window and is not saved with the show.</li>
 </ol>
 <figure><img src="manual/plan-shape.webp" alt="A doorway plan with 72, 36 and 72 inch sections"></figure>
-<ol start="5">
+<ol start="6">
 <li>Choose <strong>Lights → Place lights</strong>. Add a <em>run</em> for each length of strip, in the order the signal travels.</li>
 <li>Enter <strong>Spacing</strong> to see how many lights will fit. Once the strip is on, enter the real number under <strong>Counted lights</strong>.</li>
 <li>Choose <strong>Save plan</strong>. You can leave things unknown and come back.</li>
 <li>When everything is filled in, choose <strong>Create profile from plan</strong>. That makes a real prop you can assign.</li>
 </ol>
 <figure><img src="manual/plan-lights.webp" alt="The Lights view of the plan with one run of strip"></figure>
-<aside class="care">A plan is only a drawing. It never reaches the props until you create a profile from it. Studio versions from before plans were added cannot open a show that has one.</aside>
+<aside class="care">A plan is only a drawing. It never reaches the props until you create a profile from it. Studio versions from before plans were added cannot open a show that has one, and Studio versions from before smooth points cannot open a plan that uses them.</aside>
 </section>
 
 <section id="music">

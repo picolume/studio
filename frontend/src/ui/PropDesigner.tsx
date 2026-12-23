@@ -3,17 +3,7 @@ import { create } from 'zustand';
 import { Copy, FlipHorizontal, Plus, Redo2, Trash2, Undo2, X } from 'lucide-react';
 import { newId } from '../core/ids';
 import { addProfile, COLOR_ORDERS, LED_TYPES, setProfile } from '../core/roster';
-import {
-  ledPositions,
-  libraryKey,
-  partColors,
-  profileLights,
-  profileSteps,
-  readProfiles,
-  routes,
-  routeLength,
-  resizeParts,
-} from '../core/props';
+import { libraryKey, profileSteps, readProfiles, routes, routeLength, resizeParts } from '../core/props';
 import type {
   HardwareProfile,
   PlanDrawing,
@@ -21,7 +11,6 @@ import type {
   PlanSelection,
   PropDesign,
   PropPlan,
-  RoutePoint,
   Show,
 } from '../core/model';
 import { recheckSelections } from '../core/motion';
@@ -30,12 +19,16 @@ import { planSchema, profileSchema } from '../core/schema';
 import { edit, toast, useEditor } from '../state/store';
 import { setPlaying } from '../state/commands';
 import { changeHardware } from './AssignmentReview';
-import { Btn, Num, drag } from './kit';
+import { PenStyle, usePenStyle } from './canvas';
+import { Btn, Num } from './kit';
 import { drawnPieces } from '../core/drawing';
+import { fillCanvas, fitStroke, isLoop, routeDesign, routeKnots, type Knot } from '../core/smooth';
 import { emptyInstallation, followDrawing, movedLights } from '../core/installation';
 import { PlanEditor, type SectionEdit } from './PlanEditor';
 import { CountInput } from './planFields';
 import { setReference } from './planReference';
+import { ReferencePanel } from './ReferencePanel';
+import { RouteCanvas } from './RouteCanvas';
 import { StripLayout } from './StripLayout';
 import { LightsInput } from './LightsInput';
 import { withinStrip } from '../core/layers';
@@ -47,7 +40,7 @@ export function openDesigner(id = '') {
   useDesigner.setState({ id });
 }
 // Both kinds share one canvas. Only a plan may leave its hardware unknown.
-type DraftProp = Omit<HardwareProfile, 'ledCount' | 'ledType' | 'colorOrder' | 'design'> &
+export type DraftProp = Omit<HardwareProfile, 'ledCount' | 'ledType' | 'colorOrder' | 'design'> &
   Pick<PropPlan, 'ledCount' | 'ledType' | 'colorOrder'> & {
     kind: 'profile' | 'plan';
     /** A plan leaves these points empty and measures its drawing instead. */
@@ -126,6 +119,7 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
   const [snap, grid] = useState(true),
     [draw, pen] = useState(false),
     [testing, test] = useState(false);
+  const [curvy, setCurvy] = usePenStyle();
   const [group, assign] = useState('');
   const [note, notify] = useState('');
   const [discard, ask] = useState<(() => void) | null>(null);
@@ -137,9 +131,9 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
       return [];
     }
   });
-  const points = p.design.points,
-    parts = p.design.parts;
-  const selected = Math.min(point, Math.max(0, points.length - 1));
+  const { points, parts } = p.design;
+  const knots = useMemo(() => routeKnots(p.design), [p.design]);
+  const selected = Math.min(point, Math.max(0, knots.length - 1));
   const partIndex = Math.min(part, parts.length - 1);
   const planning = p.kind === 'plan';
   const saved: { id: string; name: string }[] = planning ? show.plans : show.profiles;
@@ -202,10 +196,23 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
   function changeDrawing(drawing: PlanDrawing, edit?: SectionEdit) {
     changePlan(drawing, followDrawing(p.installation, p.drawing, drawing, edit));
   }
-  function path(next: RoutePoint[]) {
+  function path(next: readonly Knot[]) {
     // A redrawn route no longer matches positions copied from a plan.
-    change({ ...p, design: { points: next, parts } });
+    change({ ...p, design: { ...routeDesign(next), parts } });
   }
+  function removeKnot() {
+    if (!isLoop(knots) || (selected && selected < knots.length - 1))
+      return path(knots.filter((_, i) => i !== selected));
+    // Taking away the point where a closed route meets makes the next one its start.
+    const rest = knots.slice(1, -1);
+    path(rest.length > 2 ? [...rest, { ...rest[0]! }] : rest);
+  }
+  const smoothKnots = (which: (i: number) => boolean, smooth: boolean) =>
+    path(knots.map(({ x, y, ...k }, i) => ({ x, y, ...((which(i) ? smooth : k.smooth) && { smooth: true }) })));
+  /** Both ends of a closed route are one point. */
+  const isPicked = (i: number) =>
+    i === selected || (isLoop(knots) && !(i % (knots.length - 1)) && !(selected % (knots.length - 1)));
+  const allSmooth = knots.length > 0 && knots.every((k) => k.smooth);
   function copy(source: DraftProp) {
     const name = source.name;
     const names = source.kind === 'plan' ? show.plans : show.profiles;
@@ -253,7 +260,8 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
     // A plan marks dark runs on its strip instead.
     const { dark, ...rest } = p;
     const kept = dark && ledCount !== null ? withinStrip(dark, ledCount) : [];
-    change({ ...rest, ...(kept.length && { dark: kept }), ledCount, design: { points, parts } });
+    const { lights: _, ...outline } = p.design;
+    change({ ...rest, ...(kept.length && { dark: kept }), ledCount, design: { ...outline, parts } });
   }
   function apply() {
     if (issue) return;
@@ -444,47 +452,99 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
                 >
                   {draw ? 'Finish' : 'Draw'}
                 </button>
+                {!draw && knots.length > 0 && !isLoop(knots) && (
+                  <button
+                    className="soft"
+                    title="Draw on from the last point"
+                    onClick={() => {
+                      pick(knots.length - 1);
+                      pen(true);
+                    }}
+                  >
+                    Continue
+                  </button>
+                )}
+                {draw && <PenStyle smooth={curvy} choose={setCurvy} />}
               </div>
               <RouteCanvas
+                key={p.id}
                 p={p}
+                knots={knots}
                 selected={selected}
                 pick={pick}
                 snap={snap}
                 draw={draw}
+                curvy={curvy}
+                finish={() => pen(false)}
                 testing={testing}
                 part={partIndex}
                 update={path}
               />
               <div className="between">
                 <span>
-                  {points.length} points · {p.ledCount} LEDs
+                  {knots.length} points · {p.ledCount} LEDs
                   {p.design.lights && ' · placed by a plan. Changing the route spaces them evenly again.'}
                 </span>
                 <div className="inline">
-                  <Btn title="Mirror route" onClick={() => path(points.map((v) => ({ ...v, x: 480 - v.x })))}>
+                  <Btn title="Mirror route" onClick={() => path(knots.map((v) => ({ ...v, x: 480 - v.x })))}>
                     <FlipHorizontal />
                   </Btn>
                   <button
                     onClick={() => {
-                      path([...points].reverse());
-                      pick(Math.max(0, points.length - 1 - selected));
+                      path([...knots].reverse());
+                      pick(Math.max(0, knots.length - 1 - selected));
                     }}
                   >
                     Reverse path
                   </button>
-                  <Btn
-                    title="Delete selected point"
-                    disabled={!points.length}
-                    onClick={() => path(points.filter((_, i) => i !== selected))}
-                  >
+                  <Btn title="Delete selected point" disabled={!knots.length} onClick={removeKnot}>
                     <Trash2 />
                   </Btn>
                 </div>
               </div>
+              {!draw && knots.length > 0 && (
+                <div className="inline routeShape">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!knots[selected]?.smooth}
+                      onChange={(e) => smoothKnots(isPicked, e.target.checked)}
+                    />{' '}
+                    Smooth point
+                  </label>
+                  <button
+                    className="soft"
+                    disabled={knots.length < 3}
+                    onClick={() => smoothKnots(() => true, !allSmooth)}
+                  >
+                    {allSmooth ? 'Make all corners' : 'Smooth all'}
+                  </button>
+                  <button
+                    className="soft"
+                    title="Make the shape as large as the canvas"
+                    disabled={!routeLength(points).at(-1)}
+                    onClick={() => path(fillCanvas(knots))}
+                  >
+                    Fill canvas
+                  </button>
+                  {knots.length > 24 && (
+                    <button
+                      className="soft"
+                      title="Keep the shape and leave only the points it needs"
+                      onClick={() => {
+                        path(fitStroke(knots, 1.5));
+                        pick(0);
+                      }}
+                    >
+                      Fewer points
+                    </button>
+                  )}
+                </div>
+              )}
               <p>
                 {draw
-                  ? 'Click to draw the LED path in wiring order. Choose Finish when done.'
-                  : 'Drag a point to move it. Click a line to add a bend. LED 1 marks the data input.'}
+                  ? 'Follow the strip from its data input. Click to add points, or hold the button and draw. Hold Space and drag to move the view.'
+                  : 'Drag a point to move it. Click a line to add one. Scroll to zoom, and drag an empty spot to move the view.'}
               </p>
             </>
           )}
@@ -501,6 +561,14 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
                 ];
                 change({ ...p, design: { ...p.design, parts } });
               }}
+            />
+          )}
+          {!planning && (
+            <ReferencePanel
+              id={p.id}
+              view={() => ({ x: 0, y: -320, w: 480, h: 320 })}
+              loaded={() => notify('')}
+              failed={(e) => notify(e instanceof Error ? e.message : String(e))}
             />
           )}
         </div>
@@ -663,156 +731,5 @@ function Designer({ initial, close }: { initial: DraftProp; close: () => void })
         )}
       </div>
     </dialog>
-  );
-}
-
-function RouteCanvas({
-  p,
-  draw,
-  snap,
-  testing,
-  part,
-  selected,
-  pick,
-  update,
-}: {
-  p: DraftProp;
-  draw: boolean;
-  snap: boolean;
-  testing: boolean;
-  part: number;
-  selected: number;
-  pick: (i: number) => void;
-  update: (v: RoutePoint[]) => void;
-}) {
-  const svg = useRef<SVGSVGElement>(null);
-  const [transient, preview] = useState<RoutePoint[]>();
-  const points = transient ?? p.design.points;
-  const [head, advance] = useState(0);
-  useEffect(() => {
-    if (!testing) return;
-    const id = setInterval(() => advance((t) => (t + 0.014) % 1), 32);
-    return () => clearInterval(id);
-  }, [testing]);
-  const leds = useMemo(
-    () => (transient ? ledPositions(transient, p.ledCount ?? 0) : profileLights(p.design, p.ledCount ?? 0)),
-    [transient, p.design, p.ledCount],
-  );
-  const ends = useMemo(() => {
-    let n = 0;
-    return p.design.parts.map((a) => (n += a.leds));
-  }, [p.design.parts]);
-  const rounded = (v: number, max: number) =>
-    Math.max(10, Math.min(max - 10, snap ? Math.round(v / 10) * 10 : Math.round(v)));
-  function location(e: { clientX: number; clientY: number }) {
-    const v = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.current!.getScreenCTM()!.inverse());
-    return { x: rounded(v.x, 480), y: rounded(v.y, 320) };
-  }
-  let group = 0;
-  return (
-    <svg
-      className="routeCanvas"
-      aria-label="Draw LED route"
-      viewBox="0 0 480 320"
-      ref={svg}
-      onPointerDown={(e) => {
-        if (!draw || points.length >= 128) return;
-        update([...points, location(e)]);
-        pick(points.length);
-      }}
-    >
-      <defs>
-        <pattern id="propGrid" width="20" height="20" patternUnits="userSpaceOnUse">
-          <circle cx="10" cy="10" r=".95" fill="#384359" />
-        </pattern>
-      </defs>
-      <rect width="480" height="320" fill="url(#propGrid)" />
-      {points.slice(1).map((v, i) => (
-        <line
-          key={i}
-          x1={points[i]!.x}
-          y1={points[i]!.y}
-          x2={v.x}
-          y2={v.y}
-          stroke="#243143"
-          strokeWidth="8"
-          strokeLinecap="round"
-          onPointerDown={(e) => {
-            if (draw || points.length >= 128) return;
-            const next = points.slice();
-            next.splice(i + 1, 0, location(e));
-            update(next);
-            pick(i + 1);
-          }}
-        />
-      ))}
-      <g pointerEvents="none">
-        {leds.map((led, i) => {
-          if (i >= ends[group]!) group++;
-          if (!led) return null;
-          const active = testing ? (head - i / leds.length + 1) % 1 < 0.11 : part === group;
-          return (
-            <circle
-              key={i}
-              cx={led.x}
-              cy={led.y}
-              r={active ? 2.8 : 2.3}
-              fill={partColors[group % partColors.length]}
-              opacity={active ? 1 : testing ? 0.15 : 0.6}
-            />
-          );
-        })}
-      </g>
-      {points.map((v, i) => (
-        <circle
-          key={i}
-          cx={v.x}
-          cy={v.y}
-          r={i === selected ? 6 : 4.5}
-          fill={i === selected ? '#f3f8ff' : '#111824'}
-          stroke="#81c1ff"
-          strokeWidth="1.8"
-          style={{ cursor: 'grab' }}
-          onPointerDown={(e) => {
-            if (draw) return;
-            e.stopPropagation();
-            pick(i);
-            let next: RoutePoint[] | undefined;
-            drag(
-              e,
-              (_, __, event) => {
-                next = points.slice();
-                const moved = location(event);
-                next[i] = moved;
-                const last = points.length - 1;
-                if (
-                  last > 1 &&
-                  (i === last || !i) &&
-                  points[0]!.x === points[last]!.x &&
-                  points[0]!.y === points[last]!.y
-                )
-                  next[i === last ? 0 : last] = moved;
-                preview(next);
-              },
-              (cancel) => {
-                preview(undefined);
-                if (!cancel && next) update(next);
-              },
-            );
-          }}
-        />
-      ))}
-      {points[0] && (
-        <text
-          x={Math.min(422, points[0].x + 10)}
-          y={Math.max(16, points[0].y - 10)}
-          fill="#ebf4ff"
-          fontSize="11"
-          pointerEvents="none"
-        >
-          LED 1
-        </text>
-      )}
-    </svg>
   );
 }

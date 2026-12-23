@@ -23,9 +23,10 @@ import {
 import { momentRecordingMs, momentShowMs, needsCheck, phraseRoles } from './music';
 import { isEffect, newest, type Reusable } from './myEffects';
 import { planLights, unresolvedPlan } from './plans';
-import { orderName, planSections, stripName } from './propAbilities';
+import { orderName, planSections, smoothPoints, stripName } from './propAbilities';
 import { isBlackout, reviewShow } from './review';
 import { totalBeats } from './sequences';
+import { routeKnots } from './smooth';
 import { tempoMapOf } from './tempo';
 
 /**
@@ -261,7 +262,8 @@ export function propFacts(p: HardwareProfile, names: boolean) {
     dark: p.dark?.map(({ from, to }) => ({ from, to })) ?? [],
     ...(p.design
       ? {
-          outline: p.design.points.map(({ x, y }) => [round(x, 1), round(320 - y, 1)]),
+          outline: routeKnots(p.design).map(({ x, y }) => [round(x, 1), round(320 - y, 1)]),
+          ...smoothPoints(routeKnots(p.design)),
           ...(p.design.lights
             ? { lightsPlaced: 'Each light has its own place, which the outline does not show.' }
             : {}),
@@ -296,6 +298,7 @@ export function planFacts(plan: PropPlan, names: boolean) {
         : {
             points: p.corners.map((c) => [of(c.x), of(c.y)]),
             closed: p.closed,
+            ...smoothPoints(p.corners),
             sections: p.sections.map((s) => ({
               section: sections.get(s.id),
               ...say(names, s.name),

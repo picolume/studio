@@ -42,6 +42,11 @@ const uniqueNames = (parts: { name: string }[]) =>
 const design = z
   .object({
     points: z.array(routePoint).min(2).max(128),
+    knots: z
+      .array(routePoint.extend({ smooth: z.boolean().optional() }))
+      .min(2)
+      .max(128)
+      .optional(),
     lights: z.array(routePoint.nullable()).min(1).max(4096).optional(),
     parts: z.array(part).min(1).max(512),
   })
@@ -82,7 +87,7 @@ const planPiece = z.discriminatedUnion('kind', [
       id,
       closed: z.boolean(),
       corners: z
-        .array(z.object({ x: position, y: position, fixed: z.boolean() }).strict())
+        .array(z.object({ x: position, y: position, fixed: z.boolean(), smooth: z.boolean().optional() }).strict())
         .min(1)
         .max(MAX_CORNERS - 1),
       sections: z.array(

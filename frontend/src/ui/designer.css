@@ -1,6 +1,6 @@
 dialog.propDesigner[open] {
   position: fixed;
-  width: min(1050px, 96vw);
+  width: min(1500px, 97vw);
   max-height: 95vh;
 }
 .propDesigner::backdrop {
@@ -45,7 +45,8 @@ dialog.propDesigner[open] {
   margin: 3px 0 9px;
 }
 .routeCanvas {
-  height: clamp(220px, 42vh, 425px);
+  display: block;
+  height: clamp(240px, 56vh, 780px);
   width: 100%;
   background: #0a0e16;
   border: 1px solid var(--line);
@@ -61,6 +62,7 @@ dialog.propDesigner[open] {
   flex-wrap: wrap;
 }
 .routePresets button {
+  margin: 0;
   background: var(--panel-2);
   flex: 1;
 }
@@ -125,7 +127,7 @@ dialog.propDesigner[open] {
 }
 .planEditor .routeCanvas {
   user-select: none;
-  height: clamp(240px, 46vh, 480px);
+  height: clamp(240px, 53vh, 780px);
   margin: 0;
 }
 .planTools,
@@ -228,7 +230,7 @@ dialog.propDesigner[open]:has(.planEditor) {
   padding: 0 12px;
 }
 .planEditor.placing .routeCanvas {
-  height: clamp(220px, 38vh, 420px);
+  height: clamp(220px, 42vh, 560px);
 }
 .motionPlay input[type='range'] {
   flex: 1;
@@ -245,4 +247,40 @@ dialog.propDesigner[open]:has(.planEditor) {
 .planRuns .planActions .numBox {
   width: 90px;
   flex: none;
+}
+.planTools .planUnits {
+  width: 100px;
+}
+.canvasWrap {
+  position: relative;
+}
+.canvasTools {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.routePresets .planModes {
+  flex: 2;
+}
+.routeShape {
+  flex-wrap: wrap;
+  margin: 4px 0 8px;
+}
+/* A click on the canvas gives the window itself the focus. */
+dialog.propDesigner:focus-visible {
+  outline: none;
+}
+.designCanvas > .planReference {
+  margin-top: 14px;
+}
+.routeCanvas {
+  -webkit-user-select: none;
+  user-select: none;
 }

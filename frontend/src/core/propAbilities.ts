@@ -6,6 +6,7 @@ import {
   canvasFit,
   closeLine,
   formatLength,
+  isSmooth,
   ledPositions,
   routeLength,
   setSectionCurve,
@@ -45,6 +46,7 @@ import {
   type Draft,
 } from './planning';
 import { resizeParts, routes } from './props';
+import { routeDesign, traceRoute, type Knot } from './smooth';
 import { COLOR_ORDERS, LED_TYPES, addProfile, deleteProfile, setProfile } from './roster';
 import { planSchema, profileSchema } from './schema';
 import { stripLength } from './segments';
@@ -73,8 +75,29 @@ const turn = z.number().min(-360).max(360);
 
 // ------------------------------------------------------------ drawing a shape
 
+/** Which points a line runs smoothly through: all of them, or some by number. */
+const smooth = z.union([z.boolean(), z.array(z.number().int().min(1).max(128)).max(128)]).default(false);
+function smoothly({ points, smooth }: { points: [number, number][]; smooth: boolean | number[] }): Knot[] {
+  if (Array.isArray(smooth) && smooth.some((n) => n > points.length))
+    throw new PlanError('A line has ' + points.length + ' points, and smooth names a later one.');
+  return points.map(([x, y], i) => ({
+    x,
+    y,
+    ...((Array.isArray(smooth) ? smooth.includes(i + 1) : smooth) && { smooth: true }),
+  }));
+}
+/** How the plan and shape actions name the smooth points of a line. */
+export function smoothPoints(knots: readonly { smooth?: boolean }[]) {
+  const list = knots.flatMap((k, i) => (k.smooth ? [i + 1] : []));
+  return list.length ? { smooth: list.length === knots.length || list } : {};
+}
 const drawn = z
-  .object({ points: z.array(dot).min(2).max(128), closed: z.boolean().default(false), leds: leds.optional() })
+  .object({
+    points: z.array(dot).min(2).max(128),
+    closed: z.boolean().default(false),
+    smooth,
+    leds: leds.optional(),
+  })
   .strict();
 const arc = z
   .object({
@@ -103,10 +126,11 @@ const shape = oneOf((v): z.ZodType<z.output<typeof route> | z.output<typeof stro
 );
 type Shape = z.output<typeof shape>;
 
-function trace(stroke: z.output<typeof strokes>[number]): RoutePoint[] {
+function trace(stroke: z.output<typeof strokes>[number]): { line: RoutePoint[]; knots?: Knot[] } {
   if (!('arc' in stroke)) {
-    const points = stroke.points.map(([x, y]) => ({ x, y }));
-    return stroke.closed ? [...points, { ...points[0]! }] : points;
+    const points = smoothly(stroke);
+    const knots = stroke.closed ? [...points, { ...points[0]! }] : points;
+    return knots.some((k) => k.smooth) ? { line: traceRoute(knots), knots } : { line: knots };
   }
   const { x, y, width, height = width, from, to } = stroke.arc;
   const n = Math.max(6, Math.ceil(Math.abs(to - from) / 5));
@@ -117,7 +141,7 @@ function trace(stroke: z.output<typeof strokes>[number]): RoutePoint[] {
   const points = Array.from({ length: n + 1 }, (_, i) => at(i));
   // A whole turn ends exactly where it began, which spaces its lights evenly around.
   if (Math.abs(to - from) === 360) points[n] = { ...points[0]! };
-  return points;
+  return { line: points };
 }
 /** Shares lights out by length. Every stroke gets at least one. */
 function share(lengths: number[], total: number) {
@@ -134,9 +158,10 @@ const thin = (points: RoutePoint[], most: number) =>
     ? points
     : Array.from({ length: most }, (_, i) => points[Math.round((i * (points.length - 1)) / (most - 1))]!);
 /** Puts every light along the strokes, in the order the strip reaches them. */
-export function drawShape(given: Shape, total: number): Pick<PropDesign, 'points' | 'lights'> {
+export function drawShape(given: Shape, total: number): Pick<PropDesign, 'points' | 'knots' | 'lights'> {
   if (typeof given === 'string') return { points: structuredClone(routes[given]) };
-  const lines = given.map(trace);
+  const traced = given.map(trace);
+  const lines = traced.map((t) => t.line);
   const lengths = lines.map((l) => routeLength(l).at(-1)!);
   if (lengths.some((n) => !(n > 0))) throw new PlanError('Every stroke of a shape needs a length.');
   const counted = given.filter((s) => s.leds !== undefined).length;
@@ -147,7 +172,11 @@ export function drawShape(given: Shape, total: number): Pick<PropDesign, 'points
   if (sum !== total) throw new PlanError('The strokes have ' + sum + ' lights, but the prop has ' + total + '.');
   const fit = canvasFit(lines.flat());
   const points = thin(lines.flat(), 128).map(fit).map(tidy);
-  if (lines.length === 1) return { points };
+  if (lines.length === 1) {
+    const { knots } = traced[0]!;
+    // The few points stay editable in the prop designer.
+    return knots && knots.length <= 128 ? routeDesign(knots.map((k) => ({ ...k, ...fit(k) }))) : { points };
+  }
   return { points, lights: lines.flatMap((line, i) => ledPositions(line.map(fit), counts[i]!).map(tidy)) };
 }
 const describeShape = (given: Shape) =>
@@ -280,7 +309,7 @@ const prop = ability(
       COLOR_ORDERS.join(', ') +
       '. Never guess leds, stripType, colorOrder or dark. Use what the user told you, or leave the optional ones out and say that they need checking. dark lists lights that stay off in every show.\nshape is one of ' +
       names.join(', ') +
-      ', or a list of strokes as the audience sees the prop, in the order the strip runs through them. A stroke is {"points":[[0,0],[0,36],[12,48]],"closed":false} or {"arc":{"x":0,"y":0,"width":36,"height":20,"from":0,"to":180}}. x grows to the right and y grows up, in any unit. Angles start at the right and turn counterclockwise, so "from":180,"to":0 runs over the top from left to right. Lights are spread by length unless every stroke has "leds". The strip can jump between strokes. parts name stretches of lights from the data input, and add up to leds.',
+      ', or a list of strokes as the audience sees the prop, in the order the strip runs through them. A stroke is {"points":[[0,0],[0,36],[12,48]],"closed":false} or {"arc":{"x":0,"y":0,"width":36,"height":20,"from":0,"to":180}}. "smooth":true runs one smooth line through all points, for shapes such as an S, a heart or a wing, and "smooth":[2,3] does it only at those points and keeps the others sharp. An S needs about seven smooth points. x grows to the right and y grows up, in any unit. Angles start at the right and turn counterclockwise, so "from":180,"to":0 runs over the top from left to right. Lights are spread by length unless every stroke has "leds". The strip can jump between strokes. parts name stretches of lights from the data input, and add up to leds.',
     run(d, a) {
       const { show } = d;
       unique(show.profiles, a.name);
@@ -326,11 +355,13 @@ const editProp = ability(
       }
       let spread = false;
       if (a.shape || a.parts || (resized && p.design)) {
-        const { points = structuredClone(routes.Staff), lights, parts: old } = p.design ?? {};
+        const { points = structuredClone(routes.Staff), knots, lights, parts: old } = p.design ?? {};
         if (a.parts) checkParts(a.parts, p.ledCount);
         spread = !a.shape && resized && !!lights;
         p.design = {
-          ...(a.shape ? drawShape(a.shape, p.ledCount) : { points, ...(lights && !resized && { lights }) }),
+          ...(a.shape
+            ? drawShape(a.shape, p.ledCount)
+            : { points, ...(knots && { knots }), ...(lights && !resized && { lights }) }),
           parts:
             a.parts ??
             (old
@@ -456,6 +487,7 @@ const line = z
   .object({
     points: z.array(dot).min(2).max(127),
     closed: z.boolean().default(false),
+    smooth,
     sections: z
       .array(
         z
@@ -562,7 +594,7 @@ function drawPieces(given: NonNullable<PlanAsked['pieces']>, mm: number): PlanPi
     }
     return attempt('That line cannot be drawn. Check its points, curves and lengths.', () => {
       let drawn: PlanLine = { kind: 'line', id: newId('piece'), closed: false, corners: [], sections: [] };
-      for (const [x, y] of piece.points) drawn = appendCorner(drawn, { x: x * mm, y: y * mm }, 'new');
+      for (const k of smoothly(piece)) drawn = appendCorner(drawn, { ...k, x: k.x * mm, y: k.y * mm }, 'new');
       if (piece.closed) drawn = closeLine(drawn, 'new');
       if (piece.sections.length > drawn.sections.length)
         throw new PlanError('A line has one section between each two points.');
@@ -575,7 +607,12 @@ function drawPieces(given: NonNullable<PlanAsked['pieces']>, mm: number): PlanPi
       });
       // Lengths last. Each one holds while the next is set.
       piece.sections.forEach((s, i) => {
-        if (s.length !== undefined) drawn = setSectionLength(drawn, i, s.length * mm);
+        if (s.length === undefined) return;
+        if (isSmooth(drawn, i))
+          throw new PlanError(
+            'Section ' + (i + 1) + ' follows smooth points, so it cannot have a length. Move its points instead.',
+          );
+        drawn = setSectionLength(drawn, i, s.length * mm);
       });
       return drawn;
     });
@@ -622,7 +659,7 @@ const plan = ability(
     refs: { plan: 'plan' },
     makes: 'plan',
     about:
-      '{"op":"plan","name":"Tall arch","unit":"in","pieces":[{"points":[[0,0],[0,60],[40,60],[40,0]],"sections":[{"name":"Left post","length":60},{"name":"Top","curve":-180},{"name":"Right post","length":60}]}],"runs":[{"name":"Front strip","use":"show","leds":null,"spacing":0.66,"path":[{"section":"Left post"},{"section":"Top"},{"section":"Right post"}]}],"leds":null,"stripType":null,"colorOrder":null} records a prop before it is wired, from measurements. Use it to work out how many lights fit and where each one lands. It lights nothing until propFromPlan.\npieces are lines, or {"name":"Hoop","oval":{"x":0,"y":0,"width":36,"height":36}}. A line has one section between each two points. Give a section "length" only when the user measured it. curve is degrees turned along it, positive to the left as you travel. runs are strip or wire in signal order: use show, dark or wire. back true is mounted behind. leds is a count somebody made and spacing is center to center. first, start and end are optional, for the first address and the clear length at each end. path follows sections by name or number, with "reverse":true against the drawing. "pins":[{"light":24,"section":"Top","from":"start","at":3}] records a light somebody found. Leave out or use null for anything nobody has measured. Studio lists what is still unknown.\nTo change a plan add "plan":"‹plan›" and only the fields that change. pieces, runs, pins and parts each replace what was there.',
+      '{"op":"plan","name":"Tall arch","unit":"in","pieces":[{"points":[[0,0],[0,60],[40,60],[40,0]],"sections":[{"name":"Left post","length":60},{"name":"Top","curve":-180},{"name":"Right post","length":60}]}],"runs":[{"name":"Front strip","use":"show","leds":null,"spacing":0.66,"path":[{"section":"Left post"},{"section":"Top"},{"section":"Right post"}]}],"leds":null,"stripType":null,"colorOrder":null} records a prop before it is wired, from measurements. Use it to work out how many lights fit and where each one lands. It lights nothing until propFromPlan.\npieces are lines, or {"name":"Hoop","oval":{"x":0,"y":0,"width":36,"height":36}}. A line has one section between each two points. "smooth":true on a line runs one smooth line through all its points, and "smooth":[2,3] only at those points. Give a section "length" only when the user measured it, and never beside a smooth point. curve is degrees turned along it, positive to the left as you travel. runs are strip or wire in signal order: use show, dark or wire. back true is mounted behind. leds is a count somebody made and spacing is center to center. first, start and end are optional, for the first address and the clear length at each end. path follows sections by name or number, with "reverse":true against the drawing. "pins":[{"light":24,"section":"Top","from":"start","at":3}] records a light somebody found. Leave out or use null for anything nobody has measured. Studio lists what is still unknown.\nTo change a plan add "plan":"‹plan›" and only the fields that change. pieces, runs, pins and parts each replace what was there.',
     run(d, a) {
       const { show } = d;
       const old = a.plan === undefined ? null : find(show.plans, a.plan);

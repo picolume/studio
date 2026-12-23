@@ -43,6 +43,8 @@ export interface RoutePoint {
 }
 export interface PropDesign {
   points: RoutePoint[];
+  /** The few points somebody drew or clicked, when the outline above is a smooth line through them. */
+  knots?: (RoutePoint & { smooth?: boolean })[];
   /**
    * Where each light sits, when an installation map placed them. Null has no
    * drawn position. Without this, lights are spaced evenly along the points.
@@ -78,6 +80,8 @@ export type LengthUnit = (typeof LENGTH_UNITS)[number];
 export interface PlanCorner extends RoutePoint {
   /** Stays in place while other dimensions change. */
   fixed: boolean;
+  /** The line runs through here without a corner. A section with its own curve or length keeps it. */
+  smooth?: boolean;
 }
 export interface PlanSection {
   /** Stays with the section while it is edited, so strips and lights can refer to it. */

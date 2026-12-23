@@ -109,7 +109,7 @@ Each step has a shared duration. Select each part to choose its own effect, colo
 
 ### Design and reuse a prop
 
-Open **Effects → Sequences → Prop designer**. Start with a preset or draw the route in wiring order. Drag corners, click a line to insert a point and run **Test chase** to check direction. LED 1 marks the input. Studio spaces the LEDs by distance along the path. Divide the strip into named parts and set the hardware options. Changing the LED count resizes the parts proportionally.
+Open **Effects → Sequences → Prop designer**. Start with a preset or draw the route in wiring order. Click points for straight or curved lines, or hold the mouse button and draw. Zoom with the mouse wheel. Drag points, click a line to insert one and run **Test chase** to check direction. LED 1 marks the input. Studio spaces the LEDs by distance along the path. Divide the strip into named parts and set the hardware options. Changing the LED count resizes the parts proportionally.
 
 **Save profile** updates the show and all performers already using this profile. Choose a group under **Assign on save** to apply it to more performers. **Save a library copy** stores an independent snapshot on this device. Open it in another show, assign it, then save the show. Project profiles travel in the .lum file. Library copies stay local to the current Studio or browser installation.
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerAccess, refs, type AccessSnapshot, type Sharing } from './access';
+import { answerAccess, planFacts, propFacts, refs, type AccessSnapshot, type Sharing } from './access';
 import { planAppDraft } from './appDraft';
 import { compileShow, exportReadiness } from './compile';
 import type { Peaks } from './audio';
@@ -34,6 +34,42 @@ describe('props', () => {
     expect(changes.join()).toMatch(/120 lights · SK6812 · RGB/);
     const plain = planAppDraft(openingShow(), [{ op: 'newShow', name: 'A', performers: 2, beats: 8 }], quiet);
     expect(plain.changes.join()).toContain('did not say what the props are');
+  });
+
+  const S = [
+    [40, 55],
+    [20, 65],
+    [0, 50],
+    [20, 33],
+    [40, 16],
+    [20, 0],
+    [0, 12],
+  ];
+  it('draws a smooth S that a person can still edit, and keeps it when only the parts change', () => {
+    const { show } = run(blank(), { op: 'prop', name: 'S', leds: 90, shape: [{ points: S, smooth: true }] });
+    const p = show.profiles.at(-1)!;
+    expect(p.design!.knots).toHaveLength(7);
+    expect(p.design!.points.length).toBeGreaterThan(40);
+    expect(propFacts(p, true)).toMatchObject({ smooth: true, outline: { length: 7 } });
+    const parts = [
+      { name: 'Top', leds: 45 },
+      { name: 'Bottom', leds: 45 },
+    ];
+    const next = run(show, { op: 'editProp', prop: p.id, parts }).show.profiles.at(-1)!;
+    expect(next.design).toEqual({ ...p.design, parts });
+    const some = run(show, { op: 'editProp', prop: p.id, shape: [{ points: S, smooth: [2, 3] }] });
+    expect(propFacts(some.show.profiles.at(-1)!, true)).toMatchObject({ smooth: [2, 3] });
+    expect(() => run(show, { op: 'editProp', prop: p.id, shape: [{ points: S, smooth: [8] }] })).toThrow(
+      /7 points/,
+    );
+  });
+
+  it('plans a smooth line and refuses a length beside a smooth point', () => {
+    const plan = (sections: object[]) =>
+      run(blank(), { op: 'plan', name: 'S', unit: 'in', pieces: [{ points: S, smooth: true, sections }] });
+    const [made] = plan([]).show.plans;
+    expect(planFacts(made!, true).pieces[0]).toMatchObject({ smooth: true, points: S });
+    expect(() => plan([{ length: 12 }])).toThrow(/smooth points/);
   });
 
   it('draws a shape of its own, one place for every light', () => {

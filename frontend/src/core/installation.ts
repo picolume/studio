@@ -1,13 +1,13 @@
 import {
   drawnPieces,
   formatLength,
+  isBent,
   MIN_LENGTH,
   ovalPoint,
   pieceLength,
   pointOnSection,
   routeLength,
   sectionLength,
-  straightLength,
 } from './drawing';
 import type { PlanDrawing, PlanInstallation, PlanLeg, PlanPiece, PlanPin, PlanRun, RoutePoint } from './model';
 
@@ -597,7 +597,7 @@ export function traceRuns(drawing: PlanDrawing, installation: PlanInstallation):
   const paths = sectionPaths(drawing);
   const curved = new Set(
     drawing.pieces.flatMap((p) =>
-      p.kind === 'oval' ? [p.id] : p.sections.filter((s, i) => s.curve && straightLength(p, i)).map((s) => s.id),
+      p.kind === 'oval' ? [p.id] : p.sections.filter((_, i) => isBent(p, i)).map((s) => s.id),
     ),
   );
   const points: RoutePoint[] = [];

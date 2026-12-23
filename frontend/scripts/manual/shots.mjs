@@ -311,7 +311,8 @@ const scenes = {
       [120, 270],
     ])
       await spot(corner);
-    await p.click('Finish');
+    // Closing the shape puts the pen down.
+    await p.spot('Draw', {});
     await p
       .shot(out + 'prop-route.webp', {
         of: 'window',
@@ -370,6 +371,33 @@ const scenes = {
     await seekTo(p, 4, 64);
     await wait(500);
     await p.shot(out + 'prop-field.webp');
+  },
+
+  async curve(p) {
+    await newShow(p);
+    await p.click('Create show');
+    await menu(p, 'Prop designer');
+    await p.click('New', {});
+    await p.fill('Profile name', 'S curve');
+    await p.size(1200, 900);
+    await p.click('Draw');
+    await p.click('Curved');
+    const canvas = await p.run(
+      `(() => { const e = document.querySelector('.routeCanvas'); const m = e.getScreenCTM(); return { x: m.e, y: m.f, k: m.a }; })()`,
+    );
+    for (const [x, y] of [
+      [310, 90],
+      [240, 40],
+      [170, 100],
+      [240, 160],
+      [310, 220],
+      [240, 280],
+      [170, 230],
+    ])
+      await p.clickAt(canvas.x + x * canvas.k, canvas.y + y * canvas.k);
+    await p.click('Finish');
+    expect((await p.run(`document.querySelectorAll('[data-knot]').length`)) === 7, 'seven points');
+    await p.shot(out + 'prop-curve.webp', { of: 'window' });
   },
 
   async plan(p) {
@@ -540,6 +568,7 @@ const scenes = {
 const wanted = process.argv.slice(2);
 const list = Object.entries(scenes).filter(([name]) => !wanted.length || wanted.includes(name));
 await mkdir(out, { recursive: true });
+await mkdir(root + 'node_modules/.cache', { recursive: true });
 const server = await createServer({
   root,
   server: { port: 5190, strictPort: true, hmr: false },

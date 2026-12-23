@@ -1,3 +1,4 @@
+import { isDraft } from 'immer';
 import { newId } from './ids';
 import type {
   LengthUnit,
@@ -10,6 +11,7 @@ import type {
   PropDesign,
   RoutePoint,
 } from './model';
+import { onCubic, splines, type Knot } from './smooth';
 
 /** Geometry for prop plans. Every edit returns a new piece and leaves the original alone. */
 
@@ -89,7 +91,35 @@ function arcRatio(curve: number) {
 export function sectionEnds(line: PlanLine, i: number): [PlanCorner, PlanCorner] {
   return [line.corners[i]!, line.corners[(i + 1) % line.corners.length]!];
 }
+type Shape = { points: RoutePoint[]; lengths: number[] };
+const SHAPE_STEPS = 48;
+const shapes = new WeakMap<PlanLine, (Shape | undefined)[]>();
+/** Every section that a smooth corner shapes, as a fine outline. Lines never change in place, so one look is enough. */
+function smoothShapes(line: PlanLine): (Shape | undefined)[] {
+  if (!line.corners.some((c) => c.smooth)) return [];
+  const known = shapes.get(line);
+  if (known) return known;
+  const made = splines(line.corners, line.closed, (i) => {
+    const { curve, locked } = line.sections[i]!;
+    if (!curve && !locked) return undefined;
+    const [a, b] = sectionEnds(line, i);
+    const way = Math.atan2(b.y - a.y, b.x - a.x);
+    return { from: way - radians(curve) / 2, to: way + radians(curve) / 2 };
+  }).map((c) => {
+    if (!c) return undefined;
+    const points = Array.from({ length: SHAPE_STEPS + 1 }, (_, j) => onCubic(c, j / SHAPE_STEPS));
+    return { points, lengths: routeLength(points) };
+  });
+  if (!isDraft(line)) shapes.set(line, made);
+  return made;
+}
+/** A section that follows its smooth corners has no curve or length of its own. */
+export const isSmooth = (line: PlanLine, i: number) => !!smoothShapes(line)[i];
+/** Needs more than one straight step to draw. */
+export const isBent = (line: PlanLine, i: number) => !!line.sections[i]!.curve || isSmooth(line, i);
 export function sectionLength(line: PlanLine, i: number) {
+  const shape = smoothShapes(line)[i];
+  if (shape) return shape.lengths.at(-1)!;
   const [a, b] = sectionEnds(line, i);
   return distance(a, b) * arcRatio(line.sections[i]!.curve);
 }
@@ -130,7 +160,23 @@ export function sectionRadius(line: PlanLine, i: number) {
   return curve ? straightLength(line, i) / (2 * Math.sin(radians(Math.abs(curve)) / 2)) : null;
 }
 
+/** A point this share of the way along a section, by distance. */
 export function pointOnSection(line: PlanLine, i: number, t: number): RoutePoint {
+  const shape = smoothShapes(line)[i];
+  if (shape) {
+    const { points, lengths } = shape;
+    const want = Math.max(0, Math.min(1, t)) * lengths.at(-1)!;
+    const j = Math.max(
+      1,
+      Math.min(
+        SHAPE_STEPS,
+        lengths.findIndex((d, k) => k > 0 && d >= want),
+      ),
+    );
+    const [a, b] = [points[j - 1]!, points[j]!];
+    const u = (want - lengths[j - 1]!) / (lengths[j]! - lengths[j - 1]! || 1);
+    return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u };
+  }
   const [a, b] = sectionEnds(line, i);
   const { curve } = line.sections[i]!;
   if (!curve) return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
@@ -159,13 +205,13 @@ export function tracePiece(piece: PlanPiece, limit = 512): RoutePoint[] {
   }
   const [first] = piece.corners;
   if (!first) return [];
-  const curved = piece.sections.filter((s) => s.curve).length;
+  const curved = piece.sections.filter((_, i) => isBent(piece, i)).length;
   const steps = curved
     ? Math.max(1, Math.min(48, 1 + Math.floor((limit - 1 - piece.sections.length) / curved)))
     : 1;
   const points: RoutePoint[] = [{ x: first.x, y: first.y }];
-  piece.sections.forEach((s, i) => {
-    for (let k = 1; s.curve && k < steps; k++) points.push(pointOnSection(piece, i, k / steps));
+  piece.sections.forEach((_, i) => {
+    for (let k = 1; isBent(piece, i) && k < steps; k++) points.push(pointOnSection(piece, i, k / steps));
     const [, end] = sectionEnds(piece, i);
     points.push({ x: end.x, y: end.y });
   });
@@ -273,6 +319,8 @@ function redirect(line: PlanLine, i: number, dx: number, dy: number): PlanLine {
 /** Sets the length along a section and locks it. */
 export function setSectionLength(line: PlanLine, i: number, length: number): PlanLine {
   if (!(length >= MIN_LENGTH)) throw Error('Enter a length greater than zero.');
+  if (isSmooth(line, i))
+    throw Error('This section follows its smooth points. Make them corners to give it a length.');
   const scale = length / sectionLength(line, i);
   const [a, b] = sectionEnds(line, i);
   return withSection(redirect(line, i, (b.x - a.x) * scale, (b.y - a.y) * scale), i, { locked: true });
@@ -371,32 +419,37 @@ export function placeCorner(line: PlanLine, i: number, target: RoutePoint): Plan
 
 // ------------------------------------------------------------ building pieces
 
-export function nextSectionName(drawing: PlanDrawing) {
+/** Free section names, one after another. */
+export function sectionNames(drawing: PlanDrawing) {
   const used = new Set(
     drawing.pieces
       .flatMap((p) => (p.kind === 'oval' ? [p.name] : p.sections.map((s) => s.name)))
       .map((s) => s.trim().toLowerCase()),
   );
-  let n = 1;
-  while (used.has('section ' + n)) n++;
-  return 'Section ' + n;
+  let n = 0;
+  return () => {
+    do n++;
+    while (used.has('section ' + n));
+    return 'Section ' + n;
+  };
 }
-export function appendCorner(line: PlanLine, p: RoutePoint, name: string, locked = false): PlanLine {
+export const nextSectionName = (drawing: PlanDrawing) => sectionNames(drawing)();
+export function appendCorner(line: PlanLine, p: Knot, name: string, locked = false): PlanLine {
   if (line.closed) throw Error('Open this shape before adding to it.');
   return checked({
     ...line,
-    corners: [...line.corners, { x: p.x, y: p.y, fixed: false }],
+    corners: [...line.corners, { x: p.x, y: p.y, fixed: false, ...(p.smooth && { smooth: true }) }],
     sections: line.corners.length
       ? [...line.sections, { id: newId('section'), name, curve: 0, locked }]
       : line.sections,
   });
 }
-/** Splits without moving the path, so any planned light position is unchanged. */
+/** Splits without moving the path, so any planned light position is unchanged. A smooth line may settle slightly. */
 export function splitSection(line: PlanLine, i: number, t: number, name: string): PlanLine {
   const s = line.sections[i]!;
   const p = pointOnSection(line, i, t);
   const corners = line.corners.slice();
-  corners.splice(i + 1, 0, { ...p, fixed: false });
+  corners.splice(i + 1, 0, { ...p, fixed: false, ...(isSmooth(line, i) && { smooth: true }) });
   const sections = line.sections.slice();
   sections.splice(
     i,
@@ -435,6 +488,47 @@ export function closeLine(line: PlanLine, name: string): PlanLine {
 /** Removes the last side. */
 export const openLine = (line: PlanLine): PlanLine =>
   line.closed ? { ...line, closed: false, sections: line.sections.slice(0, -1) } : line;
+
+/** Makes one corner smooth or sharp again. */
+export const setSmooth = (line: PlanLine, i: number, smooth: boolean): PlanLine =>
+  setCorner(line, i, { smooth: smooth || undefined });
+export const smoothAll = (line: PlanLine, smooth: boolean): PlanLine => ({
+  ...line,
+  corners: line.corners.map((c) => ({ ...c, smooth: smooth || undefined })),
+});
+/** Resizes everything about the lower left of the shape. A length somebody measured cannot follow. */
+export function scalePiece(line: PlanLine, scale: number): PlanLine {
+  if (!(scale > 0 && Number.isFinite(scale))) throw Error('Enter a size greater than zero.');
+  const releases: Release[] = [
+    ...line.sections.flatMap((s, index) => (s.locked ? [{ kind: 'section' as const, index }] : [])),
+    ...line.corners.flatMap((c, index) => (c.fixed ? [{ kind: 'corner' as const, index }] : [])),
+  ];
+  if (releases.length)
+    throw new DrawingConflict('A locked length or corner keeps this from being resized.', releases);
+  const b = drawingBounds({ unit: 'mm', pieces: [line] })!;
+  return checked({
+    ...line,
+    corners: line.corners.map((c) => ({
+      ...c,
+      x: b.left + (c.x - b.left) * scale,
+      y: b.bottom + (c.y - b.bottom) * scale,
+    })),
+  });
+}
+/** Adds a stroke drawn by hand to an open line, or starts a new one. */
+export function appendStroke(line: PlanLine | undefined, knots: Knot[], name: () => string): PlanLine {
+  let next: PlanLine = line ?? { kind: 'line', id: newId('piece'), closed: false, corners: [], sections: [] };
+  const [first, last] = [knots[0]!, knots.at(-1)!];
+  const loop = !line && knots.length > 3 && first.x === last.x && first.y === last.y;
+  const from = next.corners.at(-1);
+  // A stroke that starts where the line ends continues it.
+  const joined = !!from && distance(from, first) < 0.01;
+  if (joined && first.smooth && line!.corners.length > 1 && !from.fixed)
+    next = setSmooth(next, next.corners.length - 1, true);
+  for (const k of knots.slice(joined ? 1 : 0, loop ? -1 : undefined))
+    next = appendCorner(next, k, next.corners.length ? name() : '');
+  return loop ? closeLine(next, name()) : next;
+}
 
 export function reversePiece(piece: PlanPiece): PlanPiece {
   if (piece.kind === 'oval') return { ...piece, clockwise: !piece.clockwise };
