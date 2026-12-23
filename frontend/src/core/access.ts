@@ -20,6 +20,10 @@ export interface Sharing {
   names: boolean;
   /** Where each performer stands. Distances of moves count as positions. */
   positions: boolean;
+  /** It may suggest changes. Only a person can apply one. */
+  drafts: boolean;
+  /** It may play a waiting draft on this computer. */
+  playback: boolean;
 }
 export interface AccessSnapshot {
   document: string;
@@ -80,12 +84,12 @@ export const plainIssues: Record<string, string> = {
   'no-profile': 'Some props have no hardware profile.',
 };
 
-const round = (n: number, places = 3) => +n.toFixed(places);
-const canShare = (choice: string) =>
+export const round = (n: number, places = 3) => +n.toFixed(places);
+export const canShare = (choice: string) =>
   `The user can turn on ${choice} in PicoLume Studio under Project, Connect an AI app.`;
 const say = (ok: boolean, name: string | undefined) => (ok && name ? { name } : {});
 
-function refs(show: Show) {
+export function refs(show: Show) {
   const of = (kind: string, items: readonly { id: Id }[]) =>
     new Map(items.map((x, i) => [x.id, kind + (i + 1)] as const));
   return {
@@ -349,6 +353,8 @@ function list(show: Show, q: Query, sharing: Sharing): Item[] {
   }
 }
 
+/** The full count, and as many as fit on one page. */
+export const some = <T>(all: T[]) => ({ total: all.length, first: all.slice(0, PAGE) });
 const bad = (message: string) => new AccessError('bad_request', message);
 function parse(tool: string, raw: unknown): Record<string, unknown> {
   const args = raw ?? {};
@@ -433,6 +439,13 @@ export function answerAccess(tool: string, raw: unknown, sharing: Sharing, snaps
       playheadMs: Math.round(report.playheadMs),
       selected: { clips: report.selection.clipCount, performers: report.selection.performerCount },
       canExport: report.readiness.canExport,
+      suggestions: {
+        allowed: sharing.drafts,
+        previews: sharing.drafts && sharing.playback,
+        note: sharing.drafts
+          ? 'Use studio_propose. Only a person can apply a draft, and only a person can save.'
+          : canShare('Suggest changes'),
+      },
       notShared: [
         ...(names ? [] : ['names and labels. ' + canShare('Names')]),
         ...(positions ? [] : ['positions and distances. ' + canShare('Positions')]),
@@ -465,7 +478,6 @@ export function answerAccess(tool: string, raw: unknown, sharing: Sharing, snaps
         });
     }
     const gaps = [...spans.values()].sort((a, b) => a.startMs - b.startMs);
-    const some = <T>(all: T[]) => ({ total: all.length, first: all.slice(0, PAGE) });
     return {
       ...base,
       canExport: check.canExport,

@@ -1,8 +1,10 @@
-// Package access lets one AI app on this computer read the show open in one Studio window.
+// Package access lets one AI app on this computer read the show open in one Studio window
+// and suggest changes to it.
 //
 // The AI app launches a helper and talks to it over stdin and stdout. The helper
-// passes three named reads to Studio through a private pipe. Studio listens only
+// passes six named requests to Studio through a private pipe. Studio listens only
 // while somebody has turned access on, and asks before it answers a new connection.
+// No request can apply a change. That takes a person in the Studio window.
 package access
 
 import (
@@ -20,7 +22,7 @@ import (
 var toolsJSON []byte
 
 const (
-	maxRequest = 64 << 10
+	maxRequest = 256 << 10 // a full draft of 96 actions with long steps
 	maxReply   = 4 << 20
 	linkFormat = 1
 )
@@ -52,7 +54,8 @@ type frame struct {
 
 func isTool(name string) bool {
 	switch name {
-	case "studio_overview", "studio_inspect", "studio_check_show":
+	case "studio_overview", "studio_inspect", "studio_check_show",
+		"studio_propose", "studio_draft_status", "studio_preview":
 		return true
 	}
 	return false

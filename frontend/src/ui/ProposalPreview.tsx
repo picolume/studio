@@ -12,6 +12,8 @@ interface Props {
   proposal: Proposal;
   endBeat?: number;
   finishBeat?: number;
+  /** A passage to play at once. */
+  play?: { startMs: number; endMs: number; camera?: Camera };
 }
 
 function duration(show: Show) {
@@ -19,7 +21,8 @@ function duration(show: Show) {
 }
 
 // Copy the editor's selected passage once. The review owns its playhead and range.
-function initialRange({ base, proposal, endBeat }: Props) {
+function initialRange({ base, proposal, endBeat, play }: Props) {
+  if (play) return passageRange(play.startMs, play.endMs);
   const { loop } = useEditor.getState();
   const original = tempoMapOf(base.tempo);
   const draft = tempoMapOf(proposal.show.tempo);
@@ -33,14 +36,14 @@ function initialRange({ base, proposal, endBeat }: Props) {
 }
 
 export function ProposalPreview(props: Props) {
-  const { base, proposal, finishBeat } = props;
+  const { base, proposal, finishBeat, play } = props;
   const [version, choose] = useState<'Original' | 'Draft'>('Draft');
   const show = version === 'Draft' ? proposal.show : base;
   const cv = useRef<HTMLCanvasElement>(null);
-  const [camera, view] = useState<Camera>(() => useSpace.getState().camera);
+  const [camera, view] = useState<Camera>(() => play?.camera ?? useSpace.getState().camera);
   const stale = useEditor((s) => s.show !== base || s.committedShow !== base);
   const limit = Math.ceil(Math.max(duration(base), duration(proposal.show)));
-  const passage = usePassage(base.audio, () => initialRange(props), limit, stale);
+  const passage = usePassage(base.audio, () => initialRange(props), limit, stale, !!play);
   const { ms, start, end, valid } = passage;
   const finish = finishBeat === undefined ? undefined : tempoMapOf(proposal.show.tempo).beatToMs(finishBeat);
 

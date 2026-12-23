@@ -14,6 +14,21 @@ import { clockOf, holdHits } from './music';
 import { tempoMapOf } from './tempo';
 import { insertionInfo, type NewSetTiming } from './drillEdit';
 
+/** Why a draft could not be made. An app that may not read names gets `plain`, or the meaning of `check`. */
+export class PlanError extends Error {
+  readonly code: string;
+  /** The same reason without a name, label or saved ID from the project. */
+  readonly plain?: string;
+  /** The compiler check that failed, when its message may quote the project. */
+  readonly check?: string;
+  constructor(message: string, reason: { code?: string; plain?: string; check?: string } = {}) {
+    super(message);
+    this.code = reason.code ?? 'bad_change';
+    this.plain = reason.plain ?? (reason.check ? undefined : message);
+    this.check = reason.check;
+  }
+}
+
 const label = z.string().trim().min(1).max(80);
 const ref = z.string().min(1).max(160);
 const beat = z.number().finite().min(0).max(100000);
@@ -105,25 +120,29 @@ const batch = z.array(action).min(1).max(MAX_PROPOSAL_ACTIONS);
 function checkNewName(items: { id: string; name: string }[], name: string, kind: string) {
   // A subsequent action can refer to the new item by name. Never redirect it to an existing ID.
   if (items.some((item) => item.id === name || item.name.trim().toLowerCase() === name.toLowerCase()))
-    throw Error('Choose a new ' + kind + ' name.');
+    throw new PlanError('Choose a new ' + kind + ' name.', { code: 'name_taken' });
 }
 
 function find<T extends { id: string; name?: string; label?: string }>(items: T[], key: string) {
   const exact = items.find((i) => i.id === key);
   if (exact) return exact;
   const matches = items.filter((i) => (i.name ?? i.label)?.toLowerCase() === key.toLowerCase());
-  if (matches.length !== 1) throw Error('Unknown or ambiguous reference “' + key + '”. Use its ID.');
+  if (matches.length !== 1)
+    throw new PlanError('Unknown or ambiguous reference “' + key + '”. Use its ID.', {
+      code: 'unknown_ref',
+      plain: 'An earlier change in this draft removed something that a later one needs.',
+    });
   return matches[0]!;
 }
 export function effectStep(input: z.infer<typeof light>, length: number): SequenceStep {
   const { effect, animation, keys, ...params } = input;
   const def = EFFECTS[effect]!;
   for (const key of Object.keys(params))
-    if (!def.params.some((p) => p === key)) throw Error(def.name + ' does not support ' + key + '.');
+    if (!def.params.some((p) => p === key)) throw new PlanError(def.name + ' does not support ' + key + '.');
   const result: SequenceStep = { effect, length, params: paramsFor(effect, params) };
-  if (animation && keys) throw Error('Choose an animation preset or custom keyframes.');
+  if (animation && keys) throw new PlanError('Choose an animation preset or custom keyframes.');
   if (animation || keys) {
-    if (def.kind !== 'native') throw Error('Animations require a strip effect.');
+    if (def.kind !== 'native') throw new PlanError('Animations require a strip effect.');
     result.keys = animation ? presetKeys(result, animation) : keys!;
   }
   return result;
@@ -136,7 +155,7 @@ function makeStep(input: z.infer<typeof step>): SequenceStep {
     length,
     params: {},
     segments: value.parts.map(({ name, leds, ...light }) => {
-      if (EFFECTS[light.effect]!.kind !== 'native') throw Error('Parts require strip effects.');
+      if (EFFECTS[light.effect]!.kind !== 'native') throw new PlanError('Parts require strip effects.');
       const { effect, params, keys } = effectStep(light, length);
       return { name, leds, effect, params, ...(keys ? { keys } : {}) };
     }),
@@ -155,22 +174,22 @@ export interface Proposal {
 /** Validate one ordered batch, then build an isolated candidate. No editor or provider access. */
 export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming): Proposal {
   if (Array.isArray(input) && input.length > MAX_PROPOSAL_ACTIONS)
-    throw Error('Choose at most ' + MAX_PROPOSAL_ACTIONS + ' actions per proposal.');
+    throw new PlanError('Choose at most ' + MAX_PROPOSAL_ACTIONS + ' actions per proposal.');
   const parsed = batch.safeParse(input);
   if (!parsed.success) {
     const issue = parsed.error.issues[0]!;
-    throw Error('Invalid suggestion at ' + ['actions', ...issue.path].join('.') + ' — ' + issue.message);
+    throw new PlanError('Invalid suggestion at ' + ['actions', ...issue.path].join('.') + ' — ' + issue.message);
   }
   const actions = parsed.data;
   // A request from New Drill Set may only propose positions for its one open beat.
   if (newSet) {
     const { beat, label, moveCounts } = newSet;
     const { error, gap } = insertionInfo(base, beat);
-    if (!label.trim() || label.trim().length > 80) throw Error('Enter a set name of up to 80 characters.');
+    if (!label.trim() || label.trim().length > 80) throw new PlanError('Enter a set name of up to 80 characters.');
     if (error || !Number.isFinite(moveCounts) || moveCounts < 0 || moveCounts > gap)
-      throw Error(error || 'Invalid move duration.');
+      throw new PlanError(error || 'Invalid move duration.');
     if (actions.some((a, i) => (a.op !== 'position' && !(i === 0 && a.op === 'formation')) || a.beat !== beat))
-      throw Error('Ask for just one formation at beat ' + beat + '.');
+      throw new PlanError('Ask for just one formation at beat ' + beat + '.');
     const first = actions[0]!;
     if (first.op === 'formation') actions.shift();
     actions.unshift({
@@ -187,21 +206,21 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
   let start = Infinity;
   for (const a of actions) {
     if ('beat' in a) {
-      if (a.beat > show.lengthBeats) throw Error('Beat ' + a.beat + ' is outside the show.');
+      if (a.beat > show.lengthBeats) throw new PlanError('Beat ' + a.beat + ' is outside the show.');
       start = Math.min(start, a.beat);
     }
     switch (a.op) {
       case 'extend':
-        if (a.length <= show.lengthBeats) throw Error('The proposed length must extend the show.');
+        if (a.length <= show.lengthBeats) throw new PlanError('The proposed length must extend the show.');
         show.lengthBeats = a.length;
         changes.push('Extend show to ' + a.length + ' beats');
         break;
       case 'relight': {
         const clip = find(show.clips, a.clip);
         const track = find(show.tracks, clip.trackId);
-        if (track.lock) throw Error('Choose an unlocked track.');
+        if (track.lock) throw new PlanError('Choose an unlocked track.', { code: 'locked_track' });
         const targets = clip.segments ? clip.segments.filter((p) => p.name === a.part) : a.part ? [] : [clip];
-        if (targets.length !== 1) throw Error('Choose one named part of this clip.');
+        if (targets.length !== 1) throw new PlanError('Choose one named part of this clip.');
         const target = targets[0]!;
         const step = effectStep(a.light, clip.length);
         const replaced = target.custom?.name;
@@ -233,7 +252,7 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
         const steps = a.op === 'lighting' ? a.steps.map(makeStep) : find(show.sequences ?? [], a.sequence).steps;
         const end = a.start + totalBeats(steps) * a.repeats;
         const plan = planSequence(show, steps, track.id, a.start, a.repeats);
-        if ('error' in plan) throw Error(plan.error);
+        if (plan.error !== undefined) throw new PlanError(plan.error, plan);
         show.clips = plan.clips;
         start = Math.min(start, a.start);
         const effects = steps.map((s) => s.segments?.map((p) => p.effect).join(' + ') ?? s.effect);
@@ -292,7 +311,7 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
         const existing = show.drill.find((s) => s.beat === a.beat);
         const info = a.op === 'formation' && !existing ? insertionInfo(show, a.beat) : null;
         const set = a.op === 'move' ? existing : placeSet(show, a.beat, a.shape);
-        if (!set) throw Error('No formation at beat ' + a.beat);
+        if (!set) throw new PlanError('No formation at beat ' + a.beat);
         if (info?.shortened && info.next) {
           info.next.moveCounts = info.next.beat - a.beat;
           changes.push(
@@ -303,23 +322,26 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
         const sets = sortedSets(show.drill);
         const prior = sets[sets.indexOf(set) - 1];
         if (a.counts !== undefined && a.seconds !== undefined)
-          throw Error('Choose counts or seconds for a transition.');
+          throw new PlanError('Choose counts or seconds for a transition.');
         if (a.op === 'move' && (!prior || (a.counts === undefined && a.seconds === undefined)))
-          throw Error('A move needs a previous formation and duration.');
+          throw new PlanError('A move needs a previous formation and duration.');
         if (prior) {
           const tempo = tempoMapOf(show.tempo);
           if (
             a.seconds !== undefined &&
             a.seconds * 1000 > tempo.beatToMs(set.beat) - tempo.beatToMs(prior.beat) + 1e-6
           )
-            throw Error('The proposed transition starts before the previous formation.');
+            throw new PlanError('The proposed transition starts before the previous formation.');
           set.moveCounts =
             a.seconds !== undefined
               ? countsForSeconds(prior, set, tempo, a.seconds)
               : (a.counts ?? moveDuration(prior, set));
-          if (set.moveCounts > set.beat - prior.beat) throw Error('Too many move counts for ' + set.label);
+          if (set.moveCounts > set.beat - prior.beat)
+            throw new PlanError('Too many move counts for ' + set.label, {
+              plain: 'The move takes more counts than there are since the previous formation.',
+            });
           start = Math.min(start, set.beat - set.moveCounts);
-        } else if (a.counts || a.seconds) throw Error('The first formation has no incoming move.');
+        } else if (a.counts || a.seconds) throw new PlanError('The first formation has no incoming move.');
         changes.push(
           (a.op === 'move' ? 'Retime ' : existing ? 'Replace formation with ' : 'Add formation ') +
             set.label +
@@ -330,7 +352,7 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
         break;
       }
       case 'marker': {
-        if (a.beat >= show.lengthBeats) throw Error('Place markers before the end.');
+        if (a.beat >= show.lengthBeats) throw new PlanError('Place markers before the end.');
         let mark = show.marks.find((m) => m.beat === a.beat);
         if (!mark) {
           mark = { id: newId('m'), beat: a.beat, label: a.name };
@@ -341,7 +363,7 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
         break;
       }
       case 'tempo': {
-        if (a.beat >= show.lengthBeats) throw Error('Tempo must start before the end.');
+        if (a.beat >= show.lengthBeats) throw new PlanError('Tempo must start before the end.');
         const before = clockOf(show);
         const meter = a.meter ?? tempoMapOf(show.tempo).position(a.beat).beatsPerMeasure;
         show.tempo = show.tempo
@@ -373,12 +395,17 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
     }
   }
   const checked = showSchema.safeParse(show);
-  if (!checked.success) throw Error(checked.error.issues[0]!.message);
+  if (!checked.success)
+    throw new PlanError(checked.error.issues[0]!.message, { plain: 'The result would not be a valid show.' });
   const result = compileShow(show);
   // A planning-only show can still have no events. Export readiness reports that separately.
   // A look still being designed must not stop somebody drafting the rest of the show.
   const error = result.diagnostics.find((d) => d.severity === 'error' && d.code !== 'preview-only');
-  if (error) throw Error(error.message);
+  if (error)
+    throw new PlanError(error.message, {
+      code: ['event-limit', 'key-limit'].includes(error.code) ? 'budget_exceeded' : 'bad_change',
+      check: error.code,
+    });
   return {
     show,
     actions,

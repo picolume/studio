@@ -32,6 +32,7 @@ import {
   RadioTower,
   Handshake,
   Cable,
+  Sparkles,
 } from 'lucide-react';
 import '@fontsource/jetbrains-mono/latin-400.css';
 import './ui/utility.css';
@@ -41,6 +42,7 @@ import * as cmd from './state/commands';
 import { startDeviceWatch, useDevices, openPropsPanel } from './state/devices';
 import { startAudioWatch } from './state/audio';
 import { readSelection, startAccessWatch, useAccess } from './state/access';
+import { useDrafts } from './state/appDrafts';
 import { Stage } from './ui/Stage';
 import { Inspector } from './ui/Inspector';
 import { PropDesigner, openDesigner } from './ui/PropDesigner';
@@ -87,6 +89,7 @@ function open() {
 function Header() {
   const assistant = getBackend().assistant;
   const access = useAccess((s) => s.phase);
+  const draft = useDrafts((s) => s.waiting);
   const m = useSpace((s) => s.mode);
   const hasReport = useEditor((s) => s.importNotes.length > 0);
   const name = useEditor((s) => s.show.name),
@@ -229,6 +232,19 @@ function Header() {
           <Suspense fallback={null}>
             <AssistantButton api={assistant} />
           </Suspense>
+        )}
+        {draft && (
+          <button
+            className="accessChip asking"
+            title={'Review the change ' + draft.app + ' suggests'}
+            onClick={() => {
+              cmd.setPlaying(false);
+              dialog('appDraft');
+            }}
+          >
+            <Sparkles />
+            <span>AI draft</span>
+          </button>
         )}
         {access !== 'off' && (
           <button
@@ -412,10 +428,19 @@ function App() {
   const [height, resize] = useState(0);
   useEffect(() => {
     const stop = startAudioWatch(),
-      stopAccess = startAccessWatch(getBackend().access, () => {
-        // Never replace something somebody is filling in. The header shows the request too.
-        if (document.querySelector('[role=dialog],dialog[open]')) toast('An AI app is asking to read this show');
-        else dialog('access');
+      stopAccess = startAccessWatch(getBackend().access, (what) => {
+        const draft = what === 'draft';
+        const { dialog: open } = useSpace.getState();
+        if (draft && open === 'appDraft') return true;
+        // Never replace something somebody is filling in, or stop a rehearsal. The header shows it too.
+        // Somebody who just chose Allow is still looking at the connection, which makes way for a draft.
+        const others = [...document.querySelectorAll('[role=dialog],dialog[open]')].length;
+        if (others > (draft && open === 'access' ? 1 : 0) || (draft && useEditor.getState().playing)) {
+          toast(draft ? 'An AI app suggests a change' : 'An AI app is asking to read this show');
+          return false;
+        }
+        dialog(draft ? 'appDraft' : 'access');
+        return true;
       }),
       stopRecovery = startRecovery(getBackend()),
       end = packageProbe ? () => {} : startDeviceWatch();

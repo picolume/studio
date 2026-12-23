@@ -4,7 +4,7 @@
 
 **First deliverable.** A volunteer opens Field Lights, inspects cue D, previews a change to just the first trio, applies it and restores the original with one undo. It must work without a provider account or connected receiver. The built-in assistant should reach the same result through the same planner.
 
-**1A through 1D and 2A through 2D are implemented, including the phase 2 failure drill. 3A through 3D are implemented as Studio previews. 4A is implemented and has been tried only with a generated recording. 4B is implemented as a Studio preview. 4C is implemented. The whole 2026 show has been made in Studio and matches a simulation of the original program, apart from listed differences. A second version made of receiver effects passes the export checks. 4D is implemented, and its simulated remote matches the remote and receiver programs. Nobody has rehearsed with it on real equipment. Nothing from phase 2 has been checked on a real prop. The 1D, 3A through 3D and 4A through 4D volunteer trials are pending. 5A is implemented. It was tested with Studio's own test client and [with OpenAI's Codex](#verify-milestone-5a), without volunteers. 5B has not been started. For 5C, [every feature has a recorded status](AI-COVERAGE.md) and the three software checks pass, without volunteers.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
+**1A through 1D and 2A through 2D are implemented, including the phase 2 failure drill. 3A through 3D are implemented as Studio previews. 4A is implemented and has been tried only with a generated recording. 4B is implemented as a Studio preview. 4C is implemented. The whole 2026 show has been made in Studio and matches a simulation of the original program, apart from listed differences. A second version made of receiver effects passes the export checks. 4D is implemented, and its simulated remote matches the remote and receiver programs. Nobody has rehearsed with it on real equipment. Nothing from phase 2 has been checked on a real prop. The 1D, 3A through 3D and 4A through 4D volunteer trials are pending. 5A is implemented. It was tested with Studio's own test client and [with OpenAI's Codex](#verify-milestone-5a), without volunteers. 5B is implemented and passes the software tests and the desktop self-test. No commercial AI app and no volunteer has tried it. For 5C, [every feature has a recorded status](AI-COVERAGE.md) and the three software checks pass, without volunteers.** The [1E receiver study](RECEIVER-FEASIBILITY.md) records the software results and the playback limits for later milestones. The [tested baseline](ARCHITECTURE-REVIEW.md#evidence-from-the-review) establishes what to preserve. Inventory IDs identify the detailed requests and gaps. Each milestone defines acceptance tests for a subset of those requests.
 
 ## Delivery sequence
 
@@ -206,7 +206,17 @@ Studio does not record which version was approved, who may approve one, or what 
 
 **5A scope.** **Project → Connect an AI app** lets one AI app on the same computer read the open show after a person allows it. It is off whenever Studio starts. Names and positions are separate choices. The [AI access page](AI-ACCESS.md#what-5a-does) lists the choices and limits. See [how to verify 5A](#verify-milestone-5a).
 
-**Before 5B.** Drafts from an outside app would let another program put changes in front of a volunteer. 5A has been tried with one real AI app. Watch a volunteer use it, then decide whether outside drafts are wanted.
+**5B scope.** An app can suggest a change once somebody turns on **Suggest changes**. The plan was to watch a volunteer use 5A first. No volunteer is available, so these choices rest on judgment and should be revisited after the first trial.
+
+- A suggestion waits in **Draft from an AI app**, with the app's own sentence, Studio's list of changes and a comparison on one clock. **Apply changes** makes one undo step. The app has no way to apply, save or export.
+- One draft waits at a time. A revision takes its place, and somebody reading the earlier one has to choose **Show the new draft** before they can apply anything.
+- Any edit, undo or redo ends the wait. Studio does not try to fit an old draft to a changed show.
+- Sending the same request again returns the same draft, even after somebody applied it.
+- A waiting draft stays when the app closes, because command-line apps leave as soon as they have answered. It goes away on Disconnect or when another show opens.
+- **Play previews** is a second choice. It covers only the waiting draft. Playing the show itself stays with a person.
+- Drafts use the 12 existing operations. Clip timing, rosters, saved sequences and custom effects are not included.
+
+The [AI access page](AI-ACCESS.md#what-5b-does) lists the rules. See [how to verify 5B](#verify-milestone-5b).
 
 **Handoff scope.** A battery estimate needs measured equipment data. A failed prop needs an operator decision. Where evidence is missing, report unknowns and leave the task open. Do not turn every inventory row into a separate external tool.
 
@@ -345,6 +355,23 @@ Use the desktop app and an AI app that supports local MCP servers.
 `npx vitest run src/core/access.test.ts src/state/access.test.ts` and `go test ./internal/access` cover the same rules. `PicoLumeStudio.exe --self-test` runs steps 2, 3, 4 and 6 in the desktop app.
 
 **Trial with Codex, December 22, 2026.** Codex CLI 0.153.4 went through steps 2 to 7 on Field Lights in a build of the desktop app. No volunteer took part. An assistant clicked the controls in Studio, so this says nothing about whether the question is clear to a person. Codex gave the right time for cue D before and after an unsaved move, and it did not claim that any prop had been checked. The trial found three problems, since fixed. **Names** stayed on for the next show. Studio asked about “codex-mcp-client” instead of “Codex”. With **Names** off, Codex said that Studio never shares names. Positions were not tried.
+
+## Verify milestone 5B
+
+Use the desktop app and an AI app set up [for 5A](#verify-milestone-5a). Open Field Lights.
+
+1. Connect the AI app with **Suggest changes** off. Ask it to make the first trio blue and then gold from cue D. It says that you have not allowed suggestions.
+2. Turn on **Suggest changes** and ask again. **Draft from an AI app** opens. It lists a new top track, a chase and a solid, a saved sequence and 21 → 23 events.
+3. Choose **Strips**, play and switch between **Original** and **Draft**. Only props 1–3 change.
+4. Ask the app to make the blue darker, and leave the window open. Studio says that the draft was replaced. **Apply changes** is gone until you choose **Show the new draft**.
+5. Choose **Decide later**. The orange sparkle at the top opens the draft again. Choose **Decline** and ask the app what happened.
+6. Ask for the change once more and move cue D before deciding. The draft no longer fits, and the app has to read the show again.
+7. Ask again and choose **Apply changes**. Undo once. The show matches the original. The app may say that the change was applied, but not that it was saved.
+8. Turn on **Play previews** and ask the app to play a new draft from cue D. Pause it. Close the window and open the draft again. It stays quiet.
+9. Leave a draft waiting and open another show. The draft is gone.
+10. Ask a volunteer to do steps 2, 3 and 7. Ask what was suggested, what was applied and what was saved. This step is still open.
+
+`npx vitest run src/core/appDraft.test.ts src/state/appDrafts.test.ts src/ui/appDraft.test.ts` and `go test ./internal/access` cover the same rules. The first file compares the finale with the built-in route byte for byte, runs every example that the app is given and looks for private words in answers and refusals. `PicoLumeStudio.exe --self-test` goes through a refusal, a draft, a preview, Apply, a retry and Undo in the desktop app with the real helper.
 
 ## Verify milestone 4D
 

@@ -1,15 +1,33 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import type { Sharing } from '../core/access';
 import { getBackend } from '../platform/backend';
 import { closeAccess, decideAccess, openAccess, share, useAccess } from '../state/access';
+import { useDrafts } from '../state/appDrafts';
 import { toast, useEditor } from '../state/store';
+import { dialog } from './session';
 import './connectApp.css';
 
-function Choice({ kind, title, about }: { kind: 'names' | 'positions'; title: string; about: string }) {
+function Choice({
+  kind,
+  title,
+  about,
+  disabled,
+}: {
+  kind: keyof Sharing;
+  title: string;
+  about: string;
+  disabled?: boolean;
+}) {
   const on = useAccess((s) => s.sharing[kind]);
   return (
     <label className="accessChoice">
-      <input type="checkbox" checked={on} onChange={(e) => share({ [kind]: e.target.checked })} />
+      <input
+        type="checkbox"
+        checked={on}
+        disabled={disabled}
+        onChange={(e) => share({ [kind]: e.target.checked })}
+      />
       <span>
         <b>{title}</b>
         <small>{about}</small>
@@ -59,14 +77,16 @@ function Setup() {
 export function ConnectApp() {
   const { phase, app, reads, last, sharing } = useAccess();
   const name = useEditor((s) => s.show.name);
+  const draft = useDrafts((s) => s.waiting);
   if (!getBackend().access) return <p>Connecting an AI app needs Studio for Windows.</p>;
   return (
     <div className="connectApp">
       <div aria-live="polite">
         {phase === 'off' ? (
           <p>
-            Let an AI app on this computer answer questions about the open show, including unsaved edits. It can
-            only read. It cannot change, save, play or export anything, or reach receivers.
+            Let an AI app on this computer answer questions about the open show, including unsaved edits. If you
+            choose, it can also suggest changes for you to review. It cannot change, save or export anything, or
+            reach receivers.
           </p>
         ) : phase === 'waiting' ? (
           <p>
@@ -74,7 +94,9 @@ export function ConnectApp() {
           </p>
         ) : phase === 'asking' ? (
           <div className="accessAsk">
-            <h3>Let “{app!.name}” read this show?</h3>
+            <h3>
+              Let “{app!.name}” read this show{sharing.drafts ? ' and suggest changes' : ''}?
+            </h3>
             <p>
               The app chose that name itself. Allow it only if you just asked it about “{name || 'Untitled'}”. It
               keeps access until you disconnect it, open another show or close Studio.
@@ -82,10 +104,20 @@ export function ConnectApp() {
           </div>
         ) : (
           <p>
-            <b>“{app!.name}” can read this show.</b>{' '}
+            <b>
+              “{app!.name}” can read this show{sharing.drafts ? ' and suggest changes' : ''}.
+            </b>{' '}
             {reads
               ? `It has read ${reads} ${reads === 1 ? 'time' : 'times'}. Last was ${last}.`
               : 'It has not read yet.'}
+          </p>
+        )}
+        {draft && (
+          <p>
+            A change from “{draft.app}” is waiting for you.{' '}
+            <button className="soft" onClick={() => dialog('appDraft')}>
+              Review draft
+            </button>
           </p>
         )}
       </div>
@@ -105,6 +137,20 @@ export function ConnectApp() {
           Never shared: notes and field notes, the recording, file locations, other projects and AI keys. Your AI
           app may send what it reads to its own provider{sharing.names ? ', including people’s names' : ''}.
         </p>
+      </section>
+      <section>
+        <h4>What it can suggest</h4>
+        <Choice
+          kind="drafts"
+          title="Suggest changes"
+          about="You see each change before anything happens. Only you can apply it, and one Undo takes it back."
+        />
+        <Choice
+          kind="playback"
+          title="Play previews"
+          about="It can play its waiting draft on this screen, with sound."
+          disabled={!sharing.drafts}
+        />
       </section>
       {phase === 'off' ? (
         <button className="primary" onClick={() => void openAccess()}>

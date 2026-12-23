@@ -7,28 +7,40 @@ import type { Proposal } from '../core/proposals';
 import { edit, gestureInProgress, useEditor } from './store';
 
 export type ReviewScope =
-  { kind: 'finale'; cue: CueSlot } | { kind: 'assistant' } | { kind: 'newSet'; timing: NewSetTiming };
+  | { kind: 'finale'; cue: CueSlot }
+  | { kind: 'assistant' }
+  | { kind: 'app' }
+  | { kind: 'newSet'; timing: NewSetTiming };
 
+const assistant = [
+  'clips',
+  'tracks',
+  'groups',
+  'profiles',
+  'drill',
+  'marks',
+  'cues',
+  'tempo',
+  'sequences',
+  'lengthBeats',
+] as const;
 // Only the planner can supply a candidate. Fail closed if a future operation
 // introduces a project field that the review path does not yet support.
 const allowed: Record<ReviewScope['kind'], readonly (keyof Show)[]> = {
   finale: ['tracks', 'clips', 'sequences'],
   newSet: ['drill', 'lengthBeats'],
-  assistant: [
-    'clips',
-    'tracks',
-    'groups',
-    'profiles',
-    'drill',
-    'marks',
-    'cues',
-    'tempo',
-    'sequences',
-    'lengthBeats',
-  ],
+  assistant,
+  app: assistant,
 };
 
-function changedFields(base: Show, candidate: Show, scope: ReviewScope) {
+const labels: Record<ReviewScope['kind'], string> = {
+  finale: 'Apply finale',
+  assistant: 'AI show edits',
+  newSet: 'AI show edits',
+  app: 'AI app edits',
+};
+
+export function changedFields(base: Show, candidate: Show, scope: Pick<ReviewScope, 'kind'>) {
   const keys = new Set([...Object.keys(base), ...Object.keys(candidate)] as (keyof Show)[]);
   const changes = [...keys].filter((key) => JSON.stringify(base[key]) !== JSON.stringify(candidate[key]));
   if (changes.some((key) => !allowed[scope.kind].includes(key))) {
@@ -74,10 +86,17 @@ export function createReview(requested: ReviewScope, blocked: () => boolean) {
       checkBase();
       return stage(planFinale(base, scope.cue, options));
     },
+    /** A draft that an outside app made earlier. It only fits the show it was planned from. */
+    app(candidate: Proposal, from: Show) {
+      if (scope.kind !== 'app' || applied) throw Error('Start a new review.');
+      if (from !== base) throw Error('The project changed. This draft no longer fits it.');
+      checkBase();
+      return stage(candidate);
+    },
     // The ticket is single-use. Cancellation, a newer request or closing the
     // dialog makes both late and duplicate responses inert.
     beginRequest() {
-      if (scope.kind === 'finale' || applied) throw Error('Start a new assistant review.');
+      if (scope.kind === 'finale' || scope.kind === 'app' || applied) throw Error('Start a new assistant review.');
       checkBase();
       const ticket = Symbol();
       pending = ticket;
@@ -105,7 +124,7 @@ export function createReview(requested: ReviewScope, blocked: () => boolean) {
       // Consume before notifying store subscribers. Repeated clicks cannot replay an edit, even after Undo.
       applied = candidate;
       draft = undefined;
-      edit(scope.kind === 'finale' ? 'Apply finale' : 'AI show edits', (show) => {
+      edit(labels[scope.kind], (show) => {
         for (const key of keys) Object.assign(show, { [key]: candidate.show[key] });
       });
       return true;

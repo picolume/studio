@@ -20,6 +20,8 @@ export function usePassage(
   initial: () => { from: string; to: string },
   limit: number,
   stale = false,
+  /** Start at once, for a preview that somebody already allowed. */
+  autoPlay = false,
 ) {
   const [{ from, to }, selectRange] = useState(initial);
   const start = Math.round(+from * 1000);
@@ -27,7 +29,7 @@ export function usePassage(
   const valid = from !== '' && +from >= 0 && start < end && end <= limit;
   const [ms, setMs] = useState(start);
   const [loop, repeat] = useState(true);
-  const [playing, play] = useState(false);
+  const [playing, play] = useState(autoPlay);
   const editorPlaying = useEditor((s) => s.playing);
   const { status, muted, volume, peaks } = useAudio();
   const offset = audio?.offsetMs ?? 0;

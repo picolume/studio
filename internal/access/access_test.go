@@ -105,7 +105,7 @@ func TestOlderAndNewerApps(t *testing.T) {
 	has(t, a.ask(old), `"protocolVersion":"2025-06-18"`)
 	a.send(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
 	list := a.ask(`{"jsonrpc":"2.0","id":"x","method":"tools/list"}`)
-	if n := len(list["result"].(map[string]any)["tools"].([]any)); n != 3 || strings.Contains(text(list), `"readOnlyHint":false`) {
+	if n := len(list["result"].(map[string]any)["tools"].([]any)); n != 6 || strings.Contains(text(list), `"destructiveHint":true`) {
 		t.Fatal("unexpected tools", text(list))
 	}
 	if len(s.asked) != 0 {
@@ -267,6 +267,24 @@ func TestTooManyReads(t *testing.T) {
 	has(t, a.ask(overview), "too_many_reads")
 	if _, err := newLineReader(strings.NewReader(strings.Repeat("x", 200)), 100).next(); err != errTooLong {
 		t.Fatal("no limit on a line", err)
+	}
+}
+
+// A full draft is far longer than a read, and must reach Studio whole.
+func TestLongDraftsAndNoWayToApply(t *testing.T) {
+	s, dial := newStudio(t)
+	a := newApp(t, dial, 5*time.Second)
+	a.ask(old)
+	call := func(tool, args string) string {
+		return `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"` + tool + `","arguments":` + args + `}}`
+	}
+	a.send(call("studio_propose", `{"explanation":"`+strings.Repeat("x", 200<<10)+`"}`))
+	_ = s.Allow(<-s.asked, true)
+	has(t, a.read(), `"tool":"studio_propose"`)
+	has(t, a.ask(call("studio_draft_status", `{}`)), `"tool":"studio_draft_status"`)
+	has(t, a.ask(call("studio_preview", `{}`)), `"tool":"studio_preview"`)
+	for _, tool := range []string{"studio_apply", "studio_save", "studio_export", "studio_upload"} {
+		has(t, a.ask(call(tool, `{}`)), "Unknown tool")
 	}
 }
 

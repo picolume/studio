@@ -59,3 +59,43 @@
 .accessChip.asking {
   color: var(--warn, #ffad54);
 }
+.accessChoice:has(input:disabled) {
+  opacity: 0.55;
+}
+.appDraft {
+  display: grid;
+  gap: 12px;
+}
+.appDraft > * {
+  margin: 0;
+  min-width: 0;
+}
+.appDraft blockquote {
+  padding: 9px 13px;
+  border-left: 3px solid var(--accent);
+  background: var(--lane);
+  overflow-wrap: anywhere;
+}
+.appDraft blockquote small {
+  display: block;
+  margin-top: 4px;
+  color: var(--fg-3);
+}
+.appDraft ul {
+  max-height: 22vh;
+  margin: 6px 0 0;
+  padding: 0 0 0 18px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.appDraft section {
+  padding: 0;
+  border: 0;
+}
+/* Decline and Apply stay in reach however long the list is. */
+.appDraft > .between:last-child {
+  position: sticky;
+  bottom: -24px;
+  padding: 12px 0;
+  background: var(--panel);
+}

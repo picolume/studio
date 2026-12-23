@@ -1,12 +1,12 @@
 # Opening PicoLume Studio to AI assistants
 
-**5A is built.** An AI app on the same computer can read the open show through `studio_overview`, `studio_inspect` and `studio_check_show`. Access is off until somebody turns it on, and nothing an app sends can change a show. The choices are listed under [What 5A does](#what-5a-does). Drafts and previews from an outside app are still planned. OpenAI's Codex has read the Field Lights sample through it. No volunteer has tried it yet.
+**5A and 5B are built.** An AI app on the same computer can read the open show through `studio_overview`, `studio_inspect` and `studio_check_show`. With a second permission it can suggest a change through `studio_propose`, follow it with `studio_draft_status` and play it with `studio_preview`. Access is off until somebody turns it on, and only a person in Studio can apply a change. The choices are listed under [What 5A does](#what-5a-does) and [What 5B does](#what-5b-does). OpenAI's Codex has read the Field Lights sample. No commercial AI app has suggested a change yet, and no volunteer has tried either part.
 
 **Planning status** — The rest of this document describes a candidate external interface. Use the [architecture review](ARCHITECTURE-REVIEW.md) and [implementation plan](IMPLEMENTATION-PLAN.md) for the recommended delivery order. The milestones below describe the external connection within that plan. The [four inventories](DISCOVERY.md) track the broader scope.
 
 **Proposal for the Windows desktop app.** Start with a volunteer asking, “I’m covering rehearsal tonight. What do I need to know about this show?” Give them a useful answer from the open project, including unsaved work. Then let them ask for changes they can watch and approve in Studio. Keep the editor fully usable without an AI client.
 
-The [feature map](STUDIO-CAPABILITIES.md) tracks current coverage and proposed access across Studio. The examples below use the existing editor and compiler. Tools and phases beyond 5A are **planned**.
+The [feature map](STUDIO-CAPABILITIES.md) tracks current coverage and proposed access across Studio. The examples below use the existing editor and compiler. Tools and phases beyond 5B are **planned**.
 
 ## What a volunteer should be able to do
 
@@ -55,18 +55,40 @@ Label these as team instructions or preferences only when a volunteer has suppli
 | Which show? | One Studio window at a time can be open to apps, and one app at a time can connect. A second window or app is told so. |
 | Who agrees? | The first read makes Studio ask. The app's name comes from the app, and Studio says so. Studio shows the title an app gives for people when there is one. A person has two minutes to choose **Allow**. A refusal turns access off. |
 | When does it end? | On Disconnect, when another show opens, when Studio closes, or when the app closes. The next connection asks again. Nothing is remembered between runs. |
-| What is shared? | Times, counts, effects, colors, group membership by number, prop IDs, light counts and the show check. **Names** and **Positions** are separate choices, off at first, and take effect on the next read. Both turn off again when the app leaves, access ends or another show opens. While one is off, the answers tell the app that the user can turn it on. |
+| What is shared? | Times, counts, effects, colors, group membership by number, prop IDs, light counts and the show check. **Names** and **Positions** are separate choices, off at first, and take effect on the next read. Every choice turns off again when the app leaves, access ends or another show opens. While one is off, the answers tell the app that the user can turn it on. |
 | What is never shared? | Phrase descriptions, notes, field notes, saved look notes, the recording and its file name, paths, other projects and AI keys. |
 | How are items named? | clip3 or person12, by order in that revision. Saved IDs can come from an import and contain names, so they are never sent. |
 | What about long lists? | 50 items a page with the full count on every page. A cursor only continues the same question, revision and sharing choices. |
 | What if the show changes? | Every read after the overview gives a document and revision. An old one is refused with `stale_revision`. |
-| Limits | Requests up to 64 KB, 120 reads a minute, 10 seconds for Studio to answer. |
+| Limits | Requests up to 256 KB, 120 a minute, 10 seconds for Studio to answer. |
 
 Both protocol styles work. Newer clients send a version with every request (2026-07-28). Older ones begin with `initialize` (2025-11-25, 2025-06-18 or 2024-11-05).
 
 An app that is already running under the same Windows account could also read saved files directly. The permission protects against sharing by accident. It does not protect against harmful software on the computer.
 
 [The answers](../frontend/src/core/access.ts) build every field from a list, so new parts of a show stay private until somebody adds them. [The test](../frontend/src/core/access.test.ts) puts private words in every text field and ID of the 2026 show, reads every topic and page, and looks for them in answers and refusals. The [link and helper](../internal/access) have their own tests. The desktop `--self-test` launches the real helper and goes through asking, an unsaved cue edit, an old revision and opening another show.
+
+## What 5B does
+
+| Question | Choice |
+|---|---|
+| Who allows it? | **Suggest changes** and **Play previews** are separate choices, off at first. They end with the connection, like Names. |
+| What can an app suggest? | The [12 operations](#reuse-existing-code) of the built-in assistant, up to 96 in one draft. All of them succeed or none do. |
+| How does it name things? | By refs from the same revision, such as track1 or clip5. A new group, track or sequence goes by the name the draft gave it. Names and saved IDs are refused in the same words whether or not they exist, so guessing reveals nothing. |
+| What if a new name is taken? | Studio adds a number. The person sees it in the list. The app is only told while Names is on. |
+| What comes back? | Which clips change, go or get covered, how many performers that reaches, cue times, limits and new problems, before and after. The list in words needs Names. |
+| Who decides? | A person, in **Draft from an AI app**. The app has no tool to apply, save, export or upload. |
+| What if somebody is busy? | The draft opens by itself only when no other window is open and the show is not playing. Otherwise a message appears and the top bar keeps an orange button. |
+| What ends the wait? | Apply, Decline, a revision, any edit to the show, Disconnect or another show. The app reads pending, applied, declined, superseded or expired. |
+| What about a lost answer? | The same request ID with the same content returns the same draft, even after it was applied. Different content is refused with `request_reused`. |
+| What if the app closes? | Its draft stays for the person. The next connection cannot read or replace it. |
+| Limits | One waiting draft, 10 drafts a minute, 200 in one connection. |
+
+An app can write one or two sentences about its draft. Studio shows them as the app's words, beside the list that Studio works out itself.
+
+Placing one performer needs **Positions**, because an app that cannot see where people stand should not move one. A whole formation does not.
+
+[The planning](../frontend/src/core/appDraft.ts) and [the waiting](../frontend/src/state/appDrafts.ts) are separate. Both the built-in assistant and outside drafts use the [same planner](../frontend/src/core/proposals.ts) and the [same review](../frontend/src/state/review.ts).
 
 ## Architecture
 
@@ -121,13 +143,13 @@ These are proposed tool names and contracts. Return structured results plus a sh
 | 1 | `studio_overview` | No arguments → opaque document ID and revision, allowed capabilities, duration, timing, selection, counts, marks with cue times and a compact rundown. |
 | 1 | `studio_inspect` | Document ID, revision, topic, optional IDs, beat range and cursor → paged detail for tracks, clips, groups, performers, profiles, sequences, drill, timing or effects. Include only permitted fields. |
 | 1 | `studio_check_show` | Document ID and revision → export eligibility, blockers, warnings, informational notes, resource use and affected objects. Receiver verification defaults to unknown. |
-| 2 | `studio_propose` | Document ID, revision, request ID, ordered actions and optional prior draft ID → pending draft ID, changes, affected targets, replacements, warnings and budget difference. A revision replaces the draft against its original base. |
+| 2 | `studio_propose` | Document ID, revision, request ID, ordered actions, optional explanation and optional prior draft ID → pending draft ID, changes, affected targets, replacements, warnings and budget difference. A revision replaces the draft against its original base. |
 | 2 | `studio_draft_status` | Draft ID → pending, applied, declined, superseded or expired. Only report applied after Studio confirms it. |
-| 3 | `studio_preview` | Document ID, revision, optional draft ID, range or cue and camera → local simulation state. Requires playback permission. |
+| 2 | `studio_preview` | Draft ID, optional range in beats and camera → what is playing. Requires playback permission. Playing the show without a draft is not offered. |
 
 ### Worked draft for Field Lights
 
-Resolve cue D to beat 48 and Trio 1 to `trio1` from the current show. The following is valid input to today's `interpretReply` after JSON serialization. The proposed MCP call would send the `actions` array alongside its document and request identifiers. The new track is referenced by its unique name within this batch.
+Resolve cue D to beat 48 and Trio 1 to `trio1` from the current show. The following is valid input to today's `interpretReply` after JSON serialization. `studio_propose` takes the same `actions` array with refs in place of saved IDs, such as `group2` for `trio1`, alongside its document and request identifiers. The new track is referenced by its unique name within this batch.
 
 ```json
 {
@@ -150,7 +172,7 @@ Resolve cue D to beat 48 and Trio 1 to `trio1` from the current show. The follow
 
 **Expected review** — Props 1–3 cover the underlying Energy effect from 24 to 32 seconds. They turn gold at 30 seconds. Props 4–18 keep Energy. The original clips stay intact and the candidate gains a reusable sequence. Events rise from 21 to 23, bytes from 2,932 to 3,036 and all four cue times stay the same. No file or receiver changes.
 
-**Local comparison** — In the rehearsal briefing choose D, draft a finale and preview the defaults. Loop 22–32 seconds, switch between Original and Draft, then pause at 0:30. Apply, undo once and redo. The built-in assistant and manual finale share the local review and playback controls. Request tickets are local to the open dialog. An external protocol will need its own request identifiers and pairing checks.
+**Local comparison** — In the rehearsal briefing choose D, draft a finale and preview the defaults. Loop 22–32 seconds, switch between Original and Draft, then pause at 0:30. Apply, undo once and redo. The built-in assistant and manual finale share the local review and playback controls. Request tickets are local to the open dialog. An outside app sends its own request identifiers.
 
 ## Rules for sharing a live editor
 

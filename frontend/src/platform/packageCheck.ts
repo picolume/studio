@@ -1,8 +1,8 @@
 import { getBackend } from './backend';
 import { serializeShow, parseShow } from '../core/schema';
 import { useAudio } from '../state/audio';
-import { compiled, edit, loadDocument, useEditor } from '../state/store';
-import { openAccess } from '../state/access';
+import { compiled, edit, loadDocument, undo, useEditor } from '../state/store';
+import { openAccess, share } from '../state/access';
 import { rehearsal, projectArchive, rehearsalArchive, type Rehearsal } from '../core/rehearsal';
 import { lightCheck } from '../core/studio';
 
@@ -97,6 +97,45 @@ async function checkAccess(probe: Probe) {
   if (!(await read('studio_check_show', next)).canExport) throw Error('AI show check is wrong');
   if ((await read('studio_inspect', { ...next, topic: 'clips' })).total !== useEditor.getState().show.clips.length)
     throw Error('AI details are incomplete');
+
+  // A suggestion: refused at first, then reviewed, applied by the button and taken back by one Undo.
+  const wait = async (what: string, ready: () => unknown) => {
+    for (let i = 0; i < 50 && !ready(); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+    if (!ready()) throw Error(what);
+  };
+  const tracks = (await read('studio_inspect', { ...next, topic: 'tracks' })).items;
+  const suggestion = {
+    ...next,
+    request: 'check-1',
+    actions: [
+      { op: 'track', name: 'Suggested', group: tracks[0].group },
+      { op: 'lighting', track: 'Suggested', start: 48, steps: [{ length: 4, effect: 'solid', color: '#FFD700' }] },
+    ],
+  };
+  if ((await read('studio_propose', suggestion)).error?.code !== 'not_allowed')
+    throw Error('An AI app could suggest changes without permission');
+  share({ drafts: true, playback: true });
+  const original = useEditor.getState().show;
+  const draft = await read('studio_propose', suggestion);
+  if (draft.status !== 'pending' || !draft.showing || useEditor.getState().show !== original)
+    throw Error('AI draft was not held for review');
+  await wait('Studio did not show the AI draft', () => button('Apply changes'));
+  if (!(await read('studio_preview', { draft: draft.draft, from: 46, to: 52 })).playing)
+    throw Error('AI draft did not play');
+  await wait('The AI preview did not start', () => document.querySelector('button[aria-label="Pause preview"]'));
+  if ((await ask('tools/call', { name: 'studio_apply', arguments: { draft: draft.draft } })) !== undefined)
+    throw Error('An AI app could apply its own draft');
+  button('Apply changes')!.click();
+  if (
+    (await read('studio_draft_status', { draft: draft.draft })).status !== 'applied' ||
+    (await read('studio_propose', suggestion)).draft !== draft.draft ||
+    useEditor.getState().show.tracks.length !== original.tracks.length + 1
+  )
+    throw Error('AI draft was not applied once');
+  undo();
+  if (JSON.stringify(useEditor.getState().show) !== JSON.stringify(original))
+    throw Error('Undo did not take back the AI draft');
+
   loadDocument(lightCheck(), null, 'sample');
   const gone = [(await read('studio_overview')).error?.code, (await read('studio_overview')).error?.code];
   if (gone.includes(undefined) || gone[1] !== 'access_off') throw Error('Opening another show kept AI access');

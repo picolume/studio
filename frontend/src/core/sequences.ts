@@ -54,14 +54,20 @@ export function sequenceClips(steps: SequenceStep[], trackId: string, start: num
   return clips;
 }
 
-/** Compute the complete change before offering to replace any existing clips. */
+/**
+ * Compute the complete change before offering to replace any existing clips.
+ * A refusal with a `check` may quote the project.
+ */
 export function planSequence(show: Show, steps: SequenceStep[], trackId: string, start: number, repeats: number) {
   const track = show.tracks.find((t) => t.id === trackId);
-  if (!track || track.lock) return { error: 'Choose an unlocked track.' };
+  if (!track || track.lock) return { error: 'Choose an unlocked track.', code: 'locked_track' };
   if (!Number.isInteger(repeats) || repeats < 1 || !steps.length || repeats * steps.length > RECEIVER_MAX_EVENTS)
-    return { error: 'Choose fewer repeats to fit the receiver event limit.' };
+    return { error: 'Choose fewer repeats to fit the receiver event limit.', code: 'budget_exceeded' };
   if (steps.reduce((n, s) => n + looksIn(s).length, 0) * repeats > RECEIVER_MAX_EVENTS)
-    return { error: 'Reduce the number of parts, steps or plays to fit the 512-event limit.' };
+    return {
+      error: 'Reduce the number of parts, steps or plays to fit the 512-event limit.',
+      code: 'budget_exceeded',
+    };
   const end = start + totalBeats(steps) * repeats;
   if (!Number.isFinite(end) || start < 0 || end > show.lengthBeats + 1e-9)
     return { error: 'This sequence runs past the end of the show. Move the playhead earlier or shorten it.' };
@@ -71,12 +77,13 @@ export function planSequence(show: Show, steps: SequenceStep[], trackId: string,
   const clips = [...clearSpan(show.clips, [track], start, end, tempoMapOf(show.tempo)), ...added];
   const { eventCount, eventsPerClip, diagnostics, wire } = compileShow({ ...show, clips });
   const keyError = diagnostics.find((d) => d.code === 'key-limit');
-  if (keyError) return { error: keyError.message };
+  if (keyError) return { error: keyError.message, code: 'budget_exceeded', check: keyError.code };
   const mismatch = diagnostics.find((d) => d.code === 'segment-size' && d.clipIds?.includes(added[0]!.id));
-  if (mismatch) return { error: mismatch.message };
+  if (mismatch) return { error: mismatch.message, check: mismatch.code };
   if (eventCount > RECEIVER_MAX_EVENTS)
     return {
       error: `This would exceed the ${RECEIVER_MAX_EVENTS}-event limit. Shorten the sequence or free up events.`,
+      code: 'budget_exceeded',
     };
   // A preview-only step has no events, though its track may still have props.
   const preview = diagnostics.filter((d) => d.code === 'preview-only').flatMap((d) => d.clipIds ?? []);

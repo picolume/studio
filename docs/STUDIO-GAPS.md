@@ -27,7 +27,7 @@ A gap is the difference between a volunteer's desired result and the support obs
 
 Milestone 4A covers the stored moments, corrections and recording changes from G04, the loudness changes and silences from G05, phrase boundaries, roles and kept rejections from G06, the timing comparison from G07 and the fixed recording time from G33. Confidence levels, downbeat detection, links between repeated phrases, and a choice between trim, insert and ripple remain open. Accuracy against a listener's annotations has not been measured.
 
-Milestone 5A covers the permission and revoking parts of G24 for reading. Reviewing an outside app's draft does not exist yet.
+Milestone 5A covers the permission and revoking parts of G24 for reading. 5B adds a separate permission for suggestions and a review in Studio.
 
 Milestone 4D covers the comparison in G20, field notes from G22, and the A–D part of G32. From G01 it covers comparing with a chosen file, but not an approval or a record of what is installed. Guarded corrections, manual effects that wait for a press (G30) and more than four buttons (G31) still need new remote and receiver programs.
 

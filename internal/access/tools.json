@@ -44,5 +44,85 @@
       "additionalProperties": false
     },
     "annotations": { "title": "Check the show", "readOnlyHint": true, "openWorldHint": false }
+  },
+  {
+    "name": "studio_propose",
+    "title": "Suggest a change",
+    "description": "Drafts a change for a person to review in Studio. The show stays as it is until they apply it, and this tool cannot tell what they will decide. Only one draft can wait at a time. To revise a waiting draft, send every action again with a new request and the old draft in 'replaces'. If an answer was lost, send exactly the same call again. That returns the same draft instead of a second one. Any edit to the show ends the wait. The user must allow suggestions.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "document": { "type": "string", "description": "From studio_overview" },
+        "revision": { "type": "integer", "description": "From studio_overview" },
+        "request": { "type": "string", "maxLength": 80, "description": "A new ID you make up for this draft" },
+        "replaces": { "type": "string", "description": "Your waiting draft that this one takes the place of" },
+        "explanation": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "One or two plain sentences for the user. Shown as your words, beside the list Studio works out."
+        },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 96,
+          "items": {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": ["group", "track", "lighting", "place", "relight", "formation", "move", "position", "marker", "tempo", "extend", "layout"]
+              }
+            },
+            "required": ["op"],
+            "additionalProperties": true
+          },
+          "description": "Actions run in order and succeed or fail together. Name existing things by the refs that studio_inspect gave for this revision, never by name. Name something new by the name the draft gave it. Beats start at 0. Leave out options you do not use.\n{\"op\":\"group\",\"name\":\"Leads\",\"performers\":[\"person1\",\"person2\"]}\n{\"op\":\"track\",\"name\":\"Accent\",\"group\":\"group1\"} adds a track above every other. Where it has lighting it covers the tracks below for its group.\n{\"op\":\"lighting\",\"track\":\"track1\",\"start\":48,\"steps\":[{\"length\":12,\"effect\":\"chase\",\"color\":\"#0077FF\"},{\"length\":4,\"effect\":\"solid\",\"color\":\"#FFD700\"}],\"repeats\":1,\"saveAs\":\"Blue and gold\"} replaces what that track had in that range. Lengths are beats, at least 0.125. repeats and saveAs are optional.\nA step takes the controls that topic effects lists for its effect: color and color2 as #RRGGBB, speed 0.05 to 5, width 0.05 to 1, reverse true or false, direction lr, rl, fb or co. Strip effects also take animation: Steady, Fade in, Fade out, Swell, Color drift, Accelerate. A split strip uses {\"length\":4,\"parts\":[{\"leds\":82,\"effect\":\"solid\",\"color\":\"#FFFFFF\"},{\"leds\":82,\"effect\":\"rainbow\"}]} with every light of the prop covered. Lights that a prop keeps dark must be solid #000000.\n{\"op\":\"place\",\"sequence\":\"Blue and gold\",\"track\":\"track1\",\"start\":32,\"repeats\":1} places a sequence that this draft saved.\n{\"op\":\"relight\",\"clip\":\"clip1\",\"light\":{\"effect\":\"solid\",\"color\":\"#FFEEBB\"}} replaces a clip's look and keeps its timing. For a split clip add \"part\":1 to change only its first part.\n{\"op\":\"formation\",\"beat\":40,\"shape\":\"Chevron\",\"name\":\"Turn\",\"counts\":8} adds or replaces a formation. Shapes: Wings, Ripple, Rings, Chevron, Block, Helix, Snapshot. Snapshot keeps where people are.\n{\"op\":\"move\",\"beat\":16,\"counts\":4} sets how long the move into an existing formation takes. Use counts or seconds.\n{\"op\":\"position\",\"beat\":16,\"performer\":\"person1\",\"x\":32,\"y\":20} in yards, x 0 to 100 and y 0 to 53.33. Needs positions to be shared.\n{\"op\":\"marker\",\"beat\":8,\"name\":\"Chorus\",\"cue\":\"B\"} cue is optional and moves that remote button.\n{\"op\":\"tempo\",\"beat\":0,\"bpm\":124,\"meter\":4}\n{\"op\":\"extend\",\"length\":128} only makes a show longer.\n{\"op\":\"layout\",\"profile\":\"prop1\",\"parts\":[{\"name\":\"Left\",\"leds\":82},{\"name\":\"Right\",\"leds\":82}]} names the parts of a prop. They add up to its lights. route is optional: Staff, Flag, Arch, Ring, Star, Wings."
+        }
+      },
+      "required": ["document", "revision", "request", "actions"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Suggest a change",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "studio_draft_status",
+    "title": "What happened to a draft",
+    "description": "Tells whether a draft is pending, applied, declined, superseded or expired. Say that a change was made only when this says applied. Applied does not mean saved, exported or loaded on a prop. Do not call this over and over while a person decides. Ask them to tell you.",
+    "inputSchema": {
+      "type": "object",
+      "properties": { "draft": { "type": "string", "description": "From studio_propose" } },
+      "required": ["draft"],
+      "additionalProperties": false
+    },
+    "annotations": { "title": "What happened to a draft", "readOnlyHint": true, "openWorldHint": false }
+  },
+  {
+    "name": "studio_preview",
+    "title": "Play a draft",
+    "description": "Plays the waiting draft on the user's screen, with sound, inside its review. Use it when they ask to see it. It moves nothing in the show and reaches no prop. The user must allow previews.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "draft": { "type": "string", "description": "From studio_propose" },
+        "from": { "type": "number", "minimum": 0, "description": "First beat. Starts shortly before the change if left out." },
+        "to": { "type": "number", "minimum": 0, "description": "Stop at this beat. Plays to the end if left out." },
+        "camera": { "type": "string", "enum": ["Overhead", "Stadium", "Strips"] }
+      },
+      "required": ["draft"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Play a draft",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
   }
 ]

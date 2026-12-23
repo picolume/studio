@@ -13,7 +13,7 @@ var (
 		Next: "Ask the user to open their show in PicoLume Studio and choose Project, Connect an AI app, Turn on."}
 	errAsking = &Failure{Code: "waiting_for_permission", Message: "Studio is asking the user whether to allow this app.",
 		Next: "Ask the user to choose Allow in PicoLume Studio, then try again."}
-	errDeclined = &Failure{Code: "declined", Message: "The user did not allow this app to read the show.",
+	errDeclined = &Failure{Code: "declined", Message: "The user did not allow this app to use the show.",
 		Next: "Do not ask again unless the user wants to."}
 	errBusy = &Failure{Code: "busy", Message: "Studio is already connected to another AI app.",
 		Next: "Ask the user to disconnect it in Studio first."}

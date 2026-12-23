@@ -18,7 +18,7 @@ const api = {
   onGone: (cb: Cb<'onGone'>) => ((gone = cb), () => {}),
 } satisfies Access;
 let stop: () => void;
-const show = vi.fn();
+const show = vi.fn(() => true);
 const read = (tool = 'studio_overview', args: object = {}, connection = 1) => {
   const before = replies.length;
   call({ connection, call: 1, tool, args: JSON.stringify(args) });
@@ -37,7 +37,7 @@ describe('permission for an AI app', () => {
     vi.clearAllMocks();
     replies.length = 0;
     loadDocument(openingShow(), null, 'sample');
-    useAccess.setState({ sharing: { names: false, positions: false } });
+    useAccess.setState({ sharing: { names: false, positions: false, drafts: false, playback: false } });
     stop = startAccessWatch(api, show);
   });
   afterEach(() => stop());
@@ -112,8 +112,8 @@ describe('permission for an AI app', () => {
   });
 
   it('forgets the sharing choices when the access they were made for ends', async () => {
-    const none = { names: false, positions: false };
-    const all = { names: true, positions: true };
+    const none = { names: false, positions: false, drafts: false, playback: false };
+    const all = { names: true, positions: true, drafts: true, playback: true };
     const sharing = () => useAccess.getState().sharing;
     // Chosen before turning on, for this show.
     share(all);

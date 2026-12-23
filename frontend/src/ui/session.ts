@@ -28,6 +28,7 @@ export type Dialog =
   | 'remote'
   | 'handoff'
   | 'access'
+  | 'appDraft'
   | null;
 interface Workspace {
   mode: Mode;

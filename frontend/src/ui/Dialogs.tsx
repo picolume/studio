@@ -9,6 +9,7 @@ import { ShowReview } from './ShowReview';
 import { PracticeRemote } from './PracticeRemote';
 import { Handoff } from './Handoff';
 import { ConnectApp } from './ConnectApp';
+import { AppDraftReview } from './AppDraftReview';
 import { guard } from './session';
 import { Download, Usb, X, Plus, Trash2, Music, CheckCircle2, Flag, Users } from 'lucide-react';
 import { compiled, edit, loadDocument, useEditor, toast } from '../state/store';
@@ -620,6 +621,7 @@ const titles = {
   remote: 'Practice the remote',
   handoff: 'Handoff',
   access: 'Connect an AI app',
+  appDraft: 'Draft from an AI app',
   importReport: 'Original Studio import',
   recovery: 'Recent & recovery',
   manual: 'PicoLume Studio guide',
@@ -645,7 +647,7 @@ export function Dialogs() {
     >
       <dialog
         style={
-          d === 'manual' || d === 'rehearsal' || d === 'handoff'
+          d === 'manual' || d === 'rehearsal' || d === 'handoff' || d === 'appDraft'
             ? { width: 'min(940px,95vw)' }
             : d === 'music' || d === 'review' || d === 'remote'
               ? { width: 'min(1140px,96vw)' }
@@ -677,6 +679,8 @@ export function Dialogs() {
             <Handoff />
           ) : d === 'access' ? (
             <ConnectApp />
+          ) : d === 'appDraft' ? (
+            <AppDraftReview />
           ) : d === 'importReport' ? (
             <>
               <p>Review the conversion before rehearsal. The original file stays intact.</p>

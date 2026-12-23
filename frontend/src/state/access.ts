@@ -2,9 +2,18 @@ import { create } from 'zustand';
 import { AccessError, answerAccess, type Sharing } from '../core/access';
 import { newId } from '../core/ids';
 import type { Access } from '../platform/backend';
+import {
+  clearDrafts,
+  draftStatus,
+  forgetRecords,
+  previewDraft,
+  proposeDraft,
+  useDrafts,
+  watchDrafts,
+} from './appDrafts';
 import { compiled, toast, useEditor } from './store';
 
-/** What an outside AI app may read right now. Nothing here is saved, so every start of Studio begins off. */
+/** What an outside AI app may read and suggest right now. Nothing here is saved, so every start of Studio begins off. */
 interface AccessState {
   phase: 'off' | 'waiting' | 'asking' | 'connected';
   app: { connection: number; name: string; version: string } | null;
@@ -15,7 +24,7 @@ interface AccessState {
 }
 const closed = { phase: 'off', app: null, reads: 0, last: '' } as const;
 /** Choices cover one connection to one show. They never carry over to the next. */
-const unshared = (): Sharing => ({ names: false, positions: false });
+const unshared = (): Sharing => ({ names: false, positions: false, drafts: false, playback: false });
 export const useAccess = create<AccessState>(() => ({ ...closed, sharing: unshared() }));
 const get = useAccess.getState;
 const set = useAccess.setState;
@@ -23,6 +32,8 @@ const set = useAccess.setState;
 let api: Access | undefined;
 /** The document the current permission covers. Its public name says nothing about the project. */
 let grant: { session: string; document: string } | null = null;
+/** Opens the question or the draft unless a person is doing something else. True when it is showing. */
+let bring: (what: 'asking' | 'draft') => boolean = () => false;
 let selectedPerformers: () => readonly string[] = () => [];
 export const readSelection = (read: () => readonly string[]) => {
   selectedPerformers = read;
@@ -48,6 +59,7 @@ export async function openAccess() {
 export function closeAccess(why?: string) {
   if (get().phase === 'off') return;
   grant = null;
+  clearDrafts();
   set({ ...closed, sharing: unshared() });
   void api?.stop().catch(() => {});
   if (why) toast(why);
@@ -68,7 +80,12 @@ export async function decideAccess(yes: boolean) {
   }
 }
 let declined = 0;
-export const share = (change: Partial<Sharing>) => set((s) => ({ sharing: { ...s.sharing, ...change } }));
+export const share = (change: Partial<Sharing>) =>
+  set((s) => {
+    const sharing = { ...s.sharing, ...change };
+    // A preview only ever plays a suggestion.
+    return { sharing: { ...sharing, playback: sharing.playback && sharing.drafts } };
+  });
 
 function answer(tool: string, args: string) {
   const s = useEditor.getState();
@@ -80,6 +97,15 @@ function answer(tool: string, args: string) {
   } catch {
     throw new AccessError('bad_request', 'Arguments must be an object.');
   }
+  const caller = {
+    document: grant.document,
+    app: get().app!.name,
+    sharing: get().sharing,
+    show: () => bring('draft'),
+  };
+  if (tool === 'studio_propose') return proposeDraft(parsed, caller);
+  if (tool === 'studio_draft_status') return draftStatus(parsed, caller);
+  if (tool === 'studio_preview') return previewDraft(parsed, caller);
   return answerAccess(tool, parsed, get().sharing, {
     document: grant.document,
     revision: s.revision,
@@ -95,15 +121,16 @@ function answer(tool: string, args: string) {
   });
 }
 
-export function startAccessWatch(access: Access | undefined, show: () => void) {
+export function startAccessWatch(access: Access | undefined, show: typeof bring) {
   if (!access) return () => {};
   api = access;
+  bring = show;
   let session = useEditor.getState().sessionId;
   const stops = [
     access.onAsking((app) => {
       if (get().phase !== 'waiting') return;
       set({ phase: 'asking', app, reads: 0, last: '' });
-      show();
+      show('asking');
     }),
     access.onCall(({ connection, call, tool, args }) => {
       if (get().app?.connection !== connection) return;
@@ -111,12 +138,12 @@ export function startAccessWatch(access: Access | undefined, show: () => void) {
         failure = '';
       try {
         result = JSON.stringify(answer(tool, args));
-        set((s) => ({ reads: s.reads + 1, last: words[tool] ?? '' }));
+        if (words[tool]) set((s) => ({ reads: s.reads + 1, last: words[tool]! }));
       } catch (e) {
         failure = JSON.stringify(
           e instanceof AccessError
             ? { code: e.code, message: e.message, next: e.next }
-            : { code: 'failed', message: 'Studio could not read that.' },
+            : { code: 'failed', message: 'Studio could not do that.' },
         );
       }
       void access.reply(call, result, failure).catch(() => {});
@@ -131,12 +158,16 @@ export function startAccessWatch(access: Access | undefined, show: () => void) {
         toast(get().app!.name + ' disconnected');
         set({ sharing: unshared() });
       }
+      if (useDrafts.getState().waiting) toast('Its draft is still waiting for you');
+      forgetRecords();
       set({ phase: 'waiting', app: null, reads: 0, last: '' });
     }),
+    watchDrafts(),
     // Permission covers one show. Another one needs a new decision.
     useEditor.subscribe((s) => {
       if (s.sessionId === session) return;
       session = s.sessionId;
+      clearDrafts();
       if (grant) closeAccess('Another show opened. AI apps can no longer read it.');
       else set({ sharing: unshared() });
     }),
@@ -145,5 +176,6 @@ export function startAccessWatch(access: Access | undefined, show: () => void) {
     stops.forEach((stop) => stop());
     closeAccess();
     api = undefined;
+    bring = () => false;
   };
 }

@@ -17,8 +17,8 @@ import { activeClip, buildFrameContext } from './render';
 import { afterglow, openingShow, starter } from './studio';
 import { tempoMapOf } from './tempo';
 
-const closed: Sharing = { names: false, positions: false };
-const open: Sharing = { names: true, positions: true };
+const closed: Sharing = { names: false, positions: false, drafts: false, playback: false };
+const open: Sharing = { names: true, positions: true, drafts: false, playback: false };
 const snap = (show: Show): AccessSnapshot => ({
   document: 'show_1',
   revision: 4,
@@ -61,7 +61,17 @@ describe('reads for an outside AI app', () => {
   it('offers the topics Studio answers', () => {
     const inspect = tools.find((t) => t.name === 'studio_inspect')!;
     expect(inspect.inputSchema.properties.topic!.enum).toEqual(accessTopics);
-    expect(tools.every((t) => t.annotations.readOnlyHint)).toBe(true);
+    // Nothing is called read-only unless it is, and nothing offers to apply, save or send.
+    expect(tools.filter((t) => t.annotations.readOnlyHint).map((t) => t.name)).toEqual([
+      'studio_overview',
+      'studio_inspect',
+      'studio_check_show',
+      'studio_draft_status',
+    ]);
+    expect(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name)).toEqual([
+      'studio_propose',
+      'studio_preview',
+    ]);
   });
 
   it('briefs Field Lights', () => {
@@ -186,6 +196,15 @@ describe('reads for an outside AI app', () => {
     expect(ask(show, 'studio_inspect', people, open)).not.toHaveProperty('names');
     const args = { ...pin, topic: 'positions', refs: ['set1'] };
     expect(refusal(() => ask(show, 'studio_inspect', args)).next).toMatch(/turn on Positions/);
+  });
+
+  it('says whether the user allows suggestions', () => {
+    const say = (sharing: Sharing) => ask(snap(openingShow()), 'studio_overview', {}, sharing).suggestions;
+    expect(say(closed)).toMatchObject({ allowed: false, previews: false });
+    expect(say(closed).note).toMatch(/turn on Suggest changes/);
+    expect(say({ ...closed, drafts: true })).toMatchObject({ allowed: true, previews: false });
+    expect(say({ ...closed, drafts: true }).note).toMatch(/Only a person can apply/);
+    expect(say({ ...closed, drafts: true, playback: true }).previews).toBe(true);
   });
 
   it('pages through 120 people without losing one', () => {
