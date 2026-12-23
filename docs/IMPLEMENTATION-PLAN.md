@@ -220,6 +220,16 @@ The [AI access page](AI-ACCESS.md#what-5b-does) lists the rules. See [how to ver
 
 **Handoff scope.** A battery estimate needs measured equipment data. A failed prop needs an operator decision. Where evidence is missing, report unknowns and leave the task open. Do not turn every inventory row into a separate external tool.
 
+## TODO · Windows installer and code signing
+
+We’re pursuing a Windows code signing certificate through [SignPath Foundation](https://signpath.org/). Approval is unconfirmed. The [GitHub Actions workflow](../.github/workflows/studio.yml) currently builds and tests the unsigned portable ZIP. The installer and signing integration are planned for a future release.
+
+- [ ] Follow up on the SignPath application and record the outcome.
+- [ ] Add a Windows installer alongside the portable ZIP. Test installation, upgrades and removal on a clean Windows machine.
+- [ ] Extend GitHub Actions to build, test and upload both packages from the same commit and version.
+- [ ] Once approved, integrate SignPath into the release workflow. Sign `PicoLumeStudio.exe` before packaging it in both formats, then sign the installer. Verify both signatures and generate checksums for the final downloads.
+- [ ] Update the [Windows downloads](https://picolume.com/studio/#windows), [code signing policy](https://picolume.com/studio/code-signing/) and [beta checklist](BETA.md) when signed builds are available.
+
 ## Verification and rollback for every release
 
 1. **Code and data.** Run the frontend type check, Vitest, Go tests and vet. Compare current TypeScript fixture data and browser binary digests to the five reviewed fixtures. Verify Go matches. Investigate drift before accepting any new baseline.
