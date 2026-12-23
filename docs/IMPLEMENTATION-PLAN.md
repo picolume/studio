@@ -222,9 +222,9 @@ The [AI access page](AI-ACCESS.md#what-5b-does) lists the rules. See [how to ver
 
 ## TODO · Windows installer and code signing
 
-The [GitHub Actions workflow](../.github/workflows/studio.yml) builds the portable ZIP and [NSIS installer](../build/windows/installer/studio.nsi) from one Wails 2 executable. Both are unsigned. We’re pursuing code signing through [SignPath Foundation](https://signpath.org/). Approval is unconfirmed.
+**Beta 18 is published.** The Windows installer and portable ZIP are unsigned. We’re waiting for [SignPath Foundation](https://signpath.org/) to respond to the code signing application.
 
-### Installer experience
+### Completed in Beta 18
 
 - [x] Use PicoLume icons and install per user without requesting administrator privileges.
 - [x] Create a Start menu shortcut. Offer a desktop shortcut and an Open with entry for `.lum` shows.
@@ -232,15 +232,30 @@ The [GitHub Actions workflow](../.github/workflows/studio.yml) builds the portab
 - [x] Show a privacy summary and [full policy link](https://picolume.com/studio/privacy/) during setup. Read the user’s update preference before scheduling any request.
 - [x] Upgrade in place and retain the previous setup choices.
 - [x] Remove only Studio’s installed files, shortcuts and registrations. Leave user files, settings and the WebView2 profile in place.
-- [ ] Test a fresh install, an upgrade and removal on a clean Windows machine using a standard account. Verify the shortcuts, file association, update preferences and data preservation.
+- [x] Build Studio once in [GitHub Actions](../.github/workflows/studio.yml) and package the same executable in the portable ZIP and [NSIS installer](../build/windows/installer/studio.nsi). Upload both packages with SHA-256 checksums.
+- [x] Pass the [hosted Windows build](https://github.com/picolume/studio/actions/runs/51416098388). The [installer test](../test-installer.ps1) verified silent installation, a simulated upgrade, removal and preservation of a user file.
+- [x] Publish the [Beta 18 prerelease](https://github.com/picolume/studio/releases/tag/v0.3.0-beta.18) and verify all 14 public files against the release kit. The [Windows download page](https://picolume.com/studio/#windows) recommends the installer, offers the portable ZIP and lists both checksums.
 
-### Build, signing and distribution
+### Remaining Windows checks
 
-- [ ] Follow up on the SignPath application and record the outcome.
-- [x] Configure GitHub Actions to build Studio once, test both packages and upload them together with their checksums.
-- [ ] Confirm the first hosted [installer lifecycle test](../test-installer.ps1) and complete the [manual installer checks](BETA.md#installer-checklist) before publishing setup.
-- [ ] After approval, sign `PicoLumeStudio.exe` before packaging. Sign the generated uninstaller before embedding it if the SignPath configuration supports it, then sign the finished installer. Verify the signatures and generate checksums for both final downloads.
-- [ ] On the [Windows download page](https://picolume.com/studio/#windows), recommend the installer and keep the portable ZIP available. Update the [code signing policy](https://picolume.com/studio/code-signing/) and [beta checklist](BETA.md) when signed builds are available.
+- [ ] Run the [interactive installer checks](BETA.md#installer-checklist) on a clean standard Windows account. Include the missing-WebView2 prompt, shortcuts, Open with, update preferences and removal through Windows Settings.
+- [ ] When the next installer is available, upgrade an actual Beta 18 installation. Verify that setup choices, projects, recovery copies and saved effects survive. Record the Windows version and results.
+
+### When SignPath responds
+
+- [ ] Record the decision and any requested follow-up. If more evidence is needed, provide the public release, build history and usage information we can verify.
+
+**If approved**
+
+- [ ] Configure the SignPath project, signing policy, release approver and GitHub Actions integration. Keep signing limited to approved release builds.
+- [ ] Sign `PicoLumeStudio.exe` once and use that signed executable in both packages. Confirm whether SignPath can sign the NSIS uninstaller before embedding it. Sign the finished installer last.
+- [ ] Update the README, [beta checklist](BETA.md) and [release script](../release-local.ps1) so the packaged documentation and `REVISION.txt` describe the signing status accurately.
+- [ ] Verify the publisher and signatures on the installer, extracted and installed executables, and uninstaller if signed. Rerun the package and installer tests, then generate SHA-256 checksums from the final files.
+- [ ] Publish the first signed build as a new release. Update the [code signing policy](https://picolume.com/studio/code-signing/), download page and release notes. Keep Beta 18 identified as unsigned.
+
+**If declined**
+
+- [ ] Continue distributing both unsigned packages through GitHub Releases and picolume.com with SHA-256 checksums and a clear Windows warning. Update the code signing policy to reflect the decision. No paid certificate or Microsoft Store distribution is planned.
 
 ## Verification and rollback for every release
 
