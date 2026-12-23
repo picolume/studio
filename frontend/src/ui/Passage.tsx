@@ -22,6 +22,8 @@ export function usePassage(
   stale = false,
   /** Start at once, for a preview that somebody already allowed. */
   autoPlay = false,
+  /** What plays is not the open show, so its music stays off. */
+  silent = false,
 ) {
   const [{ from, to }, selectRange] = useState(initial);
   const start = Math.round(+from * 1000);
@@ -33,9 +35,9 @@ export function usePassage(
   const editorPlaying = useEditor((s) => s.playing);
   const { status, muted, volume, peaks } = useAudio();
   const offset = audio?.offsetMs ?? 0;
-  const hasMusic = status === 'ready' && peaks && end + offset > 0 && start + offset < peaks.durationMs;
+  const hasMusic = !silent && status === 'ready' && peaks && end + offset > 0 && start + offset < peaks.durationMs;
   let sound = 'Silent preview';
-  if (status === 'loading') sound = 'Loading music…';
+  if (status === 'loading' && !silent) sound = 'Loading music…';
   if (hasMusic) sound = muted || volume === 0 ? 'Silent preview · muted' : 'With music';
 
   function pauseAt(position: number) {
@@ -50,7 +52,7 @@ export function usePassage(
       play(false);
       return;
     }
-    const clock = startClock(ms, { startMs: start, endMs: end, loop });
+    const clock = startClock(ms, { startMs: start, endMs: end, loop }, silent);
     let frame = 0;
     function tick() {
       const pos = clock.now();
@@ -63,7 +65,7 @@ export function usePassage(
       cancelAnimationFrame(frame);
       clock.stop();
     };
-  }, [playing, start, end, loop, status, stale, editorPlaying, valid]);
+  }, [playing, start, end, loop, status, stale, editorPlaying, valid, silent]);
   function toggle() {
     if (!playing) {
       if (editorPlaying) setPlaying(false);

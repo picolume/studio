@@ -1,3 +1,4 @@
+import type { ListedEffect } from './access';
 import { peakRange, type Peaks } from './audio';
 import { compileShow } from './compile';
 import { moveDuration, sortedSets } from './drill';
@@ -7,6 +8,7 @@ import { shapes } from './studio';
 import { routes } from './props';
 import type { Show } from './model';
 import { momentBeat } from './music';
+import { aboutEffect, newest } from './myEffects';
 import { tempoMapOf } from './tempo';
 
 export const studioInstructions = [
@@ -23,7 +25,8 @@ export const studioInstructions = [
     [...shapes, 'Snapshot'].join(', ') +
     '. Snapshot captures positions. Name and duration optional.',
   '{"op":"move","beat":16,"seconds":3} sets duration into an existing formation. Use either counts or seconds. Stay within previous arrival. {"op":"position","beat":16,"performer":"P01","x":32,"y":20} yards x=0..100 y=0..53.33.',
-  '{"op":"marker","beat":8,"name":"Chorus","cue":"B"} optional cue A-D. {"op":"tempo","beat":0,"bpm":120,"meter":4} optional meter. {"op":"extend","length":128} only lengthens a show.',
+  '{"op":"marker","beat":8,"name":"Chorus","cue":"B"} optional cue A-D. {"op":"tempo","beat":0,"bpm":120,"meter":4} optional meter. {"op":"extend","length":128} only lengthens a show. {"op":"shorten","length":64} only shortens it, and keeps what comes after the new end without playing it.',
+  '{"op":"clip","clip":"clipId","start":24,"length":8,"track":"Accent"} moves or resizes a clip and keeps everything it plays. Give only what changes. {"op":"editMarker","marker":"markId","name":"Drop","beat":24} renames or moves a marker and keeps its cue. Give a name, a beat or both.',
   '{"op":"layout","profile":"Standard strip","route":"Wings","parts":[{"name":"Left","leds":82},{"name":"Right","leds":82}]} sums to existing LED count. Route optional: ' +
     Object.keys(routes).join(', '),
   'Only include supported effect controls directly on a step/part: colors #RRGGBB, speed 0.05..5, width 0.05..1, reverse boolean, direction lr/rl/fb/co. Native effects also accept optional animation: ' +
@@ -35,10 +38,33 @@ export const studioInstructions = [
         .map((e) => [e.id, e.kind, e.params, e.description]),
     ),
   'A part may have "later" looks, each starting "at" a time after its clip. You cannot create or edit those. Relight changes only the look the part starts with.',
-  'A clip or part with effect "custom" was designed by hand and only previews in Studio. It blocks export. You cannot create or edit one. Relight replaces it, so say what would be lost.',
-  'Clips can have "layers" over chosen lights and a "blend" from the look before. These are made by hand, only preview in Studio and block export. You cannot create or edit them. Relight keeps them on top.',
+  'A custom effect has its own colors, motion and brightness. It needs receiver firmware 0.4.0 or later, so say so when you use one. {"op":"newEffect","name":"Comet","design":{"color":{"stops":[{"at":0,"color":"#ffffff"},{"at":100,"color":"#0044ff"}],"along":"head"},"motion":{"clock":{"value":4,"unit":"counts"},"head":3,"trail":24,"fade":"slow","tail":0,"rest":0}}} saves one in this show and places nothing. Add "keep":true only if the user wants it in My effects for every show.',
+  'In a design, levels are 0 to 255 and a clock is {"value":4,"unit":"counts"} or "seconds". Leave out a control to get the value in brackets. color: stops (1 to 16, at 0 to 100 rising), along path, height, time or head [path], softness 0 to 100 [100], size in lights or null for the whole path [null], loop [false], clock for one pass or null for still colors [null], backward [false]. along time needs a clock. along head needs motion. motion: null lights everything at once [null], otherwise clock for one trip [4 counts], head lights [1], trail lights [9], fade even, fast or slow [even], peak [255], tail level at the end of the trail [57], rest level of the other lights [12], reverse [false], closed for a loop [false]. brightness: high [255], low [same as high], clock to pulse between them [null].',
+  '{"op":"placeEffect","effect":"Comet","track":"All props","start":8,"length":16,"repeats":1} places a saved effect by its name or id, and replaces what the track had there. length and repeats optional. "savedEffects" lists what is in My effects and in this show. When it is missing and the user wants one, ask them to turn on Saved effects below the chat.',
+  'A lighting step, part or relight can take a design directly: {"length":8,"effect":"custom","design":{...}} or "light":{"effect":"custom","design":{...}}. To change a custom effect in a clip, relight it with its whole "custom" value as the design, its name included, changed only as asked. If the clip has no "custom" settings here, ask the user to select that clip or choose Full show. Say what is lost when you replace one with something else.',
+  '{"op":"newShow","name":"Fall show","performers":24,"sections":3,"bpm":120,"beats":256} starts a new show in place of the open one. Only when the user asks for a new show or project. It must come first. Give beats or seconds. sections 1 to 16. Prop IDs run from 1 in order. Later actions build the new show. Its tracks and groups are both named “Section 1” and up. With 18 performers and one section they are a track and group “All props” and groups “Trio 1” to “Trio 6”. Never use names or ids from the open show there.',
+  'Clips can have "layers" over chosen lights and a "blend" from the look before. These are made by hand and need receiver firmware 0.4.0 or later. You cannot create or edit them. Relight keeps them on top.',
   'A profile’s "dark" lights must stay black. Never light them. Use parts that match those addresses and set them to solid #000000.',
 ].join('\n');
+
+/** Enough settings to reuse and vary, without letting a large collection crowd out the show. */
+const MOST_SETTINGS = 40_000;
+function describeEffects(effects: ListedEffect[]) {
+  let room = MOST_SETTINGS;
+  return effects.map(({ item, mine }) => {
+    const v = newest(item);
+    const custom = 'look' in v ? v.look.custom : undefined;
+    room -= custom ? JSON.stringify(custom).length : 0;
+    return {
+      id: item.id,
+      name: item.name,
+      savedIn: mine ? 'My effects' : 'this show',
+      leds: v.leds,
+      about: aboutEffect(item),
+      design: room > 0 ? custom : undefined,
+    };
+  });
+}
 
 export type ContextScope = 'Overview' | 'Selection' | 'Full show';
 export function describeShow(
@@ -49,6 +75,8 @@ export function describeShow(
   clipIds: string[],
   selected: string[],
   peaks: Peaks | null,
+  /** Only when the person chose to share them. */
+  effects?: ListedEffect[],
 ) {
   const full = scope === 'Full show';
   const focused = scope === 'Selection';
@@ -123,12 +151,14 @@ export function describeShow(
             start: c.start,
             length: c.length,
             effect: c.effect,
+            customName: c.custom?.name,
             params: c.params,
             layers: c.layers?.length,
             blend: c.blend?.kind,
           },
     ),
     sequences: show.sequences?.map((s) => (full ? s : { name: s.name, id: s.id })),
+    savedEffects: effects && describeEffects(effects),
     marks: focused ? undefined : show.marks,
     // What people wrote about a phrase stays in the project.
     phrases: focused

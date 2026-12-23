@@ -21,7 +21,7 @@ export const lookInstructions = [
         .filter((e) => e.kind === 'native')
         .map((e) => [e.id, e.params, e.description]),
     ),
-  '"custom" only previews in Studio and blocks export, so say that in the message. It has separate color, motion and brightness: ' +
+  '"custom" needs receiver firmware 0.4.0 or later, so say that in the message. It has separate color, motion and brightness: ' +
     JSON.stringify({
       color: {
         stops: [

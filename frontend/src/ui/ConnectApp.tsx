@@ -132,7 +132,8 @@ export function ConnectApp() {
             </h3>
             <p>
               The app chose that name itself. Allow it only if you just asked it about “{name || 'Untitled'}”. It
-              keeps access until you disconnect it, open another show or close Studio.
+              keeps access until you disconnect it, open another show or close Studio. A new show that it suggests
+              and you open stays connected.
             </p>
           </div>
         ) : (
@@ -159,12 +160,12 @@ export function ConnectApp() {
         <h4>What it can read</h4>
         <p>
           Lengths, cue times, effects and colors, who is in which group by number, prop IDs, light counts and the
-          show check.
+          show check. Also the settings of effects in My effects, so it can reuse them.
         </p>
         <Choice
           kind="names"
           title="Names"
-          about="The show, performers, sections, groups, tracks, props, marks and phrases."
+          about="The show, performers, sections, groups, tracks, props, marks, phrases and saved effects."
         />
         <Choice kind="positions" title="Positions" about="Where each performer stands and how far they move." />
         <p>
@@ -177,7 +178,7 @@ export function ConnectApp() {
         <Choice
           kind="drafts"
           title="Suggest changes"
-          about="You see each change before anything happens. Only you can apply it, and one Undo takes it back."
+          about="You see each change before anything happens, and only you can apply it. One Undo takes back a change to this show. It can also suggest a new show."
         />
         <Choice
           kind="playback"

@@ -115,6 +115,17 @@ dialog.aiReview[open] {
   margin: 0 0 9px;
   font-size: 11.5px;
 }
+.aiShare {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 9px;
+  font-size: 12px;
+}
+.aiShare input {
+  width: auto;
+  margin: 0;
+}
 .aiComposer textarea {
   resize: none;
   height: 76px;

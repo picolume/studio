@@ -76,6 +76,117 @@ async function checkEffects({ effects }: ReturnType<typeof getBackend>) {
   if (readEffects(await effects.read())[0]?.name !== 'Check') throw Error('My effects did not come back');
 }
 
+// Everything an app once had to click through Studio for, sent the way an AI app sends it.
+async function checkAbilities(
+  read: (name: string, args?: object) => Promise<any>,
+  wait: (what: string, ready: () => unknown) => Promise<void>,
+  button: (name: string) => HTMLButtonElement | undefined,
+) {
+  const must = (ok: unknown, what: string) => {
+    if (!ok) throw Error('An AI app could not ' + what);
+  };
+  const pin = async () => {
+    const { document, revision } = await read('studio_overview');
+    return { document, revision };
+  };
+  const inspect = async (topic: string) => (await read('studio_inspect', { ...(await pin()), topic })).items;
+  let n = 0;
+  const propose = async (actions: object[], label: string) => {
+    const r = await read('studio_propose', { ...(await pin()), request: 'ability-' + ++n, actions });
+    if (r.error) throw Error('AI draft refused: ' + r.error.message);
+    await wait('Studio did not show ' + label, () => button(label));
+    button(label)!.click();
+    await wait('AI draft did not apply', () => !document.querySelector('.appDraft'));
+    const status = await read('studio_draft_status', { draft: r.draft });
+    must(status.status === 'applied', 'see that its draft was applied');
+    return { ...r, now: status };
+  };
+  const show = () => useEditor.getState().show;
+  const before = show();
+  const at = before.clips.findIndex((c) => c.length > 2 && c.start + c.length <= 48);
+  const old = before.clips[at]!;
+  const mark = before.marks.findIndex((m) => m.id === before.cues.B);
+  const design = {
+    color: {
+      stops: [
+        { at: 0, color: '#FFFFFF' },
+        { at: 100, color: '#0044FF' },
+      ],
+      along: 'head',
+    },
+    motion: { clock: { value: 2, unit: 'counts' }, head: 3, trail: 20, tail: 0, rest: 0 },
+    brightness: { high: 200 },
+  };
+  await propose(
+    [
+      { op: 'newEffect', name: 'Comet', keep: true, design },
+      { op: 'clip', clip: 'clip' + (at + 1), start: old.start + 1, length: old.length - 1 },
+      { op: 'editMarker', marker: 'mark' + (mark + 1), name: 'Turn', beat: before.marks[mark]!.beat + 1 },
+      { op: 'shorten', length: 56 },
+    ],
+    'Apply changes',
+  );
+  const { start, length, ...rest } = show().clips[at]!;
+  const { start: _, length: __, ...same } = old;
+  must(start === old.start + 1 && length === old.length - 1, 'move and resize a clip');
+  must(JSON.stringify(rest) === JSON.stringify(same), 'keep what a moved clip plays');
+  must(show().lengthBeats === 56, 'shorten the show');
+  const turn = show().marks.find((m) => m.id === show().cues.B)!;
+  must(turn.label === 'Turn' && turn.beat === before.marks[mark]!.beat + 1, 'edit a marker and keep its cue');
+
+  share({ names: true });
+  let comet: { ref: string } | undefined;
+  for (let i = 0; i < 50 && !comet; i++) {
+    comet = (await inspect('myEffects')).find(
+      (e: { name: string; savedIn: string }) => e.name === 'Comet' && e.savedIn.startsWith('My effects'),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  must(comet, 'find an effect in My effects');
+  must(
+    readEffects(await getBackend().effects.read()).some((e) => e.name === 'Comet'),
+    'keep an effect on the computer',
+  );
+  await propose(
+    [{ op: 'placeEffect', effect: comet!.ref, track: 'track1', start: 4, length: 6 }],
+    'Apply changes',
+  );
+  const [placed] = await inspect('customEffects');
+  must(
+    placed?.startBeat === 4 &&
+      placed.lengthBeats === 6 &&
+      placed.designs[0].design.motion.trail === 20 &&
+      placed.designs[0].savedEffect === comet!.ref,
+    'place a saved effect and read it back',
+  );
+  must((await read('studio_check_show', await pin())).canExport, 'place an effect that exports');
+
+  const first = await pin();
+  const opened = await propose(
+    [
+      { op: 'newShow', name: 'Made by an app', performers: 24, sections: 3, bpm: 100, seconds: 60 },
+      { op: 'placeEffect', effect: comet!.ref, track: 'track2', start: 0 },
+    ],
+    'Open without saving',
+  );
+  const made = await read('studio_overview');
+  must(
+    made.document === opened.now.document && made.document !== first.document && made.unsavedChanges,
+    'go on with the show it started',
+  );
+  must(
+    made.lengthBeats === 100 &&
+      made.counts.performers === 24 &&
+      made.counts.tracks === 3 &&
+      made.counts.clips === 1,
+    'start a show',
+  );
+  must(
+    show().performers.every((p, i) => p.propId === i + 1),
+    'number the props of a new show',
+  );
+}
+
 // Runs the helper from the same executable and reads the open show through it.
 async function checkAccess(probe: Probe) {
   let id = 0;
@@ -149,6 +260,7 @@ async function checkAccess(probe: Probe) {
   undo();
   if (JSON.stringify(useEditor.getState().show) !== JSON.stringify(original))
     throw Error('Undo did not take back the AI draft');
+  await checkAbilities(read, wait, button);
 
   loadDocument(lightCheck(), null, 'sample');
   const gone = [(await read('studio_overview')).error?.code, (await read('studio_overview')).error?.code];

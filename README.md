@@ -20,9 +20,9 @@ Open **AI** beside Undo and choose how to use it. **Chat in Studio** needs an AP
 
 Choose OpenAI, Anthropic, Google or Meta Model API. Enter a model ID from your provider’s current model list and the matching API key. Choose **Save key**, then **Test connection** and **Enable AI**. For Ollama, run a local model on port 11434 and enter its installed model ID. AI starts off and is unavailable in Studio Online.
 
-Try “Give the next 16 counts a blue chase and a gold finish, then save it as Ocean.” Review the effects and overlap notices, play the preview, ask for a revision, or discard it. **Apply changes** makes one undoable edit. The assistant can also propose formations and movement times, exact performer positions, groups and tracks, prop layouts, animation keyframes, tempo changes, show extensions and rehearsal cues. It cannot operate receivers or save files.
+Try “Give the next 16 counts a blue chase and a gold finish, then save it as Ocean.” Review the effects and overlap notices, play the preview, ask for a revision, or discard it. **Apply changes** makes one undoable edit. The assistant can also propose formations and movement times, exact performer positions, groups and tracks, prop layouts, animation keyframes, tempo changes, a longer or shorter show, moved or resized clips, custom effects and rehearsal cues. Ask for a new show to get one with performers, sections and prop IDs in place. Opening it closes the current show and cannot be undone, so Studio offers to save first. The assistant cannot operate receivers or save files.
 
-**Send** shares your prompt, recent conversation, pending draft and the chosen show context with the selected provider. Overview includes roster labels, lighting, movement summaries and music peaks. Selection narrows clips and performers while retaining track, profile and timing information. Full show adds positions, wiring paths and sequence details. Audio files stay on the PC. Change context or use **Clear** for a fresh conversation.
+**Send** shares your prompt, recent conversation, pending draft and the chosen show context with the selected provider. Overview includes roster labels, lighting, movement summaries and music peaks. Selection narrows clips and performers while retaining track, profile and timing information. Full show adds positions, wiring paths and sequence details. Tick **Saved effects** to share the names and settings of effects in My effects and this show, so the assistant can place them. Audio files stay on the PC. Change context or use **Clear** for a fresh conversation.
 
 Cloud requests including connection tests may incur charges. Enter optional USD rates per million tokens for an estimate based on reported usage. Keys are stored in Windows Credential Manager. **Disable assistant** leaves saved keys available for later. Choose **Remove key** for each provider to delete its local credential.
 
@@ -32,7 +32,7 @@ Cloud requests including connection tests may incur charges. Enter optional USD 
 
 Access is off until you turn it on, and Studio asks before it answers. Names and positions stay private unless you turn them on. Your AI app may send what it reads to its own provider. Opening another show ends the connection. See [what is shared](docs/AI-ACCESS.md#what-5a-does).
 
-Turn on **Suggest changes** if the app may draft edits. Each draft opens in Studio with a list of changes and a comparison. Nothing changes until you choose **Apply changes**, and one Undo takes it back. The app cannot apply, save, export or upload anything. See [how suggestions work](docs/AI-ACCESS.md#what-5b-does).
+Turn on **Suggest changes** if the app may draft edits. It can edit lighting, clips, markers, drill and length, make custom effects, reuse the ones in My effects and start a new show. Each draft opens in Studio with a list of changes and a comparison. Nothing changes until you choose **Apply changes**, and one Undo takes it back. Opening a new show cannot be undone, so Studio offers to save the open one first. The app cannot apply, save, export or upload anything. See [how suggestions work](docs/AI-ACCESS.md#what-5b-does).
 
 ## Start with 18 props
 

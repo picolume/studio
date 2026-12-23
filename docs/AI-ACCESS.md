@@ -1,6 +1,6 @@
 # Opening PicoLume Studio to AI assistants
 
-**5A and 5B are built.** An AI app on the same computer can read the open show through `studio_overview`, `studio_inspect` and `studio_check_show`. With a second permission it can suggest a change through `studio_propose`, follow it with `studio_draft_status` and play it with `studio_preview`. Access is off until somebody turns it on, and only a person in Studio can apply a change. The choices are listed under [What 5A does](#what-5a-does) and [What 5B does](#what-5b-does). OpenAI's Codex has read the Field Lights sample. No commercial AI app has suggested a change yet, and no volunteer has tried either part.
+**5A and 5B are built.** An AI app on the same computer can read the open show through `studio_overview`, `studio_inspect` and `studio_check_show`. With a second permission it can suggest a change through `studio_propose`, follow it with `studio_draft_status` and play it with `studio_preview`. Access is off until somebody turns it on, and only a person in Studio can apply a change. The choices are listed under [What 5A does](#what-5a-does) and [What 5B does](#what-5b-does). OpenAI's Codex has read the Field Lights sample. Codex has also suggested changes, and what it could not do then has been added. No volunteer has tried either part.
 
 **Planning status** — The rest of this document describes a candidate external interface. Use the [architecture review](ARCHITECTURE-REVIEW.md) and [implementation plan](IMPLEMENTATION-PLAN.md) for the recommended delivery order. The milestones below describe the external connection within that plan. The [four inventories](DISCOVERY.md) track the broader scope.
 
@@ -54,11 +54,11 @@ Label these as team instructions or preferences only when a volunteer has suppli
 | How does an app reach Studio? | The app launches `PicoLumeStudio.exe --ai-helper`, which speaks MCP over stdin and stdout. The helper opens a named pipe that only the same Windows account can use, on the same computer, and checks who made the pipe. Nothing listens on a network port. |
 | Which show? | One Studio window at a time can be open to apps, and one app at a time can connect. A second window or app is told so. |
 | Who agrees? | The first read makes Studio ask. The app's name comes from the app, and Studio says so. Studio shows the title an app gives for people when there is one. A person has two minutes to choose **Allow**. A refusal turns access off. |
-| When does it end? | On Disconnect, when another show opens, when Studio closes, or when the app closes. The next connection asks again. Nothing is remembered between runs. |
-| What is shared? | Times, counts, effects, colors, group membership by number, prop IDs, light counts and the show check. **Names** and **Positions** are separate choices, off at first, and take effect on the next read. Every choice turns off again when the app leaves, access ends or another show opens. While one is off, the answers tell the app that the user can turn it on. |
+| When does it end? | On Disconnect, when another show opens, when Studio closes, or when the app closes. A new show that the connected app suggested and a person opened is the exception. It holds nothing the app did not write, so the app stays connected to it under a new document. The next connection asks again. Nothing is remembered between runs. |
+| What is shared? | Times, counts, effects, colors, group membership by number, prop IDs, light counts and the show check. **Names** and **Positions** are separate choices, off at first, and take effect on the next read. The settings of effects saved in My effects or in this show are included, so the app can reuse them. Their names need **Names**. Every choice turns off again when the app leaves, access ends or another show opens. While one is off, the answers tell the app that the user can turn it on. |
 | What is never shared? | Phrase descriptions, notes, field notes, saved look notes, the recording and its file name, paths, other projects and AI keys. |
-| How are items named? | clip3 or person12, by order in that revision. Saved IDs can come from an import and contain names, so they are never sent. |
-| What about long lists? | 50 items a page with the full count on every page. A cursor only continues the same question, revision and sharing choices. |
+| How are items named? | clip3 or person12, by order in that revision. Saved IDs can come from an import and contain names, so they are never sent. Saved effects are effect1 and so on, and keep that ref for the whole connection, because My effects can change without a new revision. |
+| What about long lists? | Up to 50 items a page, fewer when they are large, with the full count on every page. A cursor only continues the same question, revision and sharing choices. |
 | What if the show changes? | Every read after the overview gives a document and revision. An old one is refused with `stale_revision`. |
 | Limits | Requests up to 256 KB, 120 a minute, 10 seconds for Studio to answer. |
 
@@ -66,18 +66,22 @@ Both protocol styles work. Newer clients send a version with every request (2026
 
 An app that is already running under the same Windows account could also read saved files directly. The permission protects against sharing by accident. It does not protect against harmful software on the computer.
 
-[The answers](../frontend/src/core/access.ts) build every field from a list, so new parts of a show stay private until somebody adds them. [The test](../frontend/src/core/access.test.ts) puts private words in every text field and ID of the 2026 show, reads every topic and page, and looks for them in answers and refusals. The [link and helper](../internal/access) have their own tests. The desktop `--self-test` launches the real helper and goes through asking, an unsaved cue edit, an old revision and opening another show.
+[The answers](../frontend/src/core/access.ts) build every field from a list, so new parts of a show stay private until somebody adds them. [The test](../frontend/src/core/access.test.ts) puts private words in every text field and ID of the 2026 show, reads every topic and page, and looks for them in answers and refusals. The [link and helper](../internal/access) have their own tests. The desktop `--self-test` launches the real helper and goes through asking, an unsaved cue edit, an old revision, every way to edit, make and place that an app once had to click through Studio for, and opening another show.
 
 ## What 5B does
 
 | Question | Choice |
 |---|---|
 | Who allows it? | **Suggest changes** and **Play previews** are separate choices, off at first. They end with the connection, like Names. |
-| What can an app suggest? | The [12 operations](#reuse-existing-code) of the built-in assistant, up to 96 in one draft. All of them succeed or none do. |
-| How does it name things? | By refs from the same revision, such as track1 or clip5. A new group, track or sequence goes by the name the draft gave it. Names and saved IDs are refused in the same words whether or not they exist, so guessing reveals nothing. |
+| What can an app suggest? | The operations of the [shared planner](#reuse-existing-code), and a whole new show. Up to 96 in one draft. All of them succeed or none do. |
+| How does it name things? | By refs from the same revision, such as track1 or clip5. A new group, track, sequence or effect goes by the name the draft gave it. Names and saved IDs are refused in the same words whether or not they exist, so guessing reveals nothing. |
 | What if a new name is taken? | Studio adds a number. The person sees it in the list. The app is only told while Names is on. |
 | What comes back? | Which clips change, go or get covered, how many performers that reaches, cue times, limits and new problems, before and after. The list in words needs Names. |
 | Who decides? | A person, in **Draft from an AI app**. The app has no tool to apply, save, export or upload. |
+| Can it change a clip or a marker that is there? | Yes. `clip` moves, resizes or changes the track of one clip and keeps everything it plays. `editMarker` renames or moves a marker and keeps its cue. Overlaps are allowed, as when somebody drags a clip, and are reported. |
+| Can it shorten a show? | Yes, with `shorten`. Nothing is deleted. Whatever comes after the new end stays in the project and does not play. The list and the answer count it. |
+| Can it use custom effects? | Yes. Topic `customEffects` gives every control of the ones on the timeline and `myEffects` lists the saved ones. `newEffect` makes one, `placeEffect` places one, and a lighting step, part or `relight` can take a design directly. With `keep`, a new effect also joins My effects on this computer when somebody applies the draft. Undo does not take it out of there, and the list says so. |
+| Can it start a show? | Yes, with `newShow` as the first action. Later actions build on it in the same draft. The review names the show that would close, says that undo cannot bring it back, and offers to save it when it has unsaved changes. |
 | What if somebody is busy? | The draft opens by itself only when no other window is open and the show is not playing. Otherwise a message appears and the top bar keeps an orange button. |
 | What ends the wait? | Apply, Decline, a revision, any edit to the show, Disconnect or another show. The app reads pending, applied, declined, superseded or expired. |
 | What about a lost answer? | The same request ID with the same content returns the same draft, even after it was applied. Different content is refused with `request_reused`. |
@@ -124,11 +128,13 @@ For the first release, bundle a helper with Studio so volunteers need no develop
 | [Local reviews](../frontend/src/state/review.ts) and [editor store](../frontend/src/state/store.ts) | Both dialogs commit a frozen candidate after checking the session, revision, scope, active draft and pending edits. Extend the permitted fields and tests before allowing changes to performers or audio. |
 | [Desktop adapter](../frontend/src/platform/backend.ts) and [Go app](../main.go) | Add a narrow request channel with request IDs, cancellation and timeouts. Route reads to the live editor. Never forward arbitrary Wails method names, script, file paths or state patches. |
 
-The current planner supports **12 operations**. Keep these as ordered actions inside one draft so related changes succeed or fail together.
+The current planner supports **17 operations**. A draft can also start with `newShow`, which [newShow.ts](../frontend/src/core/newShow.ts) handles. The built-in assistant and outside apps can use all of them. The built-in assistant sees saved effects only when the person ticks **Saved effects**. Keep these as ordered actions inside one draft so related changes succeed or fail together.
 
 | Task | Existing operations | Important limits |
 |---|---|---|
 | Target performers | `group`, `track` | Create a group and a top-priority track. Existing membership and track order need new actions. |
+| Edit what is there | `clip`, `editMarker`, `shorten` | Moves, resizes or renames without changing what plays. Nothing past a new end is deleted. |
+| Custom effects | `newEffect`, `placeEffect` | Makes one from a full design, or places a saved one fitted to the track's props. |
 | Design lighting | `lighting`, `place`, `relight` | Place steps, optionally save a template, repeat one or replace a clip's controls. Respect locks. A replacement can split an existing clip. |
 | Design drill | `formation`, `position`, `move` | Set positions in yards and duration in counts or seconds. A new formation can shorten the following move. |
 | Time the show | `tempo`, `marker`, `extend` | Set BPM and meter, name a mark and assign a cue, or increase length. Show cue reassignment explicitly. |

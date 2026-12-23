@@ -187,11 +187,12 @@ export interface PlaybackRange {
  * Starts playback at a show time. Uses the audio clock when music is loaded,
  * otherwise the performance clock. An optional excerpt is in show time.
  */
-export function startClock(showMs: number, range?: PlaybackRange): Clock {
+/** Silent keeps time without the loaded music, for a show that the music does not belong to. */
+export function startClock(showMs: number, range?: PlaybackRange, silent = false): Clock {
   if (range && !(range.startMs <= showMs && showMs < range.endMs))
     throw Error('Start playback inside the selected interval.');
   const offsetMs = useEditor.getState().show.audio?.offsetMs ?? 0;
-  const music = useAudio.getState().status === 'ready' ? buffer : null;
+  const music = !silent && useAudio.getState().status === 'ready' ? buffer : null;
   const c = music ? context() : null;
   const time = () => (c ? c.currentTime * 1000 : performance.now());
   if (c) {

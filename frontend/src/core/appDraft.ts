@@ -1,8 +1,10 @@
-import { AccessError, plainIssues, refs, round, some, type Sharing } from './access';
+import { AccessError, plainIssues, refs, round, some, type ListedEffect, type Sharing } from './access';
 import { compileShow, exportReadiness } from './compile';
 import type { Clip, Id, Show } from './model';
-import { PlanError, planProposal, type Proposal } from './proposals';
+import { pastEnd, PlanError, planProposal, type Proposal } from './proposals';
 import { sortedSets } from './drill';
+import { planNewShow, startsShow } from './newShow';
+import { tempoMapOf } from './tempo';
 
 /**
  * Plans a draft from an AI app outside Studio. The app names things as studio_inspect
@@ -38,25 +40,39 @@ export function parseDraft(raw: Record<string, unknown>): DraftRequest {
   return { request, replaces, explanation: explanation && plainText(explanation), actions };
 }
 
-type Kind = 'track' | 'clip' | 'group' | 'person' | 'prop';
-const looksLikeRef = /^(track|clip|group|person|prop|set|mark|tempo|phrase|moment|sequence)\d+$/i;
+const kinds = ['track', 'clip', 'group', 'person', 'prop', 'mark', 'effect'] as const;
+type Kind = (typeof kinds)[number];
+const looksLikeRef = /^(track|clip|group|person|prop|set|mark|tempo|phrase|moment|sequence|effect)\d+$/i;
 const same = (name: string) => name.trim().toLowerCase();
 const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 
+/** Cleans the names inside a custom effect the way every other name from an app is cleaned. */
+const cleaned = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(cleaned)
+    : isObject(value)
+      ? Object.fromEntries(
+          Object.entries(value).map(([k, v]) => [
+            k,
+            k === 'name' && typeof v === 'string' ? plainText(v) : cleaned(v),
+          ]),
+        )
+      : value;
+const cleanLight = (value: unknown) =>
+  isObject(value) && isObject(value.design) ? { ...value, design: cleaned(value.design) } : value;
+
 /** Turns the app's refs into saved IDs. Anything malformed is left for the planner to refuse. */
-function translate(show: Show, actions: unknown[], sharing: Sharing): unknown[] {
-  const known = refs(show);
+function translate(show: Show, actions: unknown[], sharing: Sharing, effects: ListedEffect[]): unknown[] {
+  const known = { ...refs(show), effect: new Map(effects.map(({ ref, item }) => [item.id, ref])) };
   const ids = Object.fromEntries(
-    (['track', 'clip', 'group', 'person', 'prop'] as const).map((kind) => [
-      kind,
-      new Map([...known[kind]].map(([id, ref]) => [ref, id])),
-    ]),
+    kinds.map((kind) => [kind, new Map([...known[kind]].map(([id, ref]) => [ref, id]))]),
   ) as Record<Kind, Map<string, Id>>;
   // What this draft has made so far, and who it lights.
   const made = {
     group: new Map<string, { name: string; people: Id[] }>(),
     track: new Map<string, { name: string; people: Id[] }>(),
     sequence: new Map<string, { name: string; people: Id[] }>(),
+    effect: new Map<string, { name: string; people: Id[] }>(),
   };
   const people = (group: string): Id[] =>
     show.groups.find((g) => g.id === group)?.performerIds ?? made.group.get(same(group))?.people ?? [];
@@ -65,17 +81,27 @@ function translate(show: Show, actions: unknown[], sharing: Sharing): unknown[] 
     if (typeof value !== 'string') return value;
     const id = ids[kind].get(value);
     if (id !== undefined) return id;
-    const fresh = kind === 'group' || kind === 'track' ? made[kind].get(same(value)) : undefined;
+    const fresh = kind in made ? made[kind as keyof typeof made].get(same(value)) : undefined;
     if (fresh) return fresh.name;
     throw new AccessError(
       'unknown_ref',
       'Action ' +
         (at + 1) +
-        ' needs a ' +
+        (kind === 'effect' ? ' needs an ' : ' needs a ') +
         kind +
         ' ref from this revision' +
         (kind in made ? ', or the name of one made earlier in the draft.' : '.'),
-      'Inspect the show to find it. Names and saved IDs do not work here.',
+      'Inspect ' +
+        {
+          track: 'tracks',
+          clip: 'clips',
+          group: 'groups',
+          person: 'performers',
+          prop: 'props',
+          mark: 'timing',
+          effect: 'myEffects',
+        }[kind] +
+        ' to find it. Names and saved IDs do not work here.',
     );
   };
   /** Keeps a new name apart from every other, without telling the app that it was taken. */
@@ -87,7 +113,11 @@ function translate(show: Show, actions: unknown[], sharing: Sharing): unknown[] 
       throw bad('Action ' + (at + 1) + ' needs a name that does not look like a ref.');
     if (made[kind].has(same(wanted))) throw bad('Action ' + (at + 1) + ' repeats a name from this draft.');
     const existing: { id: string; name: string }[] =
-      kind === 'group' ? show.groups : kind === 'track' ? show.tracks : (show.sequences ?? []);
+      kind === 'group'
+        ? show.groups
+        : kind === 'track'
+          ? show.tracks
+          : ((kind === 'effect' ? show.library : show.sequences) ?? []);
     const taken = new Set([
       ...existing.flatMap((x) => [same(x.id), same(x.name)]),
       ...[...made[kind].values()].map((x) => same(x.name)),
@@ -98,8 +128,9 @@ function translate(show: Show, actions: unknown[], sharing: Sharing): unknown[] 
     return name;
   };
   /** Parts without a name take the ones of the prop they fit, so the app need not know them. */
-  const named = (steps: unknown, lit: Id[]) => {
-    if (!Array.isArray(steps)) return steps;
+  const named = (given: unknown, lit: Id[]) => {
+    if (!Array.isArray(given)) return given;
+    const steps = given.map(cleanLight);
     const props = show.profiles.filter((p) =>
       show.performers.some((x) => x.profileId === p.id && lit.includes(x.id)),
     );
@@ -114,7 +145,9 @@ function translate(show: Show, actions: unknown[], sharing: Sharing): unknown[] 
       return {
         ...s,
         parts: parts.map((p, i) =>
-          isObject(p) && p.name === undefined ? { ...p, name: fits?.[i]!.name ?? 'Part ' + (i + 1) } : p,
+          isObject(p) && p.name === undefined
+            ? { ...(cleanLight(p) as object), name: fits?.[i]!.name ?? 'Part ' + (i + 1) }
+            : cleanLight(p),
         ),
       };
     });
@@ -148,10 +181,34 @@ function translate(show: Show, actions: unknown[], sharing: Sharing): unknown[] 
         }
         break;
       }
+      case 'newShow':
+        throw bad('newShow must be the first action.');
+      case 'clip':
+        out.clip = lookup('clip', a.clip, at);
+        if (a.track !== undefined) out.track = lookup('track', a.track, at);
+        break;
+      case 'editMarker':
+        out.marker = lookup('mark', a.marker, at);
+        if (typeof a.name === 'string') out.name = plainText(a.name);
+        break;
+      case 'newEffect':
+        out.design = cleaned(a.design);
+        out.name = create('effect', a.name, [], at);
+        break;
+      case 'placeEffect':
+        out.effect = lookup('effect', a.effect, at);
+        out.track = lookup('track', a.track, at);
+        break;
       case 'relight': {
         out.clip = lookup('clip', a.clip, at);
-        if (a.part === undefined) break;
         const clip = show.clips.find((c) => c.id === out.clip);
+        out.light = cleanLight(a.light);
+        const custom = isObject(out.light) && isObject(out.light.design) ? out.light.design : undefined;
+        if (a.part === undefined) {
+          // The app may not know the name it is about to replace, so a new design keeps it.
+          if (custom && custom.name === undefined && clip?.custom) custom.name = clip.custom.name;
+          break;
+        }
         const part = typeof a.part === 'number' ? clip?.segments?.[a.part - 1] : undefined;
         if (!part)
           throw new AccessError(
@@ -160,6 +217,7 @@ function translate(show: Show, actions: unknown[], sharing: Sharing): unknown[] 
             'Inspect clips to see its parts in order.',
           );
         out.part = part.name;
+        if (custom && custom.name === undefined && part.custom) custom.name = part.custom.name;
         break;
       }
       case 'group': {
@@ -196,10 +254,33 @@ function translate(show: Show, actions: unknown[], sharing: Sharing): unknown[] 
   });
 }
 
-export function planAppDraft(show: Show, actions: unknown[], sharing: Sharing): Proposal {
-  const translated = translate(show, actions, sharing);
+export function planAppDraft(
+  open: Show,
+  actions: unknown[],
+  sharing: Sharing,
+  effects: ListedEffect[] = [],
+): Proposal {
+  if (!startsShow(actions)) return plan(open, actions, sharing, effects);
+  const [first, ...rest] = actions;
+  // Effects saved in the open show stay behind with it.
+  const mine = effects.filter((e) => e.mine);
   try {
-    return planProposal(show, translated);
+    return planNewShow([cleaned(first), ...rest], (show, later) => plan(show, later, sharing, mine));
+  } catch (e) {
+    // Nothing in a new show is private from the app that wrote it.
+    throw e instanceof PlanError ? new AccessError(e.code, e.message) : e;
+  }
+}
+
+function plan(show: Show, actions: unknown[], sharing: Sharing, effects: ListedEffect[]): Proposal {
+  const translated = translate(show, actions, sharing, effects);
+  try {
+    return planProposal(
+      show,
+      translated,
+      undefined,
+      effects.map((e) => e.item),
+    );
   } catch (e) {
     if (!(e instanceof PlanError)) throw e;
     const words = sharing.names ? e.message : (e.plain ?? plainIssues[e.check ?? '']);
@@ -213,6 +294,49 @@ export function planAppDraft(show: Show, actions: unknown[], sharing: Sharing): 
       next[e.code] ?? 'Nothing was drafted. Correct it and use the same request again.',
     );
   }
+}
+
+export const describeAppDraft = (base: Show, proposal: Proposal, sharing: Sharing) =>
+  proposal.newShow ? describeNewShow(proposal, sharing) : describeDraft(base, proposal, sharing);
+
+/** What a new show would hold. The open one is not described, because none of it carries over. */
+function describeNewShow({ show, readiness, changes, keeps }: Proposal, sharing: Sharing) {
+  const r = refs(show);
+  const { wire } = compileShow(show);
+  return {
+    newShow: true,
+    note: 'Applying this closes the open show, which cannot be undone. A person decides whether to save it first.',
+    ...(sharing.names ? { changes } : {}),
+    performers: show.performers.length,
+    propIds: { first: 1, last: show.performers.length },
+    sections: show.sections.length,
+    // Later actions in a draft that starts a show can use these refs.
+    tracks: show.tracks.map((t) => ({
+      ref: r.track.get(t.id),
+      group: r.group.get(t.groupId),
+      performers: show.groups.find((g) => g.id === t.groupId)?.performerIds.length ?? 0,
+    })),
+    groups: show.groups.length,
+    clips: show.clips.length,
+    newEffects: show.library?.length ?? 0,
+    keptInMyEffects: keeps.length,
+    lengthBeats: show.lengthBeats,
+    durationMs: Math.round(tempoMapOf(show.tempo).beatToMs(show.lengthBeats)),
+    cueTimesMs: wire.cues,
+    limits: {
+      events: { used: readiness.events, most: readiness.maxEvents },
+      keyframes: { used: readiness.keys, most: readiness.maxKeys },
+      bytes: readiness.bytes,
+    },
+    canExport: readiness.canExport,
+    issues: some(
+      readiness.issues.map((d) => ({
+        severity: d.severity,
+        code: d.code,
+        message: sharing.names ? d.message : (plainIssues[d.code] ?? 'Open Export in Studio to read this.'),
+      })),
+    ),
+  };
 }
 
 /** What a draft would do, from comparing both shows. No text from the project unless names are shared. */
@@ -250,6 +374,9 @@ export function describeDraft(base: Show, proposal: Proposal, sharing: Sharing) 
   const problems = new Set(was.issues.map((d) => text(d)));
   const sets = (show: Show) => sortedSets(show.drill).map((s) => text(s));
   const drill = new Set(sets(base));
+  const marks = new Map(next.marks.map((m) => [m.id, m]));
+  const library = (show: Show) => (show.library ?? []).length;
+  const { cut: _, ...late } = pastEnd(next);
   return {
     ...(sharing.names ? { changes: proposal.changes } : {}),
     lighting: {
@@ -262,12 +389,15 @@ export function describeDraft(base: Show, proposal: Proposal, sharing: Sharing) 
     newTracks: next.tracks.length - base.tracks.length,
     newGroups: next.groups.length - base.groups.length,
     newSequences: (next.sequences?.length ?? 0) - (base.sequences?.length ?? 0),
+    newEffects: library(next) - library(base),
+    keptInMyEffects: proposal.keeps.length,
     drillSetsAddedOrChanged: sets(next).filter((s) => !drill.has(s)).length,
     propsChanged: next.profiles.filter((p, i) => text(p) !== text(base.profiles[i])).length,
     marksOrCuesChanged: text([base.marks, base.cues]) !== text([next.marks, next.cues]),
+    changedMarks: some(base.marks.filter((m) => text(marks.get(m.id)) !== text(m)).map((m) => r.mark.get(m.id)!)),
     tempoChanged: text(base.tempo) !== text(next.tempo),
     ...(base.lengthBeats !== next.lengthBeats
-      ? { lengthBeats: { before: base.lengthBeats, after: next.lengthBeats } }
+      ? { lengthBeats: { before: base.lengthBeats, after: next.lengthBeats }, afterTheEnd: late }
       : {}),
     cueTimesMs: { before: before.wire.cues, after: after.wire.cues },
     startBeat: round(proposal.start),

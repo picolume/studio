@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { compiled, toast } from '../state/store';
-import { applyDraft, declineDraft, stopPreview, useDrafts, type AppDraft } from '../state/appDrafts';
+import { applyDraft, declineDraft, openNewShow, stopPreview, useDrafts, type AppDraft } from '../state/appDrafts';
 import { setPlaying } from '../state/commands';
+import { ClosesShow, OpenShow } from './NewShowDraft';
 import { dialog, seek } from './session';
 import { ProposalPreview } from './ProposalPreview';
 import { useReview } from './useReview';
@@ -47,6 +48,7 @@ function Review({ draft }: { draft: AppDraft }) {
   const playing = useDrafts((s) => (s.playing?.draft === draft.id ? s.playing : null));
   const [error, fail] = useState('');
   const { base, proposal } = draft;
+  const fresh = proposal.newShow;
   const before = compiled(base);
   const after = proposal.readiness;
 
@@ -64,7 +66,10 @@ function Review({ draft }: { draft: AppDraft }) {
   return (
     <div className="appDraft" ref={ref}>
       <p>
-        <b>“{draft.app}” suggests a change.</b> Nothing has changed yet.
+        <b>
+          “{draft.app}” suggests {fresh ? 'a new show' : 'a change'}.
+        </b>{' '}
+        Nothing has changed yet.
       </p>
       {draft.explanation && (
         <blockquote>
@@ -72,19 +77,27 @@ function Review({ draft }: { draft: AppDraft }) {
           <small>The app wrote this. Studio worked out the list below.</small>
         </blockquote>
       )}
-      <ProposalPreview key={playing?.turn ?? 0} base={base} proposal={proposal} play={playing ?? undefined} />
+      {fresh && <ClosesShow name={base.name} />}
+      <ProposalPreview
+        key={playing?.turn ?? 0}
+        base={base}
+        proposal={proposal}
+        play={playing ?? undefined}
+        alone={fresh}
+      />
       <section>
-        <b>What would change</b>
+        <b>{fresh ? 'What the new show has' : 'What would change'}</b>
         <ul>
           {proposal.changes.map((c, i) => (
             <li key={i}>{c}</li>
           ))}
           <li>
-            Receiver events {before.eventCount} → {after.events} of {after.maxEvents}
+            Receiver events {fresh ? '' : before.eventCount + ' → '}
+            {after.events} of {after.maxEvents}
           </li>
         </ul>
       </section>
-      {base.tracks.some((t) => t.solo) && proposal.show.tracks.length > base.tracks.length && (
+      {!fresh && base.tracks.some((t) => t.solo) && proposal.show.tracks.length > base.tracks.length && (
         <p className="warning">Solo hides a new track in the preview. All tracks will export.</p>
       )}
       {proposal.warnings.map((w, i) => (
@@ -108,10 +121,20 @@ function Review({ draft }: { draft: AppDraft }) {
         </button>
         <div className="inline">
           <button onClick={() => dialog(null)}>Decide later</button>
-          <button className="primary" onClick={apply}>
-            <Check />
-            Apply changes
-          </button>
+          {fresh ? (
+            <OpenShow
+              name={base.name}
+              proposal={proposal}
+              open={() => openNewShow(draft, session)}
+              fail={fail}
+              done={() => dialog(null)}
+            />
+          ) : (
+            <button className="primary" onClick={apply}>
+              <Check />
+              Apply changes
+            </button>
+          )}
         </div>
       </div>
     </div>

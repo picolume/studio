@@ -1,7 +1,7 @@
 import { freeze } from 'immer';
 import { create } from 'zustand';
-import { AccessError, type Sharing } from '../core/access';
-import { describeDraft, parseDraft, planAppDraft } from '../core/appDraft';
+import { AccessError, type ListedEffect, type Sharing } from '../core/access';
+import { describeAppDraft, parseDraft, planAppDraft } from '../core/appDraft';
 import { newId } from '../core/ids';
 import type { Show } from '../core/model';
 import type { Proposal } from '../core/proposals';
@@ -48,6 +48,7 @@ interface Kept {
   /** The revision it was planned from. */
   revision: number;
   appliedAs?: number;
+  newShow?: true;
   replacedBy?: string;
 }
 /** This connection's drafts by request. A new connection cannot see them. */
@@ -62,6 +63,7 @@ export interface Caller {
   document: string;
   app: string;
   sharing: Sharing;
+  effects: ListedEffect[];
   /** Brings the review up if nothing else needs the person. True when it is showing. */
   show: () => boolean;
 }
@@ -89,12 +91,15 @@ const report = (r: Kept, document: string) => ({
   revision: useEditor.getState().revision,
   ...(r.replacedBy ? { replacedBy: r.replacedBy } : {}),
   ...(r.appliedAs !== undefined ? { appliedAsRevision: r.appliedAs } : {}),
+  ...(r.newShow && r.status === 'applied'
+    ? { next: 'The new show is open under this document. It has no file yet. Call studio_overview to go on.' }
+    : {}),
 });
 
 /** Worked out again each time, so a retry follows what is shared now. */
 function summary(r: Kept, sharing: Sharing) {
   const { waiting } = get();
-  return waiting?.id === r.id ? { summary: describeDraft(waiting.base, waiting.proposal, sharing) } : {};
+  return waiting?.id === r.id ? { summary: describeAppDraft(waiting.base, waiting.proposal, sharing) } : {};
 }
 
 function fields(raw: unknown, allowed: string[]): Record<string, unknown> {
@@ -169,8 +174,8 @@ export function proposeDraft(raw: unknown, caller: Caller) {
   recent.push(Date.now());
 
   const base = editor.committedShow;
-  const proposal = freeze(planAppDraft(base, ask.actions, caller.sharing), true);
-  if (!changedFields(base, proposal.show, { kind: 'app' }).length)
+  const proposal = freeze(planAppDraft(base, ask.actions, caller.sharing, caller.effects), true);
+  if (!proposal.newShow && !changedFields(base, proposal.show, { kind: 'app' }).length)
     throw new AccessError('no_change', 'That would leave the show as it is.', 'Inspect the show again.');
   const id = newId('draft');
   const record: Kept = {
@@ -178,6 +183,7 @@ export function proposeDraft(raw: unknown, caller: Caller) {
     asked,
     status: 'pending',
     revision: editor.revision,
+    ...(proposal.newShow && { newShow: true }),
   };
   settle('superseded', { replacedBy: id });
   records.set(ask.request, record);
@@ -240,6 +246,27 @@ export function applyDraft(draft: AppDraft, review: ReturnType<typeof createRevi
   } finally {
     applying = false;
   }
+  settle('applied', { appliedAs: useEditor.getState().revision });
+}
+/** Set while the connected app's own new show opens. Its permission goes along, because that show holds nothing it did not write. */
+let opening = false;
+export const openingOwnShow = () => opening;
+/** Opens the show an app put together, in place of the open one. The person has already decided about unsaved changes. */
+export async function openNewShow(draft: AppDraft, review: ReturnType<typeof createReview>) {
+  const waits = () => {
+    if (get().waiting !== draft) throw Error('This draft is no longer waiting.');
+  };
+  waits();
+  await review.open(review.app(draft.proposal, draft.base), (load) => {
+    waits();
+    applying = true;
+    opening = [...records.values()].some((r) => r.id === draft.id);
+    try {
+      load();
+    } finally {
+      applying = opening = false;
+    }
+  });
   settle('applied', { appliedAs: useEditor.getState().revision });
 }
 /** Closing the review ends what an app asked to play, so opening it again stays quiet. */

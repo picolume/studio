@@ -1,16 +1,18 @@
 import { create } from 'zustand';
-import { AccessError, answerAccess, type Sharing } from '../core/access';
+import { AccessError, answerAccess, savedEffects, type Sharing } from '../core/access';
 import { newId } from '../core/ids';
 import type { Access } from '../platform/backend';
 import {
   clearDrafts,
   draftStatus,
   forgetRecords,
+  openingOwnShow,
   previewDraft,
   proposeDraft,
   useDrafts,
   watchDrafts,
 } from './appDrafts';
+import { loadMyEffects, useMyEffects } from './myEffects';
 import { compiled, toast, useEditor } from './store';
 
 /** What an outside AI app may read and suggest right now. Nothing here is saved, so every start of Studio begins off. */
@@ -32,6 +34,13 @@ const set = useAccess.setState;
 let api: Access | undefined;
 /** The document the current permission covers. Its public name says nothing about the project. */
 let grant: { session: string; document: string } | null = null;
+/** Refs for saved effects, in the order this connection first saw them. My effects can change without a new revision. */
+let effectRefs = new Map<string, string>();
+const effectRef = (id: string) => {
+  const ref = effectRefs.get(id) ?? 'effect' + (effectRefs.size + 1);
+  effectRefs.set(id, ref);
+  return ref;
+};
 /** Opens the question or the draft unless a person is doing something else. True when it is showing. */
 let bring: (what: 'asking' | 'draft') => boolean = () => false;
 let selectedPerformers: () => readonly string[] = () => [];
@@ -49,6 +58,7 @@ export async function openAccess() {
   if (!api || get().phase !== 'off') return;
   grant = { session: useEditor.getState().sessionId, document: newId('show') };
   set({ ...closed, phase: 'waiting' });
+  void loadMyEffects();
   try {
     await api.start();
   } catch (e) {
@@ -71,7 +81,10 @@ export async function decideAccess(yes: boolean) {
     // The app hears that it was refused, and leaving turns access off.
     declined = app.connection;
     set({ phase: 'waiting', app: null });
-  } else set({ phase: 'connected' });
+  } else {
+    effectRefs = new Map();
+    set({ phase: 'connected' });
+  }
   try {
     await api.allow(app.connection, yes);
   } catch (e) {
@@ -97,10 +110,14 @@ function answer(tool: string, args: string) {
   } catch {
     throw new AccessError('bad_request', 'Arguments must be an object.');
   }
+  const { phase, items } = useMyEffects.getState();
+  const mine = phase === 'ready' ? items : [];
+  const effects = savedEffects(s.committedShow, mine, effectRef);
   const caller = {
     document: grant.document,
     app: get().app!.name,
     sharing: get().sharing,
+    effects,
     show: () => bring('draft'),
   };
   if (tool === 'studio_propose') return proposeDraft(parsed, caller);
@@ -118,6 +135,7 @@ function answer(tool: string, args: string) {
       selection: s.selection,
       selectedPerformerIds: selectedPerformers(),
     },
+    effects: phase === 'ready' ? effects : null,
   });
 }
 
@@ -167,6 +185,11 @@ export function startAccessWatch(access: Access | undefined, show: typeof bring)
     useEditor.subscribe((s) => {
       if (s.sessionId === session) return;
       session = s.sessionId;
+      // A new show that the app wrote and a person just opened. Nothing in it is private from the app.
+      if (grant && openingOwnShow()) {
+        grant = { session, document: newId('show') };
+        return;
+      }
       clearDrafts();
       if (grant) closeAccess('Another show opened. AI apps can no longer read it.');
       else set({ sharing: unshared() });

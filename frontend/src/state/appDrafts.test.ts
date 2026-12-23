@@ -1,8 +1,11 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { afterglow, openingShow } from '../core/studio';
+import { getBackend } from '../platform/backend';
+import { forget, loadMyEffects, useMyEffects } from './myEffects';
 import type { Access } from '../platform/backend';
 import { closeAccess, decideAccess, openAccess, share, startAccessWatch, useAccess } from './access';
-import { applyDraft, declineDraft, useDrafts } from './appDrafts';
+import { applyDraft, declineDraft, openNewShow, useDrafts } from './appDrafts';
 import { createReview } from './review';
 import { beginGesture, compiled, edit, loadDocument, redo, undo, useEditor } from './store';
 
@@ -233,6 +236,95 @@ describe('suggestions from an AI app', () => {
     loadDocument(afterglow(), null, 'sample');
     expect(waiting()).toBeNull();
     expect(editor().past).toHaveLength(0);
+  });
+
+  it('keeps a new effect in My effects only once somebody applies it, and finds it again by its ref', async () => {
+    await loadMyEffects();
+    await connect();
+    share({ names: true });
+    const mine = () => useMyEffects.getState().items;
+    const before = mine().length;
+    const effect = {
+      op: 'newEffect',
+      name: 'Comet',
+      keep: true,
+      design: { color: { stops: [{ at: 0, color: '#00FF00' }] } },
+    };
+    propose('no', { actions: [effect] });
+    declineDraft(waiting()!);
+    await Promise.resolve();
+    expect(mine()).toHaveLength(before);
+    propose('yes', { actions: [effect] });
+    accept();
+    await vi.waitFor(() => expect(mine()).toHaveLength(before + 1));
+    undo();
+    expect(editor().show.library ?? []).toHaveLength(0);
+    const found = use('studio_inspect', { ...pin(), topic: 'myEffects' }).items.find(
+      (x: { name: string }) => x.name === 'Comet',
+    );
+    // The ref outlives revisions, and still means the same effect after another one goes.
+    edit('Rename', (d) => void (d.name = 'Other'));
+    propose('place', {
+      actions: [{ op: 'placeEffect', effect: found.ref, track: 'track1', start: 0, length: 4 }],
+    });
+    accept();
+    expect(editor().show.clips.at(-1)!.custom!.color.stops[0]!.color).toBe('#00FF00');
+    expect(editor().show.library).toHaveLength(1);
+    await forget(mine().at(-1)!.id);
+    undo();
+    expect(
+      propose('gone', { actions: [{ op: 'placeEffect', effect: found.ref, track: 'track1', start: 0 }] }).error
+        .code,
+    ).toBe('unknown_ref');
+  });
+
+  it('opens a new show only for a person, and stays connected to go on with it', async () => {
+    await connect();
+    const before = editor();
+    const old = pin();
+    const start = [{ op: 'newShow', name: 'Fall', performers: 24, sections: 2, beats: 64 }];
+    const { draft, summary } = propose('new', { actions: start });
+    expect(summary).toMatchObject({ newShow: true, performers: 24 });
+    expect(editor()).toBe(before);
+    expect(() => accept()).toThrow();
+    const review = (blocked = false) => createReview({ kind: 'app' }, () => blocked);
+    await expect(openNewShow(waiting()!, review(true))).rejects.toThrow(/other edit/);
+    expect(status(draft)).toBe('pending');
+    const reset = vi.spyOn(getBackend(), 'resetAudio').mockResolvedValue();
+    await openNewShow(waiting()!, review());
+    expect(reset).toHaveBeenCalledOnce();
+    expect(editor()).toMatchObject({ show: { name: 'Fall' }, filePath: null, dirty: true, past: [] });
+    const now = use('studio_draft_status', { draft });
+    expect(now).toMatchObject({
+      status: 'applied',
+      appliedAsRevision: 0,
+      next: expect.stringContaining('studio_overview'),
+    });
+    expect(now.document).not.toBe(old.document);
+    expect(use('studio_check_show', old).error.code).toBe('stale_revision');
+    expect(use('studio_overview')).toMatchObject({ document: now.document, counts: { performers: 24 } });
+    expect(useAccess.getState()).toMatchObject({ phase: 'connected', sharing: { drafts: true, names: false } });
+    expect(propose('next', { actions: [{ op: 'marker', beat: 8, name: 'Go' }] }).status).toBe('pending');
+    // Any other show still ends it.
+    loadDocument(afterglow(), null, 'sample');
+    expect(useAccess.getState().phase).toBe('off');
+    reset.mockRestore();
+  });
+
+  it('does not pass one app’s permission on through a show another app wrote', async () => {
+    await connect();
+    propose('new', { actions: [{ op: 'newShow', name: 'Fall', performers: 4, beats: 16 }] });
+    gone({ connection });
+    asking({ connection: ++connection, name: 'Other app', version: '' });
+    await decideAccess(true);
+    const reset = vi.spyOn(getBackend(), 'resetAudio').mockResolvedValue();
+    await openNewShow(
+      waiting()!,
+      createReview({ kind: 'app' }, () => false),
+    );
+    expect(editor().show.name).toBe('Fall');
+    expect(useAccess.getState().phase).toBe('off');
+    reset.mockRestore();
   });
 
   it('refuses empty changes, floods and unknown arguments', async () => {

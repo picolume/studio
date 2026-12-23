@@ -14,6 +14,8 @@ interface Props {
   finishBeat?: number;
   /** A passage to play at once. */
   play?: { startMs: number; endMs: number; camera?: Camera };
+  /** The draft is a show of its own, so there is nothing to compare it with and no music. */
+  alone?: boolean;
 }
 
 function duration(show: Show) {
@@ -21,8 +23,9 @@ function duration(show: Show) {
 }
 
 // Copy the editor's selected passage once. The review owns its playhead and range.
-function initialRange({ base, proposal, endBeat, play }: Props) {
+function initialRange({ base, proposal, endBeat, play, alone }: Props) {
   if (play) return passageRange(play.startMs, play.endMs);
+  if (alone) return passageRange(0, duration(proposal.show));
   const { loop } = useEditor.getState();
   const original = tempoMapOf(base.tempo);
   const draft = tempoMapOf(proposal.show.tempo);
@@ -36,14 +39,14 @@ function initialRange({ base, proposal, endBeat, play }: Props) {
 }
 
 export function ProposalPreview(props: Props) {
-  const { base, proposal, finishBeat, play } = props;
+  const { base, proposal, finishBeat, play, alone } = props;
   const [version, choose] = useState<'Original' | 'Draft'>('Draft');
   const show = version === 'Draft' ? proposal.show : base;
   const cv = useRef<HTMLCanvasElement>(null);
   const [camera, view] = useState<Camera>(() => play?.camera ?? useSpace.getState().camera);
   const stale = useEditor((s) => s.show !== base || s.committedShow !== base);
-  const limit = Math.ceil(Math.max(duration(base), duration(proposal.show)));
-  const passage = usePassage(base.audio, () => initialRange(props), limit, stale, !!play);
+  const limit = Math.ceil(alone ? duration(proposal.show) : Math.max(duration(base), duration(proposal.show)));
+  const passage = usePassage(alone ? null : base.audio, () => initialRange(props), limit, stale, !!play, alone);
   const { ms, start, end, valid } = passage;
   const finish = finishBeat === undefined ? undefined : tempoMapOf(proposal.show.tempo).beatToMs(finishBeat);
 
@@ -63,18 +66,22 @@ export function ProposalPreview(props: Props) {
   return (
     <div className="proposalPreview">
       <div className="between">
-        <div className="seg" role="group" aria-label="Compare versions">
-          {(['Original', 'Draft'] as const).map((name) => (
-            <button
-              key={name}
-              aria-pressed={name === version}
-              className={name === version ? 'active' : ''}
-              onClick={() => choose(name)}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
+        {alone ? (
+          <b>New show</b>
+        ) : (
+          <div className="seg" role="group" aria-label="Compare versions">
+            {(['Original', 'Draft'] as const).map((name) => (
+              <button
+                key={name}
+                aria-pressed={name === version}
+                className={name === version ? 'active' : ''}
+                onClick={() => choose(name)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
         <small role="status">{passage.sound}</small>
         <select aria-label="Preview camera" value={camera} onChange={(e) => view(e.target.value as Camera)}>
           {['Overhead', 'Stadium', 'Strips'].map((c) => (

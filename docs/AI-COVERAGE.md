@@ -11,16 +11,16 @@ This is the 5C record for every row of the feature map. It covers an outside AI 
 | **Deferred** | It needs information or an operation that is not offered yet. |
 | **Person** | It stays in Studio with a person. |
 
-“Topic” means a topic of `studio_inspect`. [access.test.ts](../frontend/src/core/access.test.ts) tests them unless another test is named. No row has been tried by a volunteer. No commercial AI app has made a draft. [appDraft.test.ts](../frontend/src/core/appDraft.test.ts) tries every operation. OpenAI's Codex has read the overview, the performers and the show check of Field Lights. The other topics have not been tried with a commercial AI app.
+“Topic” means a topic of `studio_inspect`. [access.test.ts](../frontend/src/core/access.test.ts) tests them unless another test is named. No row has been tried by a volunteer. OpenAI's Codex has made drafts. It had to click through Studio for nine tasks that are now operations, and nobody has tried those with a commercial AI app yet. [appDraft.test.ts](../frontend/src/core/appDraft.test.ts) tries every operation. OpenAI's Codex has read the overview, the performers and the show check of Field Lights. The other topics have not been tried with a commercial AI app.
 
 ## Projects, music and timing
 
 | ID | Status | What works, and what does not |
 |---|---|---|
-| P01 | Person | Starting a show replaces the open one. |
+| P01 | Supported | A draft can start a show with its name, performers, sections, tempo and length, and prop IDs in order. A person decides whether to save the open one first. |
 | P02 | Person | Opening a file. It also ends the app's access. |
 | P03 | Deferred | The import report is not shared. |
-| P04 | Partial | The overview has length and timing. A draft can make the show longer. Renaming or shortening it stays in Studio. |
+| P04 | Partial | The overview has length and timing. A draft can make the show longer or shorter. Renaming it stays in Studio. |
 | P05 | Person | Saving. The overview says whether there are unsaved changes. |
 | P06 | Person | Recent files and recovery copies are never shared. |
 | P07 | Partial | The overview has unsaved state and how much is selected, not which items. Undo stays with a person. |
@@ -28,7 +28,7 @@ This is the 5C record for every row of the feature map. It covers an outside AI 
 | T01 | Partial | The overview says whether there is music. The recording, its name and its levels are not shared. |
 | T02 | Partial | Topic timing has tempo. The offset and estimates are not shared. |
 | T03 | Partial | Topic timing has every tempo and meter change. A draft can set one at a beat, not remove one. |
-| T04 | Partial | Topic timing has every mark. A draft can add or rename one, not move or delete one. |
+| T04 | Partial | Topic timing has every mark. A draft can add, rename or move one, not delete one. |
 | T05 | Supported | The overview has all four slots, including empty ones. A draft can give a slot a mark. |
 | T06 | Partial | Topic timing has moments and phrases, without descriptions. It does not say what a moment keeps or whether it was checked. |
 | T07 | Partial | A draft that changes tempo lists cue times before and after. What stops lining up is only in Studio. |
@@ -47,8 +47,8 @@ This is the 5C record for every row of the feature map. It covers an outside AI 
 | L01 | Partial | Topic tracks has order, group and flags. A draft can add a track at the top, not move or delete one. |
 | L02 | Partial | Topic tracks has the flags. Unlocking stays with a person. |
 | L03 | Supported | Topic effects lists effects and their controls. A draft can place receiver effects. |
-| L04 | Partial | Topic clips has effects, colors and controls. A draft can replace them. Custom effects and layers stay in Studio. |
-| L05 | Partial | Topic clips has times and tracks. A draft can replace a stretch of a track, not move or trim a clip. The clipboard is private. |
+| L04 | Partial | Topic clips has effects, colors and controls. A draft can replace them. Topic customEffects has every control of a custom effect, and a draft can make, change or place one. Adding layers stays in Studio. |
+| L05 | Partial | Topic clips has times and tracks. A draft can move, resize or replace clips, not delete one and leave a gap. The clipboard is private. |
 | L06 | Supported | A draft can build a sequence and save it. |
 | L07 | Deferred | Saved sequences are not shared. |
 | L08 | Partial | A draft can place a sequence that it saved. Others are not shared. |

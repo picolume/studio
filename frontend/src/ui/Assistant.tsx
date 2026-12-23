@@ -4,6 +4,9 @@ import { useReview } from './useReview';
 import type { Proposal } from '../core/proposals';
 import type { NewSetTiming } from '../core/drillEdit';
 import { describeShow, studioInstructions, type ContextScope } from '../core/aiContext';
+import { savedEffects, type ListedEffect } from '../core/access';
+import { loadMyEffects, useMyEffects } from '../state/myEffects';
+import { ClosesShow, OpenShow } from './NewShowDraft';
 import { ProposalPreview } from './ProposalPreview';
 import type { Assistant } from '../platform/backend';
 import { useAudio } from '../state/audio';
@@ -24,6 +27,11 @@ const prompts = [
   ['Music', 'Use the soundtrack peaks and tempo map to design lighting for the next 16 beats.'],
   ['Props', 'Use my prop profile to design a two-color sequence with independent effects for each part.'],
   ['Rehearsal', 'Propose four rehearsal markers and assign cues A to D for the major sections.'],
+  [
+    'Custom effect',
+    'Design a custom effect called Comet: a white head with a long blue trail. Place it for 8 counts at the playhead.',
+  ],
+  ['New show', 'Start a new show called Fall show with 24 performers in 3 sections, 120 BPM and 2 minutes long.'],
   ['Show check', 'Review the show for timing, lighting conflicts, event limits and unassigned props.'],
 ];
 type Turn = { question: string; answer: string; usage: string };
@@ -58,6 +66,7 @@ export function AssistantDialog({
   const [turns, history] = useState<Turn[]>([]);
   const [proposal, review] = useState<Proposal | null>(null);
   const [previous, markPrevious] = useState(false);
+  const [withEffects, shareEffects] = useState(false);
   const [error, fail] = useState('');
   const [busy, wait] = useState(false);
   useEffect(() => {
@@ -91,9 +100,14 @@ export function AssistantDialog({
     markPrevious(!!proposal);
     wait(true);
     fail('');
+    let effects: ListedEffect[] = [];
     let result: Awaited<ReturnType<Assistant['AIRequest']>>;
     try {
       const { selection } = get();
+      if (withEffects) await loadMyEffects();
+      if (!session.isPending(request)) return;
+      const saved = withEffects ? savedEffects(base, useMyEffects.getState().items, (id) => id) : undefined;
+      effects = saved ?? [];
       const context = describeShow(
         base,
         scope,
@@ -102,6 +116,7 @@ export function AssistantDialog({
         selection.clipIds,
         useSpace.getState().selected,
         useAudio.getState().peaks,
+        saved,
       );
       const input = JSON.stringify({
         show: context,
@@ -125,7 +140,7 @@ export function AssistantDialog({
     if (!session.isPending(request)) return;
     wait(false);
     try {
-      const reply = session.receive(request, result.text);
+      const reply = session.receive(request, result.text, effects);
       if (!reply) return;
       const { message, proposal: next } = reply;
       const estimate = (result.input * config.inputRate + result.output * config.outputRate) / 1000000;
@@ -268,6 +283,7 @@ export function AssistantDialog({
                   : scope === 'Overview'
                     ? 'Shares show structure, roster labels, lighting, movement summaries, the music map and music peaks.'
                     : 'Also shares full positions, profile paths and sequence details.'}{' '}
+                {withEffects && 'Also shares the names and settings of effects in My effects and this show. '}
                 Recent messages and drafts go to {provider?.name}. Audio stays on this PC.
               </p>
               <textarea
@@ -285,6 +301,17 @@ export function AssistantDialog({
                   }
                 }}
               />
+              {!newSet && (
+                <label className="aiShare">
+                  <input
+                    type="checkbox"
+                    checked={withEffects}
+                    disabled={busy}
+                    onChange={(e) => shareEffects(e.target.checked)}
+                  />
+                  Saved effects
+                </label>
+              )}
               <div className="between">
                 <small>Shift + Enter for a new line</small>
                 {busy ? (
@@ -308,9 +335,16 @@ export function AssistantDialog({
           </div>
           {proposal && (
             <div className="aiDraft">
-              <ProposalPreview key={turns.length} base={base} proposal={proposal} />
-              <h4>{previous ? 'Previous draft · unchanged' : 'Proposed changes'}</h4>
+              <ProposalPreview key={turns.length} base={base} proposal={proposal} alone={proposal.newShow} />
+              <h4>
+                {previous
+                  ? 'Previous draft · unchanged'
+                  : proposal.newShow
+                    ? 'What the new show has'
+                    : 'Proposed changes'}
+              </h4>
               <div className="aiDiff">
+                {proposal.newShow && <ClosesShow name={base.name} />}
                 <ul>
                   {proposal.changes.map((c, i) => (
                     <li key={i}>{c}</li>
@@ -332,9 +366,22 @@ export function AssistantDialog({
                 >
                   Discard
                 </button>
-                <button className="primary" disabled={busy} onClick={apply}>
-                  <Check /> {previous ? 'Apply previous draft' : 'Apply changes'}
-                </button>
+                {proposal.newShow ? (
+                  <div className="inline">
+                    <OpenShow
+                      name={base.name}
+                      proposal={proposal}
+                      open={() => session.open(proposal)}
+                      fail={fail}
+                      done={close}
+                      disabled={busy}
+                    />
+                  </div>
+                ) : (
+                  <button className="primary" disabled={busy} onClick={apply}>
+                    <Check /> {previous ? 'Apply previous draft' : 'Apply changes'}
+                  </button>
+                )}
               </div>
             </div>
           )}

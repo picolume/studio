@@ -70,6 +70,8 @@ const timeless = ({ effect, keys }: Look) => !keys && steady.has(effect);
  * Returns groups in file order, or the names of two parts that need different starts.
  */
 export function stripGroups(clip: Clip, span: Span, tm: TempoMap): { groups: StripGroup[]; clash?: string[] } {
+  // A clip after the end of a show that got shorter plays nothing.
+  if (span.endMs <= span.startMs) return { groups: [] };
   const parts = clip.segments!.map((part) =>
     partPhases(part, clip, span, tm).map((p) => ({
       ...p,

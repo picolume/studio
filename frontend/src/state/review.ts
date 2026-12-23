@@ -2,9 +2,12 @@ import { freeze } from 'immer';
 import { interpretReply } from '../core/assistant';
 import type { NewSetTiming } from '../core/drillEdit';
 import { planFinale, type FinaleOptions } from '../core/finale';
+import type { ListedEffect } from '../core/access';
 import type { CueSlot, Show } from '../core/model';
 import type { Proposal } from '../core/proposals';
-import { edit, gestureInProgress, useEditor } from './store';
+import { getBackend } from '../platform/backend';
+import { keepFrom } from './myEffects';
+import { edit, gestureInProgress, loadDocument, useEditor } from './store';
 
 export type ReviewScope =
   | { kind: 'finale'; cue: CueSlot }
@@ -22,6 +25,7 @@ const assistant = [
   'cues',
   'tempo',
   'sequences',
+  'library',
   'lengthBeats',
 ] as const;
 // Only the planner can supply a candidate. Fail closed if a future operation
@@ -66,8 +70,10 @@ export function createReview(requested: ReviewScope, blocked: () => boolean) {
   }
 
   function stage(candidate: Proposal) {
-    const changes = changedFields(base, candidate.show, scope);
-    if (!changes.length) throw Error('This draft makes no changes to the project.');
+    if (candidate.newShow) {
+      if (scope.kind !== 'assistant' && scope.kind !== 'app') throw Error('This review cannot start a show.');
+    } else if (!changedFields(base, candidate.show, scope).length)
+      throw Error('This draft makes no changes to the project.');
     // Replace the previous preview only after a successful plan. Preserve generated IDs.
     draft = freeze(candidate, true);
     return draft;
@@ -108,16 +114,17 @@ export function createReview(requested: ReviewScope, blocked: () => boolean) {
     cancelRequest() {
       pending = undefined;
     },
-    receive(ticket: symbol, text: string) {
+    receive(ticket: symbol, text: string, effects?: ListedEffect[]) {
       if (pending !== ticket) return;
       pending = undefined;
       checkBase();
-      const reply = interpretReply(base, text, scope.kind === 'newSet' ? scope.timing : undefined);
+      const reply = interpretReply(base, text, scope.kind === 'newSet' ? scope.timing : undefined, effects);
       if (reply.proposal) stage(reply.proposal);
       return reply;
     },
     apply(candidate: Proposal) {
       if (candidate === applied) return false;
+      if (candidate.newShow) throw Error('Open a new show instead of applying it.');
       if (!draft || candidate !== draft || pending) throw Error('Review the current draft before applying.');
       checkBase();
       const keys = changedFields(base, candidate.show, scope);
@@ -127,7 +134,30 @@ export function createReview(requested: ReviewScope, blocked: () => boolean) {
       edit(labels[scope.kind], (show) => {
         for (const key of keys) Object.assign(show, { [key]: candidate.show[key] });
       });
+      void keepFrom(candidate);
       return true;
+    },
+    /**
+     * Opens a drafted show in place of the open one, once. The person has already decided
+     * about unsaved changes. `around` runs while the show changes hands and may still refuse.
+     */
+    async open(candidate: Proposal, around = (load: () => void) => load()) {
+      const ready = () => {
+        if (!candidate.newShow || candidate !== draft || pending)
+          throw Error('Review the current draft before opening it.');
+        checkBase();
+      };
+      ready();
+      await getBackend().resetAudio();
+      // Something may have happened in between.
+      ready();
+      around(() => {
+        applied = candidate;
+        draft = undefined;
+        // Unsaved from the start, so closing Studio asks about it.
+        loadDocument(structuredClone(candidate.show), null, 'next', true);
+      });
+      void keepFrom(candidate);
     },
   };
 }

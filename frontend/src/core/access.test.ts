@@ -6,12 +6,16 @@ import {
   answerAccess,
   PAGE,
   plainIssues,
+  savedEffects,
   type AccessSnapshot,
   type Sharing,
 } from './access';
 import compilerSource from './compile.ts?raw';
 import { compileShow } from './compile';
+import { startCustom } from './customEffect';
+import { effectDesign } from './effectDesign';
 import type { Show } from './model';
+import type { Reusable } from './myEffects';
 import { productionShow } from './production.fixture';
 import { activeClip, buildFrameContext } from './render';
 import { afterglow, openingShow, starter } from './studio';
@@ -19,7 +23,7 @@ import { tempoMapOf } from './tempo';
 
 const closed: Sharing = { names: false, positions: false, drafts: false, playback: false };
 const open: Sharing = { names: true, positions: true, drafts: false, playback: false };
-const snap = (show: Show): AccessSnapshot => ({
+const snap = (show: Show, mine: Reusable[] = []): AccessSnapshot => ({
   document: 'show_1',
   revision: 4,
   dirty: true,
@@ -27,6 +31,15 @@ const snap = (show: Show): AccessSnapshot => ({
   show,
   result: compileShow(show),
   context: { playheadMs: 1000, selection: { trackId: null, clipIds: [] } },
+  effects: savedEffects(show, mine, (id) => 'effect' + (order.indexOf(id) + 1 || order.push(id))),
+});
+const order: string[] = [];
+const saved = (id: string, name: string, custom = startCustom('Soft ribbon')): Reusable => ({
+  id,
+  kind: 'effect',
+  name,
+  note: 'Private note',
+  versions: [{ leds: 164, look: { effect: 'custom', params: {}, custom: { ...custom, name } } }],
 });
 const pin = { document: 'show_1', revision: 4 };
 // Read as the app would, from the JSON it receives.
@@ -38,7 +51,7 @@ function all(show: AccessSnapshot, args: object, sharing = closed) {
   let total = 0;
   do {
     const page = ask(show, 'studio_inspect', { ...pin, ...args, ...(cursor ? { cursor } : {}) }, sharing);
-    expect(page.first).toBe(items.length + 1);
+    expect(page.first).toBe(page.total ? items.length + 1 : 0);
     items.push(...page.items);
     expect(page.last).toBe(items.length);
     total = page.total;
@@ -134,7 +147,13 @@ describe('reads for an outside AI app', () => {
       show.observations = [
         { id: 'x', on: '2026-10-02', lighting: 'a'.repeat(16), result: 'problem', note: 'Private note' },
       ];
-      const s = snap(show);
+      const kept = mark([saved('mine', 'Kept'), saved('other', 'Other')]) as Reusable[];
+      show.library = [mark(saved('in-show', 'In show')) as Reusable];
+      const own = { ...startCustom('Soft ribbon'), name: 'Private ribbon' };
+      own.color.stops.forEach((c) => (c.name = 'Private color'));
+      const { params: _, ...clip } = show.clips[1]!;
+      show.clips[1] = { ...clip, segments: undefined, keys: undefined, effect: 'custom', params: {}, custom: own };
+      const s = snap(show, kept);
       const out: string[] = [];
       const keep = (run: () => unknown) => {
         try {
@@ -159,9 +178,13 @@ describe('reads for an outside AI app', () => {
         ask(s, 'studio_overview', {}, open),
         all(s, { topic: 'performers' }, open),
         all(s, { topic: 'timing' }, open),
+        all(s, { topic: 'myEffects' }, open),
+        all(s, { topic: 'customEffects' }, open),
         ask(s, 'studio_check_show', pin, open),
       ]);
       expect(named).toContain('Private ');
+      for (const name of ['Private Kept', 'Private In show', 'Private ribbon', 'Private color'])
+        expect(named).toContain(name);
       for (const secret of [
         'Private note',
         show.audio?.file,
@@ -171,6 +194,125 @@ describe('reads for an outside AI app', () => {
       ])
         if (secret && secret.length > 10) expect(named).not.toContain(secret);
     }
+  });
+
+  it('gives the whole of every custom effect, in the form an app sends back', () => {
+    const show = openingShow();
+    const base = show.clips[0]!;
+    const light = (custom: ReturnType<typeof startCustom>) => ({ effect: 'custom', params: {}, custom });
+    const ribbon = startCustom('Soft ribbon'),
+      pulse = startCustom('Slow pulse'),
+      rise = startCustom('Rising light');
+    show.library = [saved('ribbon', 'Ribbon', ribbon)];
+    show.clips = [
+      {
+        ...base,
+        keys: undefined,
+        ...light(ribbon),
+        saved: { id: 'ribbon', version: 1, fit: { leds: 164, lap: 'time', sizes: 'keep' } },
+      },
+      {
+        id: 'split',
+        trackId: base.trackId,
+        start: 20,
+        length: 8,
+        effect: 'segments',
+        params: {},
+        segments: [
+          { name: 'A', leds: 82, effect: 'solid', params: { color: '#ffffff' } },
+          { name: 'B', leds: 82, ...light(pulse), later: [{ at: { value: 2, unit: 'counts' }, ...light(rise) }] },
+        ],
+        layers: [
+          {
+            id: 'l',
+            name: 'Top',
+            lights: [{ from: 1, to: 9 }],
+            mode: 'add',
+            amount: 40,
+            at: 1,
+            for: 2,
+            unit: 'counts',
+            ...light(ribbon),
+          },
+        ],
+      },
+      { ...base, id: 'plain', start: 40 },
+    ];
+    const s = snap(show);
+    const items = all(s, { topic: 'customEffects' }) as unknown as {
+      ref: string;
+      designs: Record<string, unknown>[];
+    }[];
+    expect(items.map((x) => x.ref)).toEqual(['clip1', 'clip2']);
+    expect(items[0]!.designs[0]).toMatchObject({ savedEffect: all(s, { topic: 'myEffects' })[0]!.ref });
+    expect(items[1]!.designs).toMatchObject([
+      { part: 2, leds: 82 },
+      { part: 2, laterLook: 1, startsAfter: { value: 2, unit: 'counts' } },
+      { layer: 1, lights: [{ from: 1, to: 9 }], mode: 'add', amountPercent: 40, lasts: { value: 2 } },
+    ]);
+    const back = items.flatMap((x) => x.designs).map((d) => effectDesign.parse(d.design));
+    const unnamed = (e: typeof ribbon) => ({
+      ...e,
+      name: 'Custom effect',
+      color: { ...e.color, stops: e.color.stops.map((c) => ({ ...c, name: '' })) },
+    });
+    expect(back).toEqual([ribbon, pulse, rise, ribbon].map(unnamed));
+    // With names shared nothing at all is lost.
+    const full = all(s, { topic: 'customEffects', refs: ['clip1'] }, open) as unknown as typeof items;
+    expect(effectDesign.parse(full[0]!.designs[0]!.design)).toEqual(ribbon);
+    expect(all(s, { topic: 'customEffects', from: 18, to: 30 }).map((x) => x.ref)).toEqual(['clip2']);
+  });
+
+  it('lists saved effects once each, and says when it cannot', () => {
+    const show = openingShow();
+    show.library = [saved('both', 'Both'), saved('show', 'Show only')];
+    const s = snap(show, [saved('both', 'Both'), saved('mine', 'Mine only')]);
+    const list = all(s, { topic: 'myEffects' }, open);
+    expect(list.map((x) => [x.name, x.savedIn])).toEqual([
+      ['Both', 'My effects on this computer'],
+      ['Mine only', 'My effects on this computer'],
+      ['Show only', 'this show'],
+    ]);
+    expect(new Set(list.map((x) => x.ref)).size).toBe(3);
+    expect(
+      refusal(() => ask({ ...s, effects: null }, 'studio_inspect', { ...pin, topic: 'myEffects' })).code,
+    ).toBe('not_ready');
+  });
+
+  it('keeps a page of large effects small enough to send, without losing one', () => {
+    const big = startCustom('Soft ribbon');
+    big.color.stops = Array.from({ length: 16 }, (_, i) => ({
+      at: i * 6,
+      color: '#123456',
+      name: 'x'.repeat(32),
+    }));
+    const mine = Array.from({ length: 500 }, (_, i) => saved('e' + i, 'Effect ' + i, big));
+    const s = snap(openingShow(), mine);
+    expect(all(s, { topic: 'myEffects' }, open)).toHaveLength(500);
+    const parts = mine.slice(0, 40).map((m): Reusable => ({
+      ...m,
+      kind: 'layered',
+      versions: [
+        {
+          leds: 64,
+          step: {
+            effect: 'segments',
+            params: {},
+            length: 4,
+            segments: Array.from({ length: 64 }, (_, i) => ({
+              name: 'P' + i,
+              leds: 1,
+              effect: 'custom',
+              params: {},
+              custom: big,
+            })),
+          },
+        },
+      ],
+    }));
+    const page = ask(snap(openingShow(), parts), 'studio_inspect', { ...pin, topic: 'myEffects' }, open);
+    expect(JSON.stringify(page).length).toBeLessThan(1_000_000);
+    expect(all(snap(openingShow(), parts), { topic: 'myEffects' }, open)).toHaveLength(40);
   });
 
   it('shares positions and distances only when asked to', () => {

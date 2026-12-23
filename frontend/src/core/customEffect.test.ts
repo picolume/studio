@@ -309,7 +309,7 @@ describe('in a show', () => {
       ),
     );
   });
-  it('lets the assistant work around it but never make one', () => {
+  it('lets the assistant work around it, and asks for a design to make one', () => {
     const show = showWith(ribbon());
     const marker = planProposal(show, [{ op: 'marker', beat: 4, name: 'Turn' }]);
     expect(marker.show.clips).toEqual(show.clips);
@@ -322,7 +322,7 @@ describe('in a show', () => {
     expect(relit.readiness).toMatchObject({ canExport: true, format: 5 });
     expect(() =>
       planProposal(show, [{ op: 'relight', clip: 'look', part: 'Leg', light: { effect: 'custom' } }]),
-    ).toThrow(/by hand/);
+    ).toThrow(/needs its design/);
   });
   it('is listed when a build is reversed', () => {
     const before = showWith(ribbon());

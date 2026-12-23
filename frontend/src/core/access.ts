@@ -1,12 +1,14 @@
 import type { CompileResult } from './compile';
 import { exportReadiness } from './compile';
 import { CUSTOM } from './customEffect';
+import { readDesign } from './effectDesign';
 import { moveDuration, sortedSets, transitionTiming } from './drill';
 import { EFFECTS } from './effects';
 import { inspectShow, type InspectionContext } from './inspection';
 import { activeLayers } from './layers';
-import { CUE_SLOTS, type Clip, type Id, type Show } from './model';
+import { CUE_SLOTS, type Clip, type CustomEffect, type Id, type SequenceStep, type Show } from './model';
 import { momentShowMs, phraseRoles } from './music';
+import { isEffect, newest, type Reusable } from './myEffects';
 import { isBlackout, reviewShow } from './review';
 import { tempoMapOf } from './tempo';
 
@@ -25,6 +27,24 @@ export interface Sharing {
   /** It may play a waiting draft on this computer. */
   playback: boolean;
 }
+/** A saved effect the app may place. Its ref stays the same for the whole connection. */
+export interface ListedEffect {
+  ref: string;
+  item: Reusable;
+  /** Kept on this computer. Otherwise it is saved in the open show only. */
+  mine: boolean;
+}
+/** Everything saved, once each. The copy kept on this computer stands for the one in the show. */
+export function savedEffects(show: Show, mine: Reusable[], refOf: (id: Id) => string): ListedEffect[] {
+  const kept = new Set(mine.map((s) => s.id));
+  return [
+    ...mine.map((item) => ({ ref: refOf(item.id), item, mine: true })),
+    ...(show.library ?? [])
+      .filter(isEffect)
+      .filter((s) => !kept.has(s.id))
+      .map((item) => ({ ref: refOf(item.id), item, mine: false })),
+  ];
+}
 export interface AccessSnapshot {
   document: string;
   revision: number;
@@ -34,6 +54,8 @@ export interface AccessSnapshot {
   show: Show;
   result: CompileResult;
   context: InspectionContext;
+  /** Null while My effects cannot be read. */
+  effects: ListedEffect[] | null;
 }
 export class AccessError extends Error {
   constructor(
@@ -46,6 +68,7 @@ export class AccessError extends Error {
 }
 
 export const PAGE = 50;
+const PAGE_SIZE = 200_000;
 export const accessTopics = [
   'tracks',
   'clips',
@@ -57,6 +80,8 @@ export const accessTopics = [
   'timing',
   'lit',
   'effects',
+  'myEffects',
+  'customEffects',
 ] as const;
 type Topic = (typeof accessTopics)[number];
 type Item = { ref: string } & Record<string, unknown>;
@@ -97,6 +122,7 @@ export function refs(show: Show) {
     person: of('person', show.performers),
     prop: of('prop', show.profiles),
     set: of('set', sortedSets(show.drill)),
+    mark: of('mark', show.marks),
   };
 }
 type Refs = ReturnType<typeof refs>;
@@ -156,6 +182,36 @@ function clipItem(show: Show, r: Refs, clip: Clip, tm: ReturnType<typeof tempoMa
   };
 }
 
+/** Every custom effect in a clip or a saved effect, with all of its controls and where it plays. */
+function designs(step: SequenceStep, names: boolean, from: (id: Id) => string | undefined) {
+  type Look = { effect: string; params: Clip['params']; custom?: CustomEffect; saved?: { id: Id } };
+  const all: Record<string, unknown>[] = [];
+  const add = (x: Look, where: object) => {
+    if (!x.custom) return;
+    const saved = x.saved && from(x.saved.id);
+    all.push({ ...where, design: readDesign(x.custom, names), ...(saved ? { savedEffect: saved } : {}) });
+  };
+  if (step.segments)
+    step.segments.forEach((p, i) => {
+      const part = { part: i + 1, leds: p.leds };
+      add(p, part);
+      p.later?.forEach((l, n) => add(l, { ...part, laterLook: n + 1, startsAfter: { ...l.at } }));
+    });
+  else add(step, {});
+  step.layers?.forEach((l, i) =>
+    add(l, {
+      layer: i + 1,
+      ...(l.off ? { off: true } : {}),
+      lights: l.lights.length ? l.lights.map(({ from, to }) => ({ from, to })) : 'all',
+      mode: l.mode,
+      amountPercent: l.amount,
+      startsAfter: { value: l.at, unit: l.unit },
+      lasts: l.for === null ? null : { value: l.for, unit: l.unit },
+    }),
+  );
+  return all;
+}
+
 /** Why each performer's prop looks the way it does. Same order as the preview and the receivers. */
 function litAt(show: Show, r: Refs, beat: number, names: boolean): Item[] {
   const seats = new Map(show.profiles.map((p) => [p.id, p]));
@@ -208,7 +264,7 @@ interface Query {
   to?: number;
   cursor?: string;
 }
-function list(show: Show, q: Query, sharing: Sharing): Item[] {
+function list(show: Show, q: Query, sharing: Sharing, effects: ListedEffect[] | null): Item[] {
   const { names, positions } = sharing;
   const r = refs(show);
   const tm = tempoMapOf(show.tempo);
@@ -313,8 +369,8 @@ function list(show: Show, q: Query, sharing: Sharing): Item[] {
           bpm: t.bpm,
           beatsPerMeasure: t.beatsPerMeasure,
         })),
-        ...show.marks.map((m, i) => ({
-          ref: 'mark' + (i + 1),
+        ...show.marks.map((m) => ({
+          ref: r.mark.get(m.id)!,
           kind: 'mark',
           ...say(names, m.label),
           ...at(m.beat),
@@ -346,8 +402,53 @@ function list(show: Show, q: Query, sharing: Sharing): Item[] {
         name: e.name,
         about: e.description,
         controls: e.params,
-        playsOnReceivers: e.kind !== 'design',
+        ...(e.id === CUSTOM
+          ? { needs: 'A design, as described in studio_propose, and receiver firmware 0.4.0 or later.' }
+          : {}),
       }));
+    case 'myEffects':
+      if (!effects)
+        throw new AccessError(
+          'not_ready',
+          'Studio cannot read My effects right now.',
+          'Try again in a few seconds. If it keeps happening, ask the user to open Effects in Studio.',
+        );
+      return effects.map(({ ref, item, mine }) => {
+        const v = newest(item);
+        const step = 'step' in v ? v.step : { ...v.look, length: 0 };
+        const own = designs(step, names, () => undefined);
+        return {
+          ref,
+          ...say(names, item.name),
+          savedIn: mine ? 'My effects on this computer' : 'this show',
+          kind: item.kind === 'effect' ? 'one effect' : 'parts or layers',
+          leds: v.leds,
+          ...('step' in v ? { lengthBeats: v.step.length } : {}),
+          ...(step.segments
+            ? { parts: step.segments.map((s) => ({ leds: s.leds, ...say(names, s.name), ...look(s, names) })) }
+            : look(step, names)),
+          ...(own.length ? { designs: own } : {}),
+        };
+      });
+    case 'customEffects': {
+      const from = new Map(effects?.map((e) => [e.item.id, e.ref]));
+      return show.clips
+        .filter((c) => within(c.start, c.start + c.length))
+        .sort((a, b) => a.start - b.start)
+        .flatMap((c) => {
+          const own = designs(c, names, (id) => from.get(id));
+          if (!own.length) return [];
+          return [
+            {
+              ref: r.clip.get(c.id)!,
+              track: r.track.get(c.trackId),
+              startBeat: round(c.start),
+              lengthBeats: round(c.length),
+              designs: own,
+            },
+          ];
+        });
+    }
   }
 }
 
@@ -381,13 +482,27 @@ function query(a: Record<string, unknown>): Query {
   if (a.cursor !== undefined && typeof a.cursor !== 'string') throw bad('cursor must be text.');
   if (topic === 'lit' && a.beat === undefined) throw bad('lit needs a beat.');
   if (topic !== 'lit' && a.beat !== undefined) throw bad('Only lit takes a beat. Use from and to instead.');
-  if (!['clips', 'drill', 'timing'].includes(topic) && (a.from !== undefined || a.to !== undefined))
-    throw bad('Only clips, drill and timing take from and to.');
+  if (
+    !['clips', 'drill', 'timing', 'customEffects'].includes(topic) &&
+    (a.from !== undefined || a.to !== undefined)
+  )
+    throw bad('Only clips, customEffects, drill and timing take from and to.');
   return { ...(a as unknown as Query), topic };
 }
 /** Ties a cursor to its question, so a page cannot continue a different list. */
-function cursorKey(q: Query, revision: number, sharing: Sharing) {
-  const text = JSON.stringify([q.topic, q.refs, q.beat, q.from, q.to, revision, sharing.names, sharing.positions]);
+function cursorKey(q: Query, revision: number, sharing: Sharing, items: Item[]) {
+  const text = JSON.stringify([
+    q.topic,
+    q.refs,
+    q.beat,
+    q.from,
+    q.to,
+    revision,
+    sharing.names,
+    sharing.positions,
+    // My effects can change without a new revision.
+    ...(q.topic === 'myEffects' ? items.map((x) => x.ref) : []),
+  ]);
   let h = 0;
   for (let i = 0; i < text.length; i++) h = (Math.imul(h, 31) + text.charCodeAt(i)) >>> 0;
   return h.toString(36);
@@ -511,7 +626,7 @@ export function answerAccess(tool: string, raw: unknown, sharing: Sharing, snaps
   const q = query(args);
   if (q.topic === 'positions' && !positions)
     throw new AccessError('not_shared', 'The user has not shared positions.', canShare('Positions'));
-  let items = list(show, q, sharing);
+  let items = list(show, q, sharing, snapshot.effects);
   if (q.refs && q.topic !== 'positions') {
     const known = new Set(items.map((x) => x.ref));
     const missing = q.refs.filter((x) => !known.has(x));
@@ -524,7 +639,7 @@ export function answerAccess(tool: string, raw: unknown, sharing: Sharing, snaps
     const wanted = new Set(q.refs);
     items = items.filter((x) => wanted.has(x.ref));
   }
-  const key = cursorKey(q, revision, sharing);
+  const key = cursorKey(q, revision, sharing, items);
   let start = 0;
   if (q.cursor !== undefined) {
     const [n, k] = q.cursor.split('.');
@@ -537,6 +652,10 @@ export function answerAccess(tool: string, raw: unknown, sharing: Sharing, snaps
       );
   }
   const page = items.slice(start, start + PAGE);
+  // Custom effects can be large. A page always has at least one item and stays well inside one reply.
+  let size = 0;
+  const fits = page.findIndex((x, i) => (size += JSON.stringify(x).length) > PAGE_SIZE && i > 0);
+  if (fits > 0) page.length = fits;
   const next = start + page.length;
   return {
     ...base,

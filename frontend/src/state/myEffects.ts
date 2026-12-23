@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import {
   forFile,
+  isEffect,
   keepEffect,
   mergeEffects,
   putEffect,
@@ -9,6 +10,7 @@ import {
   writeEffects,
   type Reusable,
 } from '../core/myEffects';
+import type { Proposal } from '../core/proposals';
 import { getBackend } from '../platform/backend';
 import { toast } from './store';
 
@@ -80,6 +82,13 @@ export async function keep(item: Reusable) {
   });
   if (done) toast((had ? 'Updated ' : 'Kept ') + name + ' in My effects');
   return done;
+}
+/** Keeps the effects an approved draft asked for. One at a time, because each save starts from what the last one stored. */
+export async function keepFrom({ show, keeps }: Proposal) {
+  for (const id of keeps) {
+    const item = show.library?.filter(isEffect).find((s) => s.id === id);
+    if (item) await keep(item);
+  }
 }
 export const forget = (id: string) => change((items) => items.filter((s) => s.id !== id));
 export const describe = (id: string, over: { name?: string; note?: string }) =>
