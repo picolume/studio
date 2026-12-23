@@ -282,7 +282,7 @@ export function describeStep({ value, unit }: EffectClock, count: number) {
     : +(value / count).toFixed(3) + ' counts per light';
 }
 
-const alongNames: Record<CustomEffect['color']['along'], string> = {
+export const alongNames: Record<CustomEffect['color']['along'], string> = {
   path: 'along the path',
   height: 'by height',
   time: 'over time',

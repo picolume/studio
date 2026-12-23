@@ -37,6 +37,8 @@ import {
 import '@fontsource/jetbrains-mono/latin-400.css';
 import './ui/utility.css';
 import './ui/studio.css';
+import { addPicked } from './ui/effectShelf';
+import { loadMyEffects } from './state/myEffects';
 import { compiled, toast, useEditor } from './state/store';
 import * as cmd from './state/commands';
 import { startDeviceWatch, useDevices, openPropsPanel } from './state/devices';
@@ -404,11 +406,15 @@ function key(e: KeyboardEvent) {
         m: newMark,
         s: split,
         '?': () => dialog('shortcuts'),
+        // Any other button keeps its own Enter.
+        ...(!e.repeat && (!el.closest('button,a,summary') || el.closest('[data-effect][aria-pressed=true]'))
+          ? { enter: addPicked }
+          : {}),
         delete: cmd.deleteSelection,
         backspace: cmd.deleteSelection,
         escape: () => {
           select();
-          space({ expanded: false, selected: [] });
+          space({ expanded: false, selected: [], picked: null });
         },
         f: () => space((s) => ({ expanded: !s.expanded })),
       };
@@ -445,6 +451,7 @@ function App() {
       stopRecovery = startRecovery(getBackend()),
       end = packageProbe ? () => {} : startDeviceWatch();
     readSelection(() => useSpace.getState().selected);
+    void loadMyEffects();
     if (packageProbe) void checkPackage(packageProbe);
     const sync = useEditor.subscribe((s, p) => {
       if (s.dirty !== p.dirty) notifyDirty(s.dirty);

@@ -20,10 +20,12 @@ import {
   Lock,
 } from 'lucide-react';
 import { useEditor, edit, beginGesture } from '../state/store';
-import { beat, get, select, useSpace, space, seek, dialog } from './session';
+import { get, select, useSpace, space, seek, dialog } from './session';
 import { Btn, Num, tint } from './kit';
 import { Color } from './Color';
-import { SequenceLibrary } from './SequenceEditor';
+import { Art } from './Art';
+import { EffectEditor } from './EffectEditor';
+import { EffectDetails, EffectLibrary } from './EffectLibrary';
 import { StepControls } from './StepControls';
 import { SaveLayered, SavedControls } from './SavedLooks';
 import { clipPlace, putLook } from '../core/library';
@@ -33,89 +35,16 @@ import { LightInspector } from './LightInspector';
 import { forPart, withPart, stripLength } from '../core/segments';
 import { Keyframes } from './Keyframes';
 import type { Clip, Track, Show, ParamValue, StripSegment } from '../core/model';
-import { addClip, targetTrackId, snapBeat, duplicateSelection, deleteSelection } from '../state/commands';
+import { duplicateSelection, deleteSelection } from '../state/commands';
 import { CUSTOM, effectName, lightColor, startCustom } from '../core/customEffect';
-import { EFFECTS, paramsFor, CATEGORIES, HEX_RE } from '../core/effects';
+import { EFFECTS, paramsFor } from '../core/effects';
 import { targetProfile } from '../core/sequenceStart';
 import { EffectDesigner } from './EffectDesigner';
 import { Glyph } from './Timeline';
 import { openRoster } from './RosterEditor';
-import { buildFrameContext, evalClip, litPerformers, propScene } from '../core/render';
-import { TempoMap, tempoMapOf } from '../core/tempo';
+import { buildFrameContext, litPerformers, propScene } from '../core/render';
+import { tempoMapOf } from '../core/tempo';
 
-const previewTempo = new TempoMap([{ startBeat: 0, bpm: 120, beatsPerMeasure: 4 }]);
-function Art({ clip, mini = false }: { clip: Clip; mini?: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const cv = ref.current!,
-      c = cv.getContext('2d')!;
-    const w = (cv.width = mini ? 256 : 580),
-      h = (cv.height = mini ? 94 : 180);
-    let raf = 0,
-      last = 0;
-    const draw = (now: number) => {
-      if (!mini) raf = requestAnimationFrame(draw);
-      if (now - last < 35) return;
-      last = now;
-      const n = mini ? 46 : 90;
-      const t = now % 4000;
-      const sample = { ...clip, start: 0, length: 8 };
-      c.fillStyle = '#0d0c18';
-      c.fillRect(0, 0, w, h);
-      const base = lightColor(clip, '#995aff');
-      const g = c.createRadialGradient(w * 0.5, h * 0.45, 1, w * 0.5, h * 0.45, w * 0.5);
-      if (HEX_RE.test(base)) {
-        g.addColorStop(0, base + '36');
-        g.addColorStop(1, base + '00');
-        c.fillStyle = g;
-        c.fillRect(0, 0, w, h);
-      }
-      c.globalCompositeOperation = 'lighter';
-      const seed = clip.effect.split('').reduce((a, b) => a + b.charCodeAt(0), 0);
-      const size = clip.segments ? stripLength(clip.segments) : n;
-      for (let j = 0; j < 13; j++) {
-        for (let i = 0; i < n; i++) {
-          const u = i / n,
-            phase = u * 6.28 + j * 0.11 + seed + now * 0.00045;
-          const v = Math.sin(phase * (1 + (seed % 4) * 0.18)) * 0.22 + 0.12 * Math.cos(phase * 2 + j * 0.07);
-          const x = u * w,
-            y = h * (0.5 + v + (j - 6) * 0.015);
-          const rgb = evalClip(
-            sample,
-            { startMs: 0, endMs: 4000 },
-            previewTempo,
-            t,
-            clip.segments ? Math.floor(u * size) : i,
-            size,
-            j,
-            {
-              x: u * 100,
-              y: 20,
-            },
-          );
-          const col = 'rgb(' + rgb.join(',') + ')';
-          const k = 1 - Math.abs(j - 6) / 8;
-          c.fillStyle = col;
-          c.globalAlpha = k * 0.12;
-          c.fillRect(x - 5, y - 5, 11, 11);
-          c.globalAlpha = 0.16 + k * 0.74;
-          c.fillRect(x, y, mini ? 2 : 3, mini ? 2 : 3);
-          if (HEX_RE.test(base)) {
-            c.globalAlpha = 0.23;
-            c.fillStyle = base;
-            c.fillRect(x, y, 2, 2);
-          }
-        }
-      }
-      c.globalAlpha = 1;
-      c.globalCompositeOperation = 'source-over';
-    };
-    draw(mini ? 1250 : performance.now());
-    if (!mini && raf === 0) raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
-  }, [clip, mini]);
-  return <canvas ref={ref} className="art" aria-label="Effect illustration" />;
-}
 function ParamSlider({
   label,
   p,
@@ -643,84 +572,6 @@ function TrackEditor({ track: t }: { track: Track }) {
     </>
   );
 }
-function Library() {
-  const [query, search] = useState('');
-  const [page, toggle] = useState<'Library' | 'Custom'>('Library');
-  const s = useEditor((s) => s.show);
-  const t = s.tracks.find((t) => t.id === targetTrackId());
-  return (
-    <>
-      <div className="libraryMode">
-        <button className={page === 'Library' ? 'active' : ''} onClick={() => toggle('Library')}>
-          <Layers size={14} />
-          Library
-        </button>
-        <button className={page === 'Custom' ? 'active' : ''} onClick={() => toggle('Custom')}>
-          Custom
-        </button>
-      </div>
-      {page === 'Custom' ? (
-        <SequenceLibrary />
-      ) : (
-        <section>
-          <div className="search">
-            <Search />
-            <input
-              placeholder="Search effects"
-              aria-label="Find an effect"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-          </div>
-          <p>
-            Drag to the timeline or click to add to <b>{t?.name ?? 'a track'}</b> at the playhead.
-          </p>
-          {CATEGORIES.map((cat) => {
-            const defs = Object.values(EFFECTS).filter(
-              (d) => d.category === cat.id && d.name.toLowerCase().includes(query.toLowerCase()),
-            );
-            return defs.length ? (
-              <div key={cat.id}>
-                <h4>{cat.label}</h4>
-                <div className="tiles">
-                  {defs.map((d) => (
-                    <button
-                      key={d.id}
-                      draggable
-                      onDragStart={(e) => e.dataTransfer.setData('application/x-picolume-effect', d.id)}
-                      title={d.description}
-                      onClick={() => {
-                        addClip(d.id, t?.id ?? null, snapBeat(beat()));
-                        space({ tab: 'Inspector' });
-                      }}
-                    >
-                      <Art
-                        mini
-                        clip={{
-                          id: '',
-                          trackId: '',
-                          start: 0,
-                          length: 8,
-                          effect: d.id,
-                          params: d.defaults,
-                          ...(d.id === CUSTOM && { custom: startCustom('Soft ribbon') }),
-                        }}
-                      />
-                      <span>
-                        <Glyph id={d.id} />
-                        {d.name}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null;
-          })}
-        </section>
-      )}
-    </>
-  );
-}
 export const Inspector = memo(function Inspector() {
   const tab = useSpace((s) => s.tab);
   const { clipIds, trackId } = useEditor((s) => s.selection);
@@ -741,7 +592,7 @@ export const Inspector = memo(function Inspector() {
       </div>
       <div className="scroll" key={tab + (c?.id ?? trackId ?? '')}>
         {tab === 'Effects' ? (
-          <Library />
+          <EffectLibrary />
         ) : clipIds.length > 1 ? (
           <section>
             <h4>{clipIds.length} clips selected</h4>
@@ -809,6 +660,8 @@ export const Inspector = memo(function Inspector() {
           </section>
         )}
       </div>
+      <EffectDetails />
+      <EffectEditor />
     </aside>
   );
 });

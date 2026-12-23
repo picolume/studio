@@ -350,7 +350,7 @@ const sequenceStep = z.union([
 const { saved: _, ...savedEffect } = stripEffect;
 const savedBase = { id, name: z.string().trim().min(1).max(80), note: z.string().max(240) };
 const versions = <T extends z.ZodTypeAny>(content: T) => z.array(content).min(1).max(50);
-const library = z
+export const librarySchema = z
   .array(
     z.discriminatedUnion('kind', [
       z
@@ -530,7 +530,7 @@ export const showSchema = z
           }, 'segment layouts differ across steps'),
       )
       .optional(),
-    library: library.optional(),
+    library: librarySchema.optional(),
     clips: z.array(
       z
         .object({

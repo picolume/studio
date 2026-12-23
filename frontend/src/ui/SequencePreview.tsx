@@ -20,6 +20,7 @@ export function SequencePreview({
   profile,
   cue,
   view = null,
+  autoPlay = false,
 }: {
   steps: SequenceStep[];
   tempo: TempoSegment[];
@@ -30,6 +31,7 @@ export function SequencePreview({
   cue?: { at: number };
   view?: LayerView | null;
   profile?: HardwareProfile;
+  autoPlay?: boolean;
 }) {
   const shape = useRef<HTMLCanvasElement>(null);
   const [showShape, display] = useState(true);
@@ -37,7 +39,7 @@ export function SequencePreview({
   // A sequence made for another count has no true position on this build.
   const fits = profile?.ledCount === leds;
   const points = useMemo(() => (design && fits ? profileLights(design, leds) : undefined), [design, fits, leds]);
-  const [playing, play] = useState(false);
+  const [playing, play] = useState(autoPlay);
   const [light, inspect] = useState<number | null>(null);
   const tm = tempoMapOf(tempo);
   const clips = useMemo(() => sequenceClips(steps, '', start), [steps, start]);

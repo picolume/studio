@@ -131,7 +131,7 @@ A placed effect is a full copy with a note of the version it came from. Studio l
 
 On a different light count, the volunteer chooses the same lap time or the same pace, and whether trails keep their length or scale. Each choice shows its result. They also choose how the trail ends and which end it starts from. A layered look or sequence asks what plays on each part of the new prop. Only parts with the same name are filled in. Nothing can be placed until every part has a choice. Layer lights move with their part and can be corrected. Fitting a saved sequence makes a second sequence.
 
-The library belongs to one show. A collection to carry between shows is still a proposal. Field-wide effects cannot be saved. Studio does not suggest receiver substitutes for a look, so the approximation in the release decision below is still open. A show with saved items is format 3. Format 3 development builds made before 3D drop the library or refuse the show, and should not be used to resave it. See [how to verify 3D](#verify-milestone-3d).
+The library belongs to one show. **My effects** is a separate list on this computer that every show can use, and effects files carry it to another one. Using a kept effect copies it into the show's library, so a show never depends on it. Palettes and sequences are not part of it. Field-wide effects cannot be saved. Studio does not suggest receiver substitutes for a look, so the approximation in the release decision below is still open. A show with saved items is format 3. Format 3 development builds made before 3D drop the library or refuse the show, and should not be used to resave it. See [how to verify 3D](#verify-milestone-3d).
 
 **Release decision.** Permit design previews for unsupported effects with a visible limitation. Export only validated output. An accepted approximation retains its original draft and lists visible differences for the next volunteer.
 
@@ -294,14 +294,14 @@ The [motion tests](../frontend/src/core/motion.test.ts) cover every row of the [
 3. Repeat step 1 and choose **Save without assigning**. The new profile should exist with no props on it.
 4. Open the original profile, choose **Reverse path** and **Save profile**. Studio should say that LED 1 is at the opposite end and list the clips that start from there. Cancel.
 5. In **Roster & hardware**, set P01 to the 48-light profile. The same review should appear for that one prop. Choose **Change hardware**. **Export** should be blocked until the clips are fixed.
-6. Open **Effects → Custom → Prism flight**. The strip should show 164 lights, and Studio should hide the prop shape instead of guessing where they sit. Close it and undo once. P01 should be back on the original build and the show ready to export.
+6. Open **Effects → Sequences → Prism flight**. The strip should show 164 lights, and Studio should hide the prop shape instead of guessing where they sit. Close it and undo once. P01 should be back on the original build and the show ready to export.
 7. On the real prop, run a light test on the shorter or reversed build and compare the first and last lights with the designer. This step is still open.
 
 The [comparison tests](../frontend/src/core/assignment.test.ts) check the unresolved props against the compiler, all six preset routes in both directions, shared edits and removed hardware. The [review tests](../frontend/src/ui/assignmentReview.test.ts) click the real controls and check that a mapped light sits in the same place in the designer, sequence preview and light test, forward and reversed.
 
 ## Verify milestone 3A
 
-1. Open **Prism Wings.lum**, made with `npm run samples -- --designer`. Choose **Effects → Custom → New sequence → Use prop profile → Continue**. Select the left wing and enter 62 for **Last LED**.
+1. Open **Prism Wings.lum**, made with `npm run samples -- --designer`. Choose **Effects → Sequences → New sequence → Use prop profile → Continue**. Select the left wing and enter 62 for **Last LED**.
 2. Set **Effect** to **Custom effect** and **Start over from** to **Soft ribbon**. Studio should show a 4.34-second lap, 70 ms per light on 62 lights and one head light with nine trailing lights. The levels behind the head should read 100, 91, 83 and so on, down to 22 percent, then 5 for the other lights.
 3. Change **Trail behind the head** to 4. The change list should name only the trail. Play the preview. The lap, the head and the other parts should look the same as before.
 4. Set **End of trail** to 21.6%. Hover over the level bars. They should match the shorter trail in the [walkthrough](EFFECTS-DESIGNER.md#head-trail-and-brightness), 255, 205, 155, 105 and 55, then 12.
@@ -432,10 +432,10 @@ Use a show with a recording that has a clear hit at 5:10, and lights that start 
 
 ## Verify milestone 3D
 
-1. Place a clip with a 62-light Shield part and set that part to the Soft ribbon custom effect. Choose **Save look**, then **Save to library**. The clip looks the same and reads “version 1 · as saved”.
+1. Place a clip with a 62-light Shield part and set that part to the Soft ribbon custom effect. Choose **Save effect**, then **Save to this show**. The clip looks the same and reads “version 1 · as saved”.
 2. Use the saved look on a second clip. Set its trail to 4. Only that clip changes, and the Inspector lists the difference. **Back to saved** restores it.
 3. Set the trail to 4 again and save. The button offers version 2. The first clip still has nine trailing lights.
-4. Open **Effects → Custom → Soft ribbon**. Update the first clip to version 2. Undo restores it.
+4. Open **Effects** and the details of **Soft ribbon**. Update the first clip to version 2. Undo restores it.
 5. Assign a profile with a 31-light Shield, save the show and reopen it. Soft ribbon still opens, with both versions.
 6. Select a clip on the 31-light part and choose **Compare looks**. Add Soft ribbon with the same lap time and again with the same pace. They read 4.34 seconds at 140 ms per light and 2.17 seconds at 70 ms per light.
 7. Save a clip with several parts as one look. Place it on the new prop. **Place** stays off until each part has a choice.

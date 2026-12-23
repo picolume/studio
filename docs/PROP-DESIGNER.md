@@ -8,7 +8,7 @@ This is a proposed walkthrough for a first volunteer session. Only the next sect
 
 ## What you can do in Studio today
 
-1. Open **Effects → Custom → Prop designer → New**. Keep the reference beside Studio. Give this build its own profile. Check the LED count and hardware settings before splitting the strip. Changing the count later resizes the parts proportionally.
+1. Open **Effects → Sequences → Prop designer → New**. Keep the reference beside Studio. Give this build its own profile. Check the LED count and hardware settings before splitting the strip. Changing the count later resizes the parts proportionally.
 2. Choose **Draw**, click along the route starting at the data input and choose **Finish**. Draw replaces the current path. Drag a corner or click a line to insert a point. **Mirror route** flips the drawing horizontally. **Reverse path** changes which end comes first. Check the part boundaries separately.
 3. Use **Split strip**, then **Split part**. Name each range and adjust **Last LED** at the interior boundaries. For the 2026 example, make six ranges ending at 33, 50, 77, 139, 144 and 164. **Test chase** shows the simulated order.
 4. Review **Assign on save** and the number already assigned. **Save profile** updates the project profile for everyone linked to it. Save the show to keep it in the `.lum` file. **Save a library copy** keeps a separate local copy. New sequences can take the profile layout. Existing sequences and clips keep their own copies.

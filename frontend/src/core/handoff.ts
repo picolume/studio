@@ -71,7 +71,7 @@ export const compared = {
   Formations: ['drill'],
   'People and props': ['performers', 'sections', 'profiles', 'legacyDefaultProfileId'],
   'Moments, phrases and notes': ['music'],
-  'Saved looks and prop plans': ['library', 'plans'],
+  'Saved effects and prop plans': ['library', 'plans'],
   Title: ['name', 'subtitle'],
 } as const satisfies Record<string, readonly (keyof Show)[]>;
 
@@ -148,7 +148,7 @@ export function compareVersions(nowRaw: Show, thenRaw: Show, nowMusic: MusicFile
     performers: listChange('people', now.performers, then.performers),
     sections: listChange('sections', now.sections, then.sections),
     profiles: listChange('prop types', now.profiles, then.profiles),
-    library: listChange('saved looks', now.library, then.library),
+    library: listChange('saved effects', now.library, then.library),
     plans: listChange('plans', now.plans, then.plans),
     music: [
       listChange('moments', now.music?.moments, then.music?.moments),

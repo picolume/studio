@@ -5,6 +5,8 @@ import { compiled, edit, loadDocument, undo, useEditor } from '../state/store';
 import { openAccess, share } from '../state/access';
 import { rehearsal, projectArchive, rehearsalArchive, type Rehearsal } from '../core/rehearsal';
 import { lightCheck } from '../core/studio';
+import { startCustom } from '../core/customEffect';
+import { readEffects, writeEffects } from '../core/myEffects';
 
 // Load the self-contained player without a web server or access to receivers.
 async function checkPlayer() {
@@ -61,6 +63,17 @@ type Probe = {
 };
 export const packageProbe = (window as unknown as { go?: { main?: { PackageProbe?: Probe } } }).go?.main
   ?.PackageProbe;
+
+// Keeps an effect in the app's own settings file, and refuses to write over a newer copy.
+async function checkEffects({ effects }: ReturnType<typeof getBackend>) {
+  if ((await effects.read()) !== '') throw Error('My effects was not empty at first');
+  const item = { id: 'check', kind: 'effect', name: 'Check', note: '' } as const;
+  const look = { effect: 'custom', params: {}, custom: startCustom() };
+  const text = writeEffects([{ ...item, versions: [{ leds: 164, look }] }]);
+  if (!(await effects.write('', text)) || (await effects.read()) !== text) throw Error('My effects was not saved');
+  if (await effects.write('', '{}')) throw Error('My effects wrote over a newer copy');
+  if (readEffects(await effects.read())[0]?.name !== 'Check') throw Error('My effects did not come back');
+}
 
 // Runs the helper from the same executable and reads the open show through it.
 async function checkAccess(probe: Probe) {
@@ -144,6 +157,7 @@ async function checkAccess(probe: Probe) {
 // Runs in WebView2 against the extracted executable, using the regular Wails bindings.
 export async function checkPackage(probe: Probe) {
   const backend = getBackend();
+  await checkEffects(backend);
   try {
     const show = useEditor.getState().show;
     if (

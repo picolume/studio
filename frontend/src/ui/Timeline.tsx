@@ -42,6 +42,7 @@ import { effectName } from '../core/customEffect';
 import { clipSpan, partPhases } from '../core/parts';
 import { activeLayers, blendNames, clockMs, retimeLayers } from '../core/layers';
 import { EFFECTS } from '../core/effects';
+import { DRAG, placeEffect, type EffectRef } from './effectShelf';
 import { peakRange } from '../core/audio';
 import { useAudio, toggleMute, setVolume } from '../state/audio';
 import { exactTime, momentBeat, momentShowMs } from '../core/music';
@@ -577,9 +578,14 @@ export const Timeline = memo(function Timeline() {
                   onDrop={(e) => {
                     e.preventDefault();
                     const id = e.dataTransfer.getData('application/x-picolume-effect');
-                    if (!EFFECTS[id]) return;
+                    const saved = e.dataTransfer.getData(DRAG);
+                    if (!saved && !EFFECTS[id]) return;
                     const start = cmd.snapBeat(tm.msToBeat(cursorAt(e.clientX, e.currentTarget, ms)));
                     if (t.lock) return toast('Track is locked');
+                    if (saved) {
+                      seek(start);
+                      return placeEffect(JSON.parse(saved) as EffectRef, t.id, start);
+                    }
                     cmd.addClip(id, t.id, start);
                     seek(start);
                     space({ tab: 'Inspector' });

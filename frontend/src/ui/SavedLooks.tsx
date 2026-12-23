@@ -1,5 +1,5 @@
-import { ArrowRight, BookmarkPlus, RotateCcw, Trash2, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, BookmarkPlus, RotateCcw, Star, Trash2, X } from 'lucide-react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { effectName, lightColor } from '../core/customEffect';
 import { EFFECTS } from '../core/effects';
 import { formatLights } from '../core/layers';
@@ -47,12 +47,16 @@ import type {
   SequenceStep,
   Show,
 } from '../core/model';
+import { adoptEffect, isEffect, keptAs, renameEffect, type Reusable } from '../core/myEffects';
 import { looksIn } from '../core/parts';
 import { planSequence } from '../core/sequences';
 import { targetProfile } from '../core/sequenceStart';
 import { formatTime, tempoMapOf } from '../core/tempo';
-import { setPlaying, snapBeat, targetTrackId } from '../state/commands';
+import { snapBeat, targetTrackId } from '../state/commands';
+import { keep, useMyEffects } from '../state/myEffects';
 import { edit, toast, useEditor } from '../state/store';
+import { Drafting } from './drafting';
+import { linkFor, type EffectRef } from './effectShelf';
 import { Btn, Num } from './kit';
 import { LightsInput } from './LightsInput';
 import { NameInput } from './planFields';
@@ -63,7 +67,7 @@ import './library.css';
 
 type Effect = Extract<SavedItem, { kind: 'effect' }>;
 const plural = (n: number, what: string) => n + ' ' + what + (n === 1 ? '' : 's');
-const kindNames: Record<SavedKind, string> = { palette: 'palette', effect: 'effect', layered: 'layered look' };
+const kindNames: Record<SavedKind, string> = { palette: 'palette', effect: 'effect', layered: 'layered effect' };
 /** Runs an edit and shows why it was refused. */
 function attempt(action: () => void) {
   try {
@@ -134,7 +138,7 @@ function SaveForm({
           Cancel
         </button>
         <button className="active" disabled={!name.trim()} onClick={() => save(name, note.trim())}>
-          {existing ? 'Save version ' + (existing.versions.length + 1) : 'Save to library'}
+          {existing ? 'Save version ' + (existing.versions.length + 1) : 'Save to this show'}
         </button>
       </div>
     </div>
@@ -148,7 +152,11 @@ function store(show: Show, item: NewSaved, then?: (link: { id: string; version: 
 }
 
 /** Saves one look, uses a saved one, and says how this copy differs from where it came from. */
-export function SavedControls({
+/** Saving and linking belong to a show, so an effect edited apart from one has neither. */
+export function SavedControls(props: Parameters<typeof ShowSavedControls>[0]) {
+  return useContext(Drafting) ? null : <ShowSavedControls {...props} />;
+}
+function ShowSavedControls({
   look,
   leds,
   place,
@@ -164,7 +172,27 @@ export function SavedControls({
   const [form, open] = useState<'save' | { use: string } | null>(null);
   const linked = linkedTo(show, look);
   const effects = show.library?.filter((s): s is Effect => s.kind === 'effect') ?? [];
-  const using = typeof form === 'object' && form ? effects.find((s) => s.id === form.use) : undefined;
+  const mine = useMyEffects((s) => s.items);
+  // A kept effect that is already in the show the same way is offered once.
+  const kept = mine.filter(
+    (s): s is Effect => s.kind === 'effect' && !effects.some((e) => e.id === s.id && keptAs(mine, e) === 'same'),
+  );
+  const [from, id] = typeof form === 'object' && form ? form.use.split(/:(.*)/) : [];
+  const using = (from === 'mine' ? kept : effects).find((s) => s.id === id);
+  function use(next: Look) {
+    open(null);
+    if (from !== 'mine') return change(next);
+    // The show gets its own copy, so it never depends on this computer.
+    let own: Look;
+    attempt(() => {
+      edit('Use ' + using!.name, (d) => {
+        own = { ...next, saved: { ...next.saved!, ...adoptEffect(d, using!) } };
+        const target = place && lookAt(d, place);
+        if (target) putLook(target, own);
+      });
+      if (!place) change(own);
+    });
+  }
   function save(name: string, note: string) {
     const { version, fit } = savedLook(look, leds, name);
     const own = (link: { id: string; version: number }): Look => {
@@ -188,7 +216,7 @@ export function SavedControls({
     if (!done) return;
     if (!place) change(own(link!));
     open(null);
-    toast('Saved ' + name.trim() + ' to this show’s library');
+    toast('Saved ' + name.trim() + ' in this show');
   }
   const swap = (version: number) => {
     const item = linked!.item,
@@ -196,9 +224,9 @@ export function SavedControls({
       { fit } = linked!.link;
     change({ ...structuredClone(fitLook(from.look, from.leds, fit)), saved: { id: item.id, version, fit } });
   };
-  if (!canSave(look) && !effects.length) return null;
+  if (!canSave(look) && !effects.length && !kept.length) return null;
   return (
-    <div className="savedControls" role="group" aria-label="Saved look">
+    <div className="savedControls" role="group" aria-label="Saved effect">
       {linked && (
         <>
           <span role="status">
@@ -224,29 +252,42 @@ export function SavedControls({
                 Use version {linked.newest}
               </button>
             )}
+            {!linked.changes.length &&
+              linked.newest === linked.link.version &&
+              keptAs(mine, linked.item) !== 'same' && <KeepButton item={linked.item} />}
           </div>
         </>
       )}
       {form !== 'save' && (
         <div className="inline">
-          {effects.length > 0 && (
+          {effects.length + kept.length > 0 && (
             <select
-              aria-label="Use a saved look"
-              value={using?.id ?? ''}
+              aria-label="Use a saved effect"
+              value={typeof form === 'object' && form ? form.use : ''}
               onChange={(e) => open(e.target.value ? { use: e.target.value } : null)}
             >
-              <option value="">Use a saved look…</option>
-              {effects.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
+              <option value="">Use a saved effect…</option>
+              {[
+                { label: 'This show', from: 'show', items: effects },
+                { label: 'My effects', from: 'mine', items: kept },
+              ].map(
+                (g) =>
+                  g.items.length > 0 && (
+                    <optgroup key={g.from} label={g.label}>
+                      {g.items.map((s) => (
+                        <option key={s.id} value={g.from + ':' + s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ),
+              )}
             </select>
           )}
           {canSave(look) && (
             <button className="soft" onClick={() => open('save')}>
               <BookmarkPlus />
-              Save look
+              Save effect
             </button>
           )}
         </div>
@@ -261,16 +302,7 @@ export function SavedControls({
         />
       )}
       {using && (
-        <UseSaved
-          key={using.id}
-          item={using}
-          leds={leds}
-          close={() => open(null)}
-          use={(next) => {
-            change(next);
-            open(null);
-          }}
-        />
+        <UseSaved key={from + ':' + using.id} item={using} leds={leds} close={() => open(null)} use={use} />
       )}
     </div>
   );
@@ -405,7 +437,7 @@ export function SaveLayered({ clip, leds }: { clip: Clip; leds: number }) {
     return (
       <button className="soft wide" onClick={() => toggle(true)}>
         <BookmarkPlus />
-        Save all {clip.segments ? 'parts' : 'layers'} as one look
+        Save all {clip.segments ? 'parts' : 'layers'} as one effect
       </button>
     );
   return (
@@ -418,7 +450,7 @@ export function SaveLayered({ clip, leds }: { clip: Clip; leds: number }) {
         const item: NewSaved = { kind: 'layered', name, note, version: { leds, step } };
         if (!attempt(() => edit('Save ' + name.trim(), (d) => void store(d, item)))) return;
         toggle(false);
-        toast('Saved ' + name.trim() + ' to this show’s library');
+        toast('Saved ' + name.trim() + ' in this show');
       }}
     />
   );
@@ -433,6 +465,7 @@ export function PaletteControls({
   change: (color: CustomEffect['color']) => void;
 }) {
   const library = useEditor((s) => s.show.library);
+  const drafting = useContext(Drafting);
   const [saving, save] = useState(false);
   const palettes = library?.filter((s) => s.kind === 'palette') ?? [];
   if (saving)
@@ -450,6 +483,7 @@ export function PaletteControls({
         }}
       />
     );
+  if (drafting && !palettes.length) return null;
   return (
     <div className="inline paletteControls">
       {palettes.length > 0 && (
@@ -469,10 +503,12 @@ export function PaletteControls({
           ))}
         </select>
       )}
-      <button className="soft" onClick={() => save(true)}>
-        <BookmarkPlus />
-        Save colors
-      </button>
+      {!drafting && (
+        <button className="soft" onClick={() => save(true)}>
+          <BookmarkPlus />
+          Save colors
+        </button>
+      )}
     </div>
   );
 }
@@ -628,63 +664,49 @@ export function PartMap({
   );
 }
 
-// ------------------------------------------------------------ the library
+// ------------------------------------------------------------ details
 
-function swatches(item: SavedItem): string[] {
+export function swatches(item: SavedItem): string[] {
   const v = item.versions.at(-1)!;
   if ('colors' in v) return v.colors.map((c) => c.color);
   if ('step' in v) return (v.step.segments ?? [v.step]).map((p) => lightColor(p));
   return v.look.custom?.color.stops.map((s) => s.color) ?? [lightColor(v.look)];
 }
-export function SavedLibrary() {
-  const library = useEditor((s) => s.show.library);
-  const [opened, open] = useState<string | null>(null);
-  const item = library?.find((s) => s.id === opened);
-  const list = (title: string, items: SavedItem[]) =>
-    items.length > 0 && (
-      <>
-        <h4>{title}</h4>
-        {items.map((s) => (
-          <div key={s.id} className="seqCard">
-            <button
-              className="seqOpen"
-              onClick={() => {
-                setPlaying(false);
-                open(s.id);
-              }}
-            >
-              <b>{s.name}</b>
-              <span>
-                {s.kind === 'palette' ? plural(s.versions.at(-1)!.colors.length, 'color') : kindNames[s.kind]}
-                {s.versions.length > 1 && ' · version ' + s.versions.length}
-              </span>
-            </button>
-            <div className="seqBar">
-              {swatches(s).map((color, i) => (
-                <span key={i} style={{ flex: 1, background: color }} />
-              ))}
-            </div>
-          </div>
-        ))}
-      </>
-    );
-  return (
-    <>
-      {list('Saved looks', library?.filter((s) => s.kind !== 'palette') ?? [])}
-      {list('Palettes', library?.filter((s) => s.kind === 'palette') ?? [])}
-      {!library?.length && <p>To reuse a look, select a clip and choose Save look in the Inspector.</p>}
-      {item && <SavedDialog key={item.id} item={item} close={() => open(null)} />}
-    </>
-  );
-}
-
-function SavedDialog({ item, close }: { item: SavedItem; close: () => void }) {
+/** The window around one saved item. */
+export function SavedFrame({ name, close, children }: { name: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const el = ref.current!;
     el.showModal();
     return () => el.close();
   }, []);
+  return (
+    <dialog
+      ref={ref}
+      role="dialog"
+      aria-label={name}
+      className="savedDialog"
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+    >
+      <div className="between title">
+        <h2>{name}</h2>
+        <Btn title="Close details" onClick={close}>
+          <X />
+        </Btn>
+      </div>
+      {children}
+    </dialog>
+  );
+}
+/** Where a drop asked for an effect. Without it, the playhead and the selected track decide. */
+export interface Spot {
+  trackId?: string;
+  start?: number;
+}
+export function SavedDialog({ item, spot, close }: { item: SavedItem; spot?: Spot; close: () => void }) {
   const show = useEditor((s) => s.show);
   const [version, choose] = useState(item.versions.length);
   const [removing, remove] = useState(false);
@@ -708,22 +730,7 @@ function SavedDialog({ item, close }: { item: SavedItem; close: () => void }) {
         ? lookNeeds(current.look, current.leds)
         : [];
   return (
-    <dialog
-      ref={ref}
-      role="dialog"
-      aria-label={item.name}
-      className="savedDialog"
-      onCancel={(e) => {
-        e.preventDefault();
-        close();
-      }}
-    >
-      <div className="between title">
-        <h2>{item.name}</h2>
-        <Btn title="Close saved look" onClick={close}>
-          <X />
-        </Btn>
-      </div>
+    <SavedFrame name={item.name} close={close}>
       <div className="dialogBody">
         <div className="savedFields">
           <NameInput
@@ -733,7 +740,13 @@ function SavedDialog({ item, close }: { item: SavedItem; close: () => void }) {
               const other = savedNamed(show, item.kind, name);
               if (other && other.id !== item.id)
                 toast('Another ' + kindNames[item.kind] + ' has that name', 'error');
-              else patch('Rename ' + item.name, { name });
+              else
+                edit('Rename ' + item.name, (d) =>
+                  renameEffect(
+                    d.library!.find((s) => s.id === item.id)!,
+                    name,
+                  ),
+                );
             }}
           />
           <label>
@@ -785,7 +798,7 @@ function SavedDialog({ item, close }: { item: SavedItem; close: () => void }) {
               ))}
             </ul>
             {uses.length > 0 && <Uses item={item} uses={uses} version={at} show={show} />}
-            <PlaceSaved key={at} item={item} version={at} close={close} />
+            <PlaceSaved key={at} from="show" item={item} version={at} spot={spot} close={close} />
           </>
         )}
         {'colors' in current && <p>To use these, choose Use a palette in a custom effect’s color controls.</p>}
@@ -815,21 +828,44 @@ function SavedDialog({ item, close }: { item: SavedItem; close: () => void }) {
         ) : (
           <>
             <span>Saved in this show. Placed copies stay independent.</span>
+            {isEffect(item) && <KeepButton item={item} />}
             <Btn title={'Remove ' + item.name} onClick={() => remove(true)}>
               <Trash2 />
             </Btn>
           </>
         )}
       </div>
-    </dialog>
+    </SavedFrame>
+  );
+}
+/** Keeps an effect on this computer, or brings the kept copy up to date. */
+function KeepButton({ item }: { item: Reusable }) {
+  const kept = useMyEffects((s) => keptAs(s.items, item));
+  return (
+    <button className="soft" disabled={kept === 'same'} onClick={() => void keep(item)}>
+      <Star />
+      {kept === 'no' ? 'Keep in My effects' : kept === 'same' ? 'In My effects' : 'Update My effects'}
+    </button>
   );
 }
 
-function PlaceSaved({ item, version, close }: { item: SavedItem; version: number; close: () => void }) {
+export function PlaceSaved({
+  from,
+  item,
+  version,
+  spot,
+  close,
+}: {
+  from: EffectRef['from'];
+  item: SavedItem;
+  version: number;
+  spot?: Spot;
+  close: () => void;
+}) {
   const show = useEditor((s) => s.show);
   const saved = item.versions[version - 1]!;
-  const [trackId, target] = useState(() => targetTrackId() ?? '');
-  const [start] = useState(() => snapBeat(beat()));
+  const [trackId, target] = useState(() => spot?.trackId ?? targetTrackId() ?? '');
+  const [start] = useState(() => spot?.start ?? snapBeat(beat()));
   const [length, resize] = useState('step' in saved ? saved.step.length : 8);
   const [replace, confirm] = useState(false);
   const profile = targetProfile(show, trackId);
@@ -861,11 +897,22 @@ function PlaceSaved({ item, version, close }: { item: SavedItem; version: number
   );
   const drawing = useMemo(() => steps, [key]);
   function place() {
-    if (!plan?.clips) return;
+    if (!plan?.clips || !isEffect(item)) return;
+    const { clips, ids } = plan;
+    const done = attempt(() =>
+      edit('Place ' + item.name, (d) => {
+        const link = linkFor(d, from, item, version);
+        d.clips = clips;
+        if ('look' in saved && from !== 'show')
+          d.clips = clips.map((c) => {
+            if (!ids.includes(c.id)) return c;
+            const { saved: old, ...plain } = c;
+            return link ? { ...plain, saved: { ...old!, ...link } } : plain;
+          });
+      }),
+    );
+    if (!done) return;
     close();
-    edit('Place ' + item.name, (d) => {
-      d.clips = plan.clips;
-    });
     select(plan.ids);
     seek(start);
     toast('Placed ' + item.name + ' · Ctrl+Z to undo');
@@ -874,7 +921,7 @@ function PlaceSaved({ item, version, close }: { item: SavedItem; version: number
     <div className="placeSaved" role="group" aria-label="Place it">
       <h4>Place it</h4>
       {'look' in saved && (
-        <p>This covers the whole prop. For one part, select its clip and choose Use a saved look.</p>
+        <p>This covers the whole prop. For one part, select its clip and choose Use a saved effect.</p>
       )}
       <div className="savedFields">
         <TargetTrack

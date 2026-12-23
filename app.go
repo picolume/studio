@@ -41,14 +41,15 @@ type App struct {
 	devices      *device.Manager
 	ledger       *device.Ledger
 	// audio holds the open show's audio files and serves them at audiostore.URLPrefix.
-	audio      *audiostore.Store
-	filesMu    sync.Mutex
-	pending    *pendingProject
-	sequence   uint64
-	recentPath string
-	launchFile string
-	current    fileRevision
-	dirty      atomic.Bool
+	audio       *audiostore.Store
+	filesMu     sync.Mutex
+	pending     *pendingProject
+	sequence    uint64
+	recentPath  string
+	effectsPath string
+	launchFile  string
+	current     fileRevision
+	dirty       atomic.Bool
 	// reloadTimeout overrides how long uploads wait for receivers to reload (tests).
 	reloadTimeout time.Duration
 }
@@ -70,6 +71,7 @@ func newAppAt(config string) *App {
 	if ledgerPath != "" {
 		app.recoveryDir = filepath.Join(filepath.Dir(ledgerPath), "Recovery")
 		app.recentPath = filepath.Join(filepath.Dir(ledgerPath), "recent.json")
+		app.effectsPath = filepath.Join(filepath.Dir(ledgerPath), "effects.json")
 	}
 	app.ResetAudio()
 	return app

@@ -75,7 +75,7 @@ Use on the prepared 60 BPM practice project. Confirm the target track is named *
 
 Compare the returned draft to the [exact address table](UPDATED-2026-SCENES.md#scene-19--a-complete-studio-recipe). Check the full 164 addresses, 15 parts, one play, no motion and beat 315 end. If correct, apply once and listen in the main editor. Saving a sequence adds a template to the project. Save the .lum separately. This prompt is a suggested exercise, with no guarantee that a provider will return a correct proposal.
 
-**Manual path.** At beat 310 use **Effects → Custom → New sequence**, select the track, use the prop profile and reduce the sequence to one step. Split only the shield into the ten ranges, set each part to Solid, type the hex colors and set the shared duration to five. Save the template, then place it once. Check the replacement warning before continuing. The 15-part hold and normal six-part looks belong in separate templates because the layout is shared by all steps of a template.
+**Manual path.** At beat 310 use **Effects → Sequences → New sequence**, select the track, use the prop profile and reduce the sequence to one step. Split only the shield into the ten ranges, set each part to Solid, type the hex colors and set the shared duration to five. Save the template, then place it once. Check the replacement warning before continuing. The 15-part hold and normal six-part looks belong in separate templates because the layout is shared by all steps of a template.
 
 ## 4 · Build and review the rest of the show
 

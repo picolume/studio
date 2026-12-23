@@ -7,6 +7,7 @@ import { placeSet, type Shape } from '../core/studio';
 import { positionAt } from '../core/drill';
 import type { Clip } from '../core/model';
 import { laterPiece } from '../core/layers';
+import type { EffectDraft } from '../core/myEffects';
 import type { LookTarget } from '../core/looks';
 import type { LayerView } from '../core/render';
 
@@ -44,6 +45,12 @@ interface Workspace {
   layerView?: LayerView | null;
   /** The clip part whose looks are being compared. */
   compare?: LookTarget | null;
+  /** The effect somebody is looking at in the Effects panel. Looking never changes the show. */
+  picked?: { from: 'show' | 'mine' | 'used' | 'builtin'; id: string } | null;
+  /** The reusable effect whose details are open, and where a drop asked for it. */
+  effect?: { from: 'show' | 'mine' | 'used'; id: string; trackId?: string; start?: number } | null;
+  /** The effect being made or changed for My effects, apart from any show. */
+  editing?: EffectDraft | null;
   /** The clip whose parts are being timed, and the part to start on. */
   partTiming?: { clipId: string; part: string } | null;
   /** The passage open in the show review. */

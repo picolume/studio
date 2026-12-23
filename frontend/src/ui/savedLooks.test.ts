@@ -61,7 +61,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   document.body.replaceChildren();
-  space({ compare: null, tab: 'Inspector' });
+  space({ compare: null, effect: null, tab: 'Inspector' });
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -97,22 +97,27 @@ const inspect = (id: string) => {
   act(() => root.render([createElement(Inspector, { key: 1 }), createElement(CompareLooks, { key: 2 })]));
   type('Strip part', '1');
 };
+const details = async (name: string) => {
+  act(() => space({ tab: 'Effects' }));
+  await act(async () => root.render(createElement(Inspector)));
+  click('Details of ' + name);
+};
 const shield = (id: string) => get().show.clips.find((c) => c.id === id)!.segments![1]!;
 const trail = (id: string) => shield(id).custom!.motion!.trail;
 
-it('saves a look, edits one copy, then updates only the uses somebody picks', () => {
+it('saves a look, edits one copy, then updates only the uses somebody picks', async () => {
   inspect('one');
-  click('Save look');
+  click('Save effect');
   expect(text('.saveForm')).toContain('Set up on 62 lights.');
   expect(text('.saveForm')).toContain('are not saved with it');
-  click('Save to library');
+  click('Save to this show');
   // Saving and linking this copy are one step.
   expect(get().past).toHaveLength(1);
   expect(shield('one').saved).toMatchObject({ version: 1, fit: { leds: 62 } });
   expect(text('.savedControls [role="status"]')).toBe('Soft ribbon · version 1 · as saved');
 
   inspect('two');
-  choose('Use a saved look', 'Soft ribbon');
+  choose('Use a saved effect', 'Soft ribbon');
   click('Use Soft ribbon');
   const saved = get().show.library;
   type('Trail behind the head', '4');
@@ -124,15 +129,14 @@ it('saves a look, edits one copy, then updates only the uses somebody picks', ()
   expect(trail('two')).toBe(9);
   act(() => void undo());
 
-  click('Save look');
+  click('Save effect');
   expect(text('.saveForm')).toContain('Adds version 2 of Soft ribbon.');
   click('Save version 2');
   expect([trail('one'), trail('two')]).toEqual([9, 4]);
   expect(get().show.library![0]!.versions).toHaveLength(2);
   expect(get().show.library![0]!.versions[0]).toEqual(saved![0]!.versions[0]);
 
-  act(() => root.render(createElement(SequenceLibrary)));
-  act(() => document.querySelector<HTMLButtonElement>('.seqOpen')!.click());
+  await details('Soft ribbon');
   expect(text('.savedDialog')).toContain('Changed from version 1: Trail: 9 lights');
   expect(text('.savedUses h4')).toBe('Used in 2 places');
   click('Update 1 use to version 2');
@@ -155,14 +159,14 @@ it('saves a look, edits one copy, then updates only the uses somebody picks', ()
 
 it('compares a 4.34-second lap with a 2.17-second lap on 31 lights', () => {
   inspect('one');
-  click('Save look');
-  click('Save to library');
+  click('Save effect');
+  click('Save to this show');
   inspect('short');
   const before = get().show;
   // The Inspector stays open behind the window with the same controls.
   const lap = () => document.querySelector<HTMLInputElement>('.lookSide [aria-label="One lap takes"]')!.value;
   click('Compare looks for Shield');
-  const options = [...field('Add a look').querySelectorAll('optgroup[label="Saved looks"] option')];
+  const options = [...field('Add a look').querySelectorAll('optgroup[label="Saved effects"] option')];
   expect(options.map((o) => o.textContent)).toEqual([
     'Soft ribbon · 4.34-second lap (same lap time)',
     'Soft ribbon · 2.17-second lap (same pace)',
@@ -183,12 +187,12 @@ it('compares a 4.34-second lap with a 2.17-second lap on 31 lights', () => {
   expect(get().show.library).toBe(before.library);
 });
 
-it('places a layered look on another prop only after every part has a choice', () => {
+it('places a layered look on another prop only after every part has a choice', async () => {
   inspect('one');
   click('Add layer');
-  click('Save all parts as one look');
+  click('Save all parts as one effect');
   type('Saved name', 'Return');
-  click('Save to library');
+  click('Save to this show');
   const saved = structuredClone(get().show.library![0]!);
   act(() =>
     edit('New prop', (d) => {
@@ -205,8 +209,7 @@ it('places a layered look on another prop only after every part has a choice', (
       };
     }),
   );
-  act(() => root.render(createElement(SequenceLibrary)));
-  act(() => document.querySelector<HTMLButtonElement>('.seqOpen')!.click());
+  await details('Return');
   // The matching name is filled in. The other is not guessed.
   expect([field('Plays on Frame').value, field('Plays on Shield').value]).toEqual(['', '1']);
   expect(text('.placeSaved')).toContain('Choose what plays on every part first.');
@@ -267,7 +270,7 @@ it('saves colors by themselves and uses them without moving anything else', () =
   inspect('one');
   click('Save colors');
   type('Saved name', '2026 Shield');
-  click('Save to library');
+  click('Save to this show');
   inspect('two');
   act(() =>
     edit(

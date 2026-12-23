@@ -73,7 +73,7 @@ Use **Export → Preview rehearsal ZIP** for a printable run sheet, the editable
 Choose **Full band demo** from the project menu to open **Afterglow** during **Bloom**, with 120 performers in the Wings set. Press **Home** then **Space** for the full 48-second show. Press **F** for a field-only view and **Esc** to return.
 
 1. Click a lit prop in **Sequence**. Its active clip opens in the inspector. Change its color and scrub the waveform. The sun button at the top right of the field toggles prop glow in Stadium and Overhead without changing the show. Switch the camera to **LED strips** for a closer look at each sequence.
-2. Open **Effects → Library** to drag an effect onto a track or click to add it at the playhead. Choose **Custom** to build and reuse your own sequences.
+2. Open **Effects** and click an effect to see it move. Drag it onto a track, or press **Enter** to add it at the playhead. Your own effects are at the top. Choose **Sequences** to build and reuse your own sequences.
 3. In **Formation**, enter a beat and choose a shape, or select a performer to enter field coordinates in yards. Shift-click to move several together. A change between existing sets creates a new set. Under **Transition**, choose a pair of formations and enter move counts or seconds. **Preview** plays the move and stops at the arrival beat. Stage a **Prism** or **Field Wipe** clip to turn the positions at its start into a spatial lighting pattern.
 4. In **Rehearse**, choose a cue to start playback there. **Loop on cue** repeats the section through the next marker. These controls run the local simulation.
 5. **Save** creates an editable `.lum` with the music. **Export** checks the compiled event budget, cue assignments, hardware and overlaps, then writes the receiver's `show.bin`. Afterglow uses 121 events and 8,132 bytes on the receiver.
@@ -86,12 +86,12 @@ Use the menu beside **PicoLume Studio → New show**. Pick the size of the ensem
 * **Soundtrack** also keeps a music map. Play the recording and choose **Mark a hit here**. A hit keeps its time in the recording, so it stays at 5:10 when you correct the tempo. A phrase keeps its counts. Studio suggests places where the loudness changes. Keep or reject each one. If a tempo change affects the map, Studio shows what moves and what no longer lines up before changing anything.
 * **Show settings** edits tempo segments, meter, rehearsal marks and remote slots A–D. Counts start at beat 0. Measure and count displays start at 1. Changing tempo moves clips with their counts. Timecode shows minutes, seconds, and hundredths.
 * **Import drill** accepts coordinate text copied from printed sheets and CSV/TSV data. Match labels, check the field preview, and confirm the import. Assign hardware to any newly added players. Drill is a design aid. Receivers only play lighting events.
-* **Effects → Library** supports drag and drop. Click an effect to insert it on the selected track at the playhead. Drag clip edges to trim. Hold Alt to bypass snap. Shift-click clips for batch editing. Drag the divider above the transport to resize the timeline. The footer lists keyboard shortcuts.
+* **Effects** supports drag and drop. Click an effect to preview it without changing the show. Press **Enter** or choose **Add at playhead** to put it on the selected track. Drag clip edges to trim. Hold Alt to bypass snap. Shift-click clips for batch editing. Drag the divider above the transport to resize the timeline. The footer lists keyboard shortcuts.
 * The highest active track wins. Within a track, the latest starting clip wins. Equal starts favor the latest entry. Hide and solo are preview controls. Every track exports.
 
 ## Build a custom sequence
 
-In **Sequence**, move the playhead to the first beat you want to light. Open **Effects → Custom → New sequence**. Choose the target track and starting layout, then select **Continue**. Change each step's effect and duration, then add, duplicate, reorder or remove steps. The preview loops one pass at the show's tempo using the first assigned prop's strip length. Scrub the colored bar to inspect individual moments.
+In **Sequence**, move the playhead to the first beat you want to light. Open **Effects → Sequences → New sequence**. Choose the target track and starting layout, then select **Continue**. Change each step's effect and duration, then add, duplicate, reorder or remove steps. The preview loops one pass at the show's tempo using the first assigned prop's strip length. Scrub the colored bar to inspect individual moments.
 
 * **Save sequence** keeps the template in this project's library. Save the show to write it to the `.lum`. Older Studio builds may drop the library if they resave the project.
 * Choose a target track and number of plays, then use **Save & place**. Confirm any replacement on that track first. A clip cut by the replacement keeps the portions outside the span. Each remaining portion starts its effect again. Undo reverses the whole operation.
@@ -105,7 +105,7 @@ Each step has a shared duration. Select each part to choose its own effect, colo
 
 ### Design and reuse a prop
 
-Open **Effects → Custom → Prop designer**. Start with a preset or draw the route in wiring order. Drag corners, click a line to insert a point and run **Test chase** to check direction. LED 1 marks the input. Studio spaces the LEDs by distance along the path. Divide the strip into named parts and set the hardware options. Changing the LED count resizes the parts proportionally.
+Open **Effects → Sequences → Prop designer**. Start with a preset or draw the route in wiring order. Drag corners, click a line to insert a point and run **Test chase** to check direction. LED 1 marks the input. Studio spaces the LEDs by distance along the path. Divide the strip into named parts and set the hardware options. Changing the LED count resizes the parts proportionally.
 
 **Save profile** updates the show and all performers already using this profile. Choose a group under **Assign on save** to apply it to more performers. **Save a library copy** stores an independent snapshot on this device. Open it in another show, assign it, then save the show. Project profiles travel in the .lum file. Library copies stay local to the current Studio or browser installation.
 
@@ -145,9 +145,19 @@ Select a clip with several parts and choose **Part timing**. Each part has its o
 
 Now and Draft play side by side. **What changes** lists every time that moved and which parts look different. An edge on a fixed hit stays put. **Apply** is one undo step. Receivers can play these changes when they use receiver effects.
 
-### Save and reuse looks
+### Save and reuse effects
 
-Choose **Save look** on any effect, **Save colors** under its color stops, or **Save all parts as one look** on a clip with parts or layers. Saved items are in **Effects → Custom** and stay in the .lum file. Every use is an independent copy. Saving again under the same name adds a version. Open the item to choose which uses to update.
+The **Effects** panel lists your own effects above the built-in ones:
+
+* **My effects** are kept on this computer and are ready in every show.
+* **Saved in this show** travel in the .lum file. Choose the star to keep one in **My effects**.
+* **Used here, not saved** are custom effects, split strips and layered clips on the timeline. Choose **Save** to keep one in the show.
+
+Choose **New custom effect** to make an effect in its own window. It saves in **My effects** and adds nothing to the timeline. Choose **Edit** on its preview to change it later. Clips already on the timeline keep the effect they have. For any other effect, choose **Edit a copy** or **Make my own version**.
+
+Click any of them to preview it, then drag it to the timeline or press **Enter** to use it. An effect from **My effects** is copied into the show, so the show opens on another computer without it. Later changes to the kept effect do not reach the show. To move effects to another computer, choose **Save to file**, tick the effects and save the `.lumeffects` file. Choose **Add from file** on the other computer. The effects do not have to be saved or kept first. A preview also has its own **Save to file** for one effect. Adding a file never replaces an effect you already have. Studio for Windows and Studio in a browser keep separate lists.
+
+You can also choose **Save effect** in the Inspector, **Save colors** under its color stops, or **Save all parts as one effect** on a clip with parts or layers. Every use is an independent copy. Saving again under the same name adds a version. Open the item to choose which uses to update.
 
 On a prop with a different number of lights, choose whether to keep the lap time or the pace, and whether trails keep their length. For a look with several parts, choose what plays on each part. Studio fills in matching names only. If a saved sequence does not match the prop, choose **Fit to** in the sequence editor. That makes a copy.
 

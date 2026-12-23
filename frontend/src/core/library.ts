@@ -184,7 +184,7 @@ export function linkedTo(show: Show, look: Look) {
   const original = { ...fitLook(from.look, from.leds, link.fit), saved: link };
   return { item, link, original, changes: lookChanges(original, look), newest: item.versions.length };
 }
-function* everyLook(show: Show): Generator<[Place, Look]> {
+export function* everyLook(show: Show): Generator<[Place, Look]> {
   function* inStep(step: SequenceStep, place: Omit<Place, 'part' | 'layer'>): Generator<[Place, Look]> {
     if (step.segments)
       for (const [part, look] of step.segments.entries()) {
@@ -236,7 +236,7 @@ export function saveToLibrary(show: Show, { kind, name, note, version }: NewSave
   const library = (show.library ??= []);
   const item = savedNamed(show, kind, name);
   if (!item) {
-    if (library.length >= MAX_SAVED) throw Error('The library is full. Remove a saved look first.');
+    if (library.length >= MAX_SAVED) throw Error('The library is full. Remove a saved effect first.');
     const made = { id: newId('saved'), kind, name: name.trim(), note, versions: [version] } as SavedItem;
     library.push(made);
     return { id: made.id, version: 1 };

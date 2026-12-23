@@ -52,7 +52,19 @@ export interface Access {
   onCall(cb: (e: { connection: number; call: number; tool: string; args: string }) => void): () => void;
   onGone(cb: (e: { connection: number }) => void): () => void;
 }
+/** Effects kept on this computer for every show, and files that carry them to another one. */
+export interface EffectStore {
+  /** Empty when nothing has been kept yet. */
+  read(): Promise<string>;
+  /** False when they changed since `before` was read. Nothing is written then. */
+  write(before: string, after: string): Promise<boolean>;
+  /** The contents of a chosen file, or null when cancelled. */
+  open(): Promise<string | null>;
+  /** The saved path, or null when cancelled. */
+  save(name: string, json: string): Promise<string | null>;
+}
 export interface Backend {
+  readonly effects: EffectStore;
   readonly access?: Access;
   readonly assistant?: Assistant;
   listRecent(): Promise<RecentFile[]>;
@@ -136,6 +148,10 @@ interface WailsApp extends Assistant {
   TagReceiver(drive: string, propId: number): Promise<void>;
   UploadShow(show: WireShow, reviewed: ReceiverInfo[]): Promise<UploadResult>;
   ImportAudio(): Promise<{ file: string; name: string } | null>;
+  ReadEffects(): Promise<string>;
+  WriteEffects(before: string, after: string): Promise<boolean>;
+  OpenEffects(): Promise<string>;
+  ExportEffects(name: string, json: string): Promise<string>;
   AccessStart(): Promise<void>;
   AccessStop(): Promise<void>;
   AccessAllow(connection: number, yes: boolean): Promise<void>;
@@ -198,6 +214,12 @@ const desktop = (app: WailsApp): Backend => ({
           AICancel: () => call(app.AICancel()),
         }
       : undefined,
+  effects: {
+    read: () => call(app.ReadEffects()),
+    write: (before, after) => call(app.WriteEffects(before, after)),
+    open: async () => (await call(app.OpenEffects())) || null,
+    save: async (name, json) => (await call(app.ExportEffects(name, json))) || null,
+  },
   listRecent: () => call(app.ListRecent()),
   clearRecent: () => call(app.ClearRecent()),
   listDrafts: () => call(app.ListDrafts()),

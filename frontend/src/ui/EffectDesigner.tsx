@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, Copy, Plus, RotateCcw, Trash2 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import {
   MAX_STOPS,
   customChanges,
@@ -16,6 +16,7 @@ import {
 import type { ColorStop, CustomEffect, EffectClock, Show } from '../core/model';
 import { useEditor } from '../state/store';
 import { Color } from './Color';
+import { Drafting } from './drafting';
 import { Btn, Num, drag, tint } from './kit';
 import { NameInput } from './planFields';
 import { looksIn } from '../core/parts';
@@ -314,6 +315,7 @@ export function EffectDesigner({
   change: (next: CustomEffect) => void;
 }) {
   const [opened] = useState(effect);
+  const named = useContext(Drafting) !== 'whole';
   const { color: c, motion: m, brightness: b } = effect;
   const color = (patch: Partial<CustomEffect['color']>) => change({ ...effect, color: { ...c, ...patch } });
   const bright = (patch: Partial<CustomEffect['brightness']>) =>
@@ -325,7 +327,9 @@ export function EffectDesigner({
   return (
     <div className="effectDesigner">
       <div className="effectFields">
-        <NameInput label="Effect name" value={effect.name} onValue={(name) => change({ ...effect, name })} />
+        {named && (
+          <NameInput label="Effect name" value={effect.name} onValue={(name) => change({ ...effect, name })} />
+        )}
         <label>
           Start over from
           <select

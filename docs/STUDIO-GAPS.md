@@ -143,7 +143,7 @@ Milestone 3B covers ordered layers, combination rules, isolation, protected ligh
 
 Milestone 3C covers the shared comparison and revisions from G55, edges that change during a clip from G56, and support and totals at selection time from G61. Options are not saved with the show unless one is saved as a look. Suggesting a less costly version of a look and recording a check on a real prop remain open.
 
-Milestone 3D covers saved palettes from G56 and the saved effects, layered looks, versions, part choices and independent placements from G60. The library stays inside one show. Carrying it to another show remains open.
+Milestone 3D covers saved palettes from G56 and the saved effects, layered looks, versions, part choices and independent placements from G60. **My effects** carries effects and layered effects to other shows. Palettes and sequences stay inside one show.
 
 | ID · Kind | Where current support ends | Candidate addition | How to decide whether it helps |
 |---|---|---|---|

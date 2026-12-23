@@ -221,7 +221,7 @@ function Comparison({ target, api, close }: { target: LookTarget; api?: Assistan
               <option value="">Add a look…</option>
               <option value="copy:">Copy of the look in the show</option>
               {saved.length > 0 && (
-                <optgroup label="Saved looks">
+                <optgroup label="Saved effects">
                   {saved.map((s) => (
                     <option key={s.key} value={'saved:' + s.key}>
                       {s.name}
@@ -373,7 +373,7 @@ function Comparison({ target, api, close }: { target: LookTarget; api?: Assistan
               </button>
             </>
           ) : (
-            'Looks stay here until you close this show. To keep one, choose Save look.'
+            'Looks stay here until you close this show. To keep one, choose Save effect.'
           )}
         </span>
         <button className="primary" disabled={!option || track.lock} onClick={use}>

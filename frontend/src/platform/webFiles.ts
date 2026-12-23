@@ -86,8 +86,10 @@ function drafts<T>(
   });
 }
 const latest = (a: Draft, b: Draft) => b.updated - a.updated;
+const kept = 'PicoLume.effects';
 export const webFiles: Pick<
   Backend,
+  | 'effects'
   | 'openProject'
   | 'saveProject'
   | 'importAudio'
@@ -99,6 +101,25 @@ export const webFiles: Pick<
   | 'openDraft'
   | 'saveDraft'
 > = {
+  effects: {
+    read: async () => localStorage.getItem(kept) ?? '',
+    async write(before, after) {
+      if ((localStorage.getItem(kept) ?? '') !== before) return false;
+      try {
+        localStorage.setItem(kept, after);
+      } catch {
+        throw Error('This browser has no room for more effects. Save them to a file.');
+      }
+      return true;
+    },
+    async open() {
+      const f = await choose('.lumeffects');
+      if (!f) return null;
+      if (f.size > 10 * 1024 ** 2) throw Error('Effects file exceeds 10 MB');
+      return f.text();
+    },
+    save: async (name, json) => download(name, new TextEncoder().encode(json)),
+  },
   listDrafts: () =>
     drafts<Draft[]>('readonly', (meta, _, done) => {
       const all = meta.getAll();

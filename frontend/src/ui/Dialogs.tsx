@@ -488,6 +488,7 @@ const keys = [
   ['Free drag', 'Alt + drag'],
   ['Nudge selection', '← / →'],
   ['Split selection', 'S'],
+  ['Add the effect you are previewing', 'Enter'],
   ['Duplicate', 'Ctrl D'],
   ['Remove clip', 'Delete'],
   ['Cut / copy / paste', 'Ctrl X / C / V'],

@@ -20,7 +20,7 @@ The assistant can infer the **formation arrival** from the drill. It needs a lis
 
 1. Open **Field Lights**. Listen from **Sweep** into **Finale**. At 120 BPM, one count lasts half a second. Cue D begins at 24 seconds. Home is at 30 seconds.
 2. In **Sequence**, add a top track targeting **Trio 1**. Keep **All props** below it. Pause and set the playhead to beat 48, at Finale. The custom editor takes its snapped start from the playhead.
-3. Open **Effects → Custom → New sequence**, choose the trio track and **Entire strip**. Use the three rows below for one pass. Use separate steps so the gold arrival can be moved precisely.
+3. Open **Effects → Sequences → New sequence**, choose the trio track and **Entire strip**. Use the three rows below for one pass. Use separate steps so the gold arrival can be moved precisely.
 4. Loop the strip preview to inspect movement. Give it a descriptive name such as *Home in gold* and choose **Save sequence**. Reopen that template at beat 48, check the trio track, set one play and choose **Save & place**. On a fresh overlay track, a replacement warning is a reason to check the target.
 5. Listen in the main editor from two counts before Finale through the end. Inspect the shape in Overhead and the details in LED strips. Confirm the other trios kept their lighting. Undo the placement to try an alternative. Saving the template first keeps it available when you undo. If you create and place a new template in a single action, Undo removes both. **Save** the project to keep the result.
 

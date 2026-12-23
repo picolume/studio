@@ -19,7 +19,7 @@ import type { LayerView } from '../core/render';
 import { SequenceStart, TargetTrack } from './SequenceStart';
 import { forPart, stripLength, withPart } from '../core/segments';
 import { StepControls } from './StepControls';
-import { PartMap, SavedLibrary, applyMapping, buildOf, mapped, startMapping, type Mapping } from './SavedLooks';
+import { PartMap, applyMapping, buildOf, mapped, startMapping, type Mapping } from './SavedLooks';
 import { fitsBuild } from '../core/library';
 import { MAX_KEYS } from '../core/animation';
 import './sequence.css';
@@ -42,7 +42,6 @@ export function SequenceLibrary() {
   }
   return (
     <section>
-      <h4>Custom</h4>
       <button className="soft wide" onClick={() => openDesigner(profile?.id)}>
         Prop designer
       </button>
@@ -98,7 +97,6 @@ export function SequenceLibrary() {
           )}
         </div>
       ))}
-      <SavedLibrary />
       {starting && (
         <SequenceStart
           close={() => setup(false)}
