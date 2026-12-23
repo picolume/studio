@@ -100,6 +100,7 @@ Sources include [set editor](../frontend/src/ui/NewDrillSet.tsx), [timeline](../
 | V03 · Stadium, Overhead and LED strips, labels, grid, glow, zoom, pan and full view | Proposal preview has three cameras | Preview framing and labels. Restore the operator's view on exit. |
 | V04 · Inspect a lit performer, active clip or strip at a time | Context for clips and positions | Read the winning track and clip for a performer and beat. Explain preview and exported lighting separately. |
 | V05 · Offline player, .lum or rehearsal ZIP, reduced speed and section loops | Manual | Manual. Provide a player walkthrough. It runs separately from the editor and cannot deploy a show. |
+| V06 · Export an MP4 video of the show, a passage or the loop, with music, camera and count captions | Manual | Manual. Only a person chooses where a file goes. The video is a simulation and proves nothing about a prop. |
 
 Sources include [stage](../frontend/src/ui/Stage.tsx), [simulation](../frontend/src/core/render.ts), [rehearsal controls](../frontend/src/ui/Modes.tsx) and [standalone player](../frontend/src/player/player.ts).
 

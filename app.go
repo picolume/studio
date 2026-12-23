@@ -51,6 +51,7 @@ type App struct {
 	current     fileRevision
 	dirty       atomic.Bool
 	closing     closeRequest
+	video       videoFile
 	log         *errorLog
 	// reloadTimeout overrides how long uploads wait for receivers to reload (tests).
 	reloadTimeout time.Duration

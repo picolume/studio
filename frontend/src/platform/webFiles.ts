@@ -4,6 +4,7 @@ import { demoFile, fieldFile } from '../core/studio';
 import { parseShow } from '../core/schema';
 import { showBinary } from '../core/binary';
 import type { Backend, Draft } from './backend';
+import { browserVideo } from './videoFile';
 
 const music = new Map<string, string>();
 function reset() {
@@ -11,12 +12,15 @@ function reset() {
   music.clear();
 }
 function download(name: string, data: Uint8Array) {
+  save(name, [new Uint8Array(data)]);
+  return name;
+}
+function save(name: string, parts: BlobPart[], type?: string) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([new Uint8Array(data)]));
+  a.href = URL.createObjectURL(new Blob(parts, { type }));
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-  return name;
 }
 function choose(accept: string) {
   return new Promise<File | null>((resolve) => {
@@ -96,6 +100,7 @@ export const webFiles: Pick<
   | 'audioUrl'
   | 'exportShowBin'
   | 'exportRehearsal'
+  | 'createVideo'
   | 'resetAudio'
   | 'listDrafts'
   | 'openDraft'
@@ -177,6 +182,7 @@ export const webFiles: Pick<
   async exportRehearsal(bundle) {
     return download(bundle.name, await rehearsalArchive(bundle, await projectBytes(bundle.manifest)));
   },
+  createVideo: (name) => browserVideo(name, save),
   async importAudio() {
     const f = await choose('audio/*');
     if (!f) return null;

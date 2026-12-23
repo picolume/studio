@@ -30,6 +30,7 @@ import { addPicked } from './ui/effectShelf';
 import { loadMyEffects } from './state/myEffects';
 import { compiled, toast, useEditor } from './state/store';
 import * as cmd from './state/commands';
+import { useVideo } from './state/video';
 import { startDeviceWatch, useDevices, openPropsPanel } from './state/devices';
 import { startAudioWatch } from './state/audio';
 import { drawFrames } from './ui/picture';
@@ -291,7 +292,7 @@ function key(e: KeyboardEvent) {
     return;
   }
   if (e.key === 'Escape' && useSpace.getState().dialog) {
-    dialog(null);
+    if (!useVideo.getState().making) dialog(null);
     return;
   }
   if (

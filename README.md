@@ -76,6 +76,8 @@ Use **Export → Check show.bin** to compare a standalone receiver file with the
 
 Use **Export → Preview rehearsal ZIP** for a printable run sheet, the editable project with music and the matching receiver file. Extract each pack into a separate folder. The run sheet includes the lighting file identifier, remote cues, prop checklist and front-sideline formation diagrams. Packing a show leaves the current save location and undo history alone.
 
+**Project → Export video** saves the show, one section or the current loop as an MP4 with its music, at 720p, 1080p or 4K and 30 or 60 frames a second. Every frame is drawn at its exact time, so a slow computer takes longer and still makes the same video. It shows what the props are told to play, so hidden tracks are included. It works in Studio for Windows and in Chrome or Edge. If a computer cannot make videos with sound, Studio says so in that window. Windows N editions may need Microsoft's Media Feature Pack.
+
 ## Try the full band demo
 
 Choose **Full band demo** from the project menu to open **Afterglow** during **Bloom**, with 120 performers in the Wings set. Press **Home** then **Space** for the full 48-second show. Press **F** for a field-only view and **Esc** to return.

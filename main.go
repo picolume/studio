@@ -58,6 +58,7 @@ func studioOptions(app *App) *options.App {
 		Logger:           app.log,
 		OnBeforeClose:    app.beforeClose,
 		OnStartup:        app.startup,
+		OnShutdown:       app.shutdown,
 		Bind:             []any{app},
 		Windows:          &windows.Options{WindowClassName: studioWindowClass},
 	}

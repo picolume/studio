@@ -437,6 +437,40 @@ const scenes = {
     await p.shot(out + 'review.webp', { of: 'window' });
   },
 
+  async video(p) {
+    // Saves inside the hidden browser instead of asking where.
+    await p.run(`window.showSaveFilePicker = async (o) =>
+      (await navigator.storage.getDirectory()).getFileHandle(o.suggestedName, { create: true })`);
+    await seekTo(p, 22, 64);
+    await menu(p, 'Export video');
+    await wait(1500);
+    await p.click('Section and count');
+    await p.shot(out + 'video.webp', {
+      of: 'window',
+      marks: [
+        ['.videoExport canvas'],
+        ['Part of the show'],
+        ['Section and count', {}, [11.6, 0.5]],
+        ['Save video'],
+      ],
+    });
+    await p.choose('Part of the show', 'Sweep');
+    await p.choose('Size', '720p');
+    const ready = `!document.querySelector('.videoExport .primary').disabled`;
+    for (let i = 0; i < 100 && !(await p.run(ready)); i++) await wait(100);
+    await p.click('Save video');
+    const said = `document.querySelector('.videoExport .ready, .videoExport [role=alert]')?.textContent`;
+    for (let i = 0; i < 120 && !(await p.run(said)); i++) await wait(500);
+    expect((await p.run(said)) === 'Saved Field Lights - Sweep.mp4', 'a saved video, not ' + (await p.run(said)));
+    const size = await p.run(`(async () => {
+      const folder = await navigator.storage.getDirectory();
+      const file = await (await folder.getFileHandle('Field Lights - Sweep.mp4')).getFile();
+      const [, limit] = /up to ([\\d.]+) MB/.exec(document.querySelector('.videoExport').textContent);
+      return [file.size / 1e6, +limit];
+    })()`);
+    expect(size[0] > 0.3 && size[0] < size[1] * 1.05, 'a file within the promised size, not ' + size);
+  },
+
   /** The short jobs near the end of the guide. No pictures, only a check that they work. */
   /** The guide itself, in the window that Studio opens it in. */
   async guide(p) {

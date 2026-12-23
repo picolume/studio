@@ -76,6 +76,7 @@ This is the 5C record for every row of the feature map. It covers an outside AI 
 | V03 | Person | The view belongs to whoever is watching. |
 | V04 | Supported | Topic lit gives the winning clip, what it covers and why a prop is dark, for every performer at a beat. It agrees with the preview at about 40 moments in each of three shows. |
 | V05 | Person | The offline player runs apart from Studio. |
+| V06 | Person | Writing a video file. |
 | E01 | Supported | `studio_check_show` has every issue, the items it affects and the receiver limits. A show without lighting is never called ready. |
 | E02 | Person | Choosing a show.bin to compare. |
 | E03 | Person | Writing show.bin. |

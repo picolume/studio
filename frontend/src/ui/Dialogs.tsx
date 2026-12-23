@@ -12,7 +12,7 @@ import { AIChoice } from './AIHelp';
 import { ConnectApp } from './ConnectApp';
 import { AppDraftReview } from './AppDraftReview';
 import { guard } from './session';
-import { Download, Usb, X, Plus, Trash2, Music, CheckCircle2, Flag, Users } from 'lucide-react';
+import { Clapperboard, Download, Usb, X, Plus, Trash2, Music, CheckCircle2, Flag, Users } from 'lucide-react';
 import { compiled, edit, loadDocument, useEditor, toast } from '../state/store';
 import { getBackend } from '../platform/backend';
 import { defaultProps, starter } from '../core/studio';
@@ -29,7 +29,9 @@ import { About } from './About';
 import { CommandList } from './CommandList';
 import { PreferencesWindow } from './Preferences';
 import { changeTiming } from '../state/timing';
+import { useVideo } from '../state/video';
 
+const VideoExport = lazy(() => import('./VideoExport').then((m) => ({ default: m.VideoExport })));
 const AssistantDialog = lazy(() => import('./Assistant').then((m) => ({ default: m.AssistantDialog })));
 
 function NewShow() {
@@ -471,6 +473,11 @@ function Export() {
           Preview rehearsal ZIP
         </button>
         <p>Pack the editable project, lighting file, cue times, prop checklist and formation diagrams together.</p>
+        <button className="soft" onClick={() => dialog('video')}>
+          <Clapperboard />
+          Export video
+        </button>
+        <p>Save the show as a movie with its music, for anyone to watch.</p>
       </div>
     </>
   );
@@ -637,13 +644,16 @@ const titles = {
   shortcuts: 'Keyboard shortcuts',
   about: 'About Studio',
   preferences: 'Preferences',
+  video: 'Export video',
 };
 export function Dialogs() {
   const notes = useEditor((s) => s.importNotes);
   const { dialog: d, onDiscard } = useSpace();
+  const making = useVideo((s) => !!s.making);
 
   if (!d) return null;
-  const close = () => dialog(null);
+  // A stray click or Escape must not hide a video that is being made. It has its own Stop button.
+  const close = () => (d === 'video' && making ? undefined : dialog(null));
   if (d === 'assistant') {
     const api = getBackend().assistant;
     return api ? (
@@ -672,7 +682,7 @@ export function Dialogs() {
     >
       <dialog
         style={
-          d === 'rehearsal' || d === 'handoff' || d === 'appDraft'
+          d === 'rehearsal' || d === 'handoff' || d === 'appDraft' || d === 'video'
             ? { width: 'min(940px,95vw)' }
             : d === 'manual' || d === 'music' || d === 'review' || d === 'remote'
               ? { width: 'min(1140px,96vw)' }
@@ -687,7 +697,7 @@ export function Dialogs() {
       >
         <div className="between title">
           <h2>{titles[d]}</h2>
-          <Btn title="Close" onClick={close}>
+          <Btn title="Close" onClick={close} disabled={d === 'video' && making}>
             <X />
           </Btn>
         </div>
@@ -700,6 +710,10 @@ export function Dialogs() {
             <ShowReview />
           ) : d === 'remote' ? (
             <PracticeRemote />
+          ) : d === 'video' ? (
+            <Suspense fallback={null}>
+              <VideoExport />
+            </Suspense>
           ) : d === 'handoff' ? (
             <Handoff />
           ) : d === 'ai' ? (

@@ -511,6 +511,7 @@ figure img{max-height:120mm;width:auto;max-width:100%}kbd,code{background:#eee;c
 <tr><td><code>.lum</code></td><td>Your editable project, with music. Keep this one safe.</td><td><kbd>Ctrl S</kbd></td></tr>
 <tr><td><code>show.bin</code></td><td>What the props and the remote play</td><td>Export → Export show.bin</td></tr>
 <tr><td>Rehearsal ZIP</td><td>The project, the matching <code>show.bin</code> and a run sheet to print</td><td>Export → Preview rehearsal ZIP</td></tr>
+<tr><td><code>.mp4</code></td><td>A <a href="#video">video of the show</a> for anyone to watch</td><td>Export → Export video</td></tr>
 <tr><td><code>.lumeffects</code></td><td>Effects for another computer</td><td>Effects → Save to file</td></tr>
 </table>
 <h3 id="move-show">Move a show to another computer</h3>
@@ -521,8 +522,26 @@ figure img{max-height:120mm;width:auto;max-width:100%}kbd,code{background:#eee;c
 <p>Choose <strong>Project menu → About Studio</strong>. It shows your version and says when there is a newer one. Studio for Windows looks once a day, and you can turn that off. It never installs anything by itself. Studio in a browser is always up to date.</p>
 <h3 id="preferences">Set Studio up your way</h3>
 <p>Choose <strong>Project menu → Preferences</strong>. You can change the beat grid, what the field shows, the music volume and whether the timeline follows the playhead. In Studio for Windows you can also open your last show at the start. Studio remembers these on this computer. They are not part of a show.</p>
+<h3 id="video">Make a video of the show</h3>
+<p>A video is the easiest way to show a design to your director, or to let performers learn their moves at home. It plays on phones, computers and video sites.</p>
+<figure>
+<img src="manual/video.webp" alt="The Export video window with a picture of the field, a list of choices and the Save video button">
+<figcaption><ol class="key">
+<li><strong>Preview.</strong> This is what the video will look like. Drag the slider to see another moment.</li>
+<li><strong>Part of the show.</strong> Everything, or one section between two markers. If a loop is on, you can choose that too.</li>
+<li><strong>Section and count.</strong> Writes the marker’s name, the measure and the count in the corner. Good for learning.</li>
+<li><strong>Save video.</strong> Asks where to put the file, then makes it.</li>
+</ol></figcaption>
+</figure>
+<ol>
+<li>Choose <strong>Project menu → Export video</strong>.</li>
+<li>Choose the part, the camera and what to show. <strong>1080p</strong> and <strong>Normal</strong> suit most uses. <strong>Smooth</strong> looks better with fast effects and makes a larger file.</li>
+<li>Press <strong>Save video</strong> and choose a name. Keep Studio open until it says <strong>Saved</strong>. <strong>Stop</strong> ends it and leaves no file.</li>
+</ol>
+<p>The video shows every track, even ones you have hidden in the editor, because the props play them all. The music is at its full volume, whatever the slider in Studio says. A video is a simulation. Real LEDs are brighter, and it does not prove that the props are loaded.</p>
+<p>Before you post a video, make sure you have permission to share the music. If the show has fast flashes, say so where people will see it first.</p>
 <h3 id="show-player">Show someone who does not have Studio</h3>
-<p>Give them <code>player.html</code> from the Studio download and your rehearsal ZIP or <code>.lum</code> file. It opens in a web browser, works without internet and can loop a section or play it slower. It cannot change the show.</p>
+<p>To let them watch it, <a href="#video">make a video</a>. To let them look around, give them <code>player.html</code> from the Studio download and your rehearsal ZIP or <code>.lum</code> file. It opens in a web browser, works without internet and can loop a section or play it slower. It cannot change the show.</p>
 <h3 id="version-warning">Older versions of Studio</h3>
 <p>A show with custom effects, layers, plans or light positions will not open in an earlier Studio. Update the other computer instead. Older projects open in this version. Save them under a new name and keep the original.</p>
 </section>

@@ -35,6 +35,7 @@ export type Dialog =
   | 'about'
   | 'preferences'
   | 'commands'
+  | 'video'
   | null;
 interface Workspace {
   mode: Mode;

@@ -52,6 +52,9 @@ function context(): AudioContext {
   return ctx;
 }
 
+/** The music as it was decoded, before volume. */
+export const loadedMusic = () => buffer;
+
 function applyGain() {
   const s = useAudio.getState();
   if (gain) gain.gain.value = s.muted ? 0 : s.volume;

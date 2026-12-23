@@ -1,4 +1,5 @@
 import { webFiles } from './webFiles';
+import { desktopVideo, type VideoCalls } from './videoFile';
 import { parseShow } from '../core/schema';
 import { importLegacyProject } from '../core/legacy';
 import type { WireShow } from '../core/compile';
@@ -81,6 +82,14 @@ export interface Host {
   versions(): Promise<string[]>;
   openDownloads(): Promise<void>;
 }
+/** A video being written. It appears under its name only after `finish`. */
+export interface VideoFile {
+  readonly name: string;
+  write(position: number, data: Uint8Array<ArrayBuffer>): Promise<void>;
+  finish(): Promise<void>;
+  cancel(): Promise<void>;
+}
+
 export interface Backend {
   readonly host?: Host;
   readonly effects: EffectStore;
@@ -99,6 +108,8 @@ export interface Backend {
   /** Returns the saved path, or null when cancelled. */
   exportShowBin(show: WireShow): Promise<string | null>;
   exportRehearsal(bundle: Rehearsal): Promise<string | null>;
+  /** Asks where to save a video. Null when cancelled. */
+  createVideo(name: string): Promise<VideoFile | null>;
 
   /** False in the browser, where USB receivers cannot be reached. */
   readonly supportsDevices: boolean;
@@ -133,7 +144,7 @@ export interface UploadResult {
 }
 
 /** Shape of the Wails bindings for main.App (see app.go). */
-interface WailsApp extends Assistant {
+interface WailsApp extends Assistant, VideoCalls {
   ListRecent(): Promise<RecentFile[]>;
   ClearRecent(): Promise<void>;
   OpenRecent(path: string): ReturnType<WailsApp['OpenProject']>;
@@ -304,6 +315,7 @@ const desktop = (app: WailsApp): Backend => ({
   async exportRehearsal(bundle) {
     return (await call(app.ExportRehearsal(bundle))) || null;
   },
+  createVideo: (name) => call(desktopVideo(app, name)),
   supportsDevices: true,
   async showHash(show) {
     return (await call(app.CompileShow(show))).hash;

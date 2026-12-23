@@ -5,6 +5,7 @@ import {
   BoxSelect,
   ClipboardList,
   ClipboardPaste,
+  Clapperboard,
   Copy,
   CopyPlus,
   Download,
@@ -121,6 +122,12 @@ export const projectMenu: { group: string; actions: Omit<Action, 'group'>[] }[][
         },
         { name: 'Save', icon: <Save />, keys: 'Ctrl S', run: () => cmd.saveProject() },
         { name: 'Save as…', icon: <HardDrive />, keys: 'Ctrl Shift S', run: () => cmd.saveProject(true) },
+        {
+          name: 'Export video',
+          icon: <Clapperboard />,
+          run: () => dialog('video'),
+          words: 'mp4 movie share record film youtube',
+        },
       ],
     },
     {

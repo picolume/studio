@@ -1,0 +1,64 @@
+.videoExport {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 24px;
+  align-items: start;
+}
+.videoExport canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  background: #080c18;
+}
+.videoExport fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.videoExport fieldset .primary {
+  width: 100%;
+  justify-content: center;
+}
+.videoExport label.videoMoment {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  margin: 14px 0 0;
+}
+.videoMoment input {
+  flex: 1;
+  min-width: 0;
+}
+.videoProgress {
+  margin-top: 14px;
+}
+.videoProgress progress {
+  width: 100%;
+}
+.videoChecks {
+  margin: 18px 0;
+}
+.videoExport .videoChecks label.check.check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  margin: 11px 0 0;
+  color: var(--fg);
+}
+.videoExport .videoChecks label.check.check > input {
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+.videoExport .videoChecks label:has(input:disabled) {
+  opacity: 0.45;
+}
+@media (max-width: 820px) {
+  .videoExport {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
