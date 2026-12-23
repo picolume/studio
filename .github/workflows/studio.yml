@@ -2,7 +2,16 @@ name: Studio Windows beta
 on:
   push:
     branches: [main]
+    paths: &build_inputs
+      - '**'
+      - '!docs/**/*.md'
+      - '!receiver/README.md'
+      # The packages ship BETA.md and the root README. coverage_test.go reads both maps.
+      - 'docs/BETA.md'
+      - 'docs/STUDIO-CAPABILITIES.md'
+      - 'docs/AI-COVERAGE.md'
   pull_request:
+    paths: *build_inputs
   workflow_dispatch:
 permissions:
   contents: read
