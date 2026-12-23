@@ -7,6 +7,7 @@ import { rehearsal, projectArchive, rehearsalArchive, type Rehearsal } from '../
 import { lightCheck } from '../core/studio';
 import { startCustom } from '../core/customEffect';
 import { readEffects, writeEffects } from '../core/myEffects';
+import { dialog } from '../ui/session';
 
 // Load the self-contained player without a web server or access to receivers.
 async function checkPlayer() {
@@ -154,6 +155,28 @@ async function checkAccess(probe: Probe) {
   if (gone.includes(undefined) || gone[1] !== 'access_off') throw Error('Opening another show kept AI access');
 }
 
+// A fresh profile has used neither way, so the AI button offers both.
+async function checkAIHelp() {
+  const click = async (name: string, then: string) => {
+    const button = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === name || b.getAttribute('aria-label') === name,
+    );
+    if (!button) throw Error('AI help has no ' + name);
+    button.click();
+    const window = () => document.querySelector('dialog[open][aria-label="' + then + '"]');
+    for (let i = 0; i < 50 && !window(); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+    if (!window()) throw Error('AI help did not open ' + then);
+  };
+  await click('AI help', 'How do you want to use AI?');
+  await click('Set up chat', 'AI assistant');
+  await click('Use your own AI app', 'Use your own AI app');
+  for (let i = 0; i < 50 && !document.querySelector('.accessSetup pre'); i++)
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  if (!document.querySelector('.accessSetup pre')?.textContent?.includes('--ai-helper'))
+    throw Error('AI app setup is missing');
+  dialog(null);
+}
+
 // Runs in WebView2 against the extracted executable, using the regular Wails bindings.
 export async function checkPackage(probe: Probe) {
   const backend = getBackend();
@@ -208,8 +231,7 @@ export async function checkPackage(probe: Probe) {
     if (audio.status !== 'ready' || Math.round(audio.peaks?.durationMs ?? 0) !== 32000)
       throw Error(audio.error ?? 'Soundtrack failed to decode');
     await checkPlayer();
-    if (!document.querySelector('button[aria-label="AI assistant"]'))
-      throw Error('Desktop assistant failed to load');
+    await checkAIHelp();
     await backend.assistant.AICancel();
     await checkAccess(probe);
     await probe.Finish('');

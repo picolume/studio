@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { lazy, Suspense, useState, useRef, useEffect } from 'react';
 import type { Draft, RecentFile } from '../platform/backend';
 import { parseShow } from '../core/schema';
 import { rehearsal, lightingHash, type Rehearsal } from '../core/rehearsal';
@@ -8,6 +8,7 @@ import { RehearsalBriefing } from './RehearsalBriefing';
 import { ShowReview } from './ShowReview';
 import { PracticeRemote } from './PracticeRemote';
 import { Handoff } from './Handoff';
+import { AIChoice } from './AIHelp';
 import { ConnectApp } from './ConnectApp';
 import { AppDraftReview } from './AppDraftReview';
 import { guard } from './session';
@@ -25,6 +26,8 @@ import { dialog, mode, useSpace, select, get, beat, newMark, seek, time, space }
 import { Btn, Num } from './kit';
 import { MusicMap } from './MusicMap';
 import { changeTiming } from '../state/timing';
+
+const AssistantDialog = lazy(() => import('./Assistant').then((m) => ({ default: m.AssistantDialog })));
 
 function NewShow() {
   const [name, rename] = useState('Untitled show'),
@@ -620,7 +623,8 @@ const titles = {
   review: 'Show review',
   remote: 'Practice the remote',
   handoff: 'Handoff',
-  access: 'Connect an AI app',
+  ai: 'How do you want to use AI?',
+  access: 'Use your own AI app',
   appDraft: 'Draft from an AI app',
   importReport: 'Original Studio import',
   recovery: 'Recent & recovery',
@@ -638,6 +642,14 @@ export function Dialogs() {
 
   if (!d) return null;
   const close = () => dialog(null);
+  if (d === 'assistant') {
+    const api = getBackend().assistant;
+    return api ? (
+      <Suspense fallback={null}>
+        <AssistantDialog api={api} close={close} />
+      </Suspense>
+    ) : null;
+  }
   return (
     <div
       className="modalWrap"
@@ -677,6 +689,8 @@ export function Dialogs() {
             <PracticeRemote />
           ) : d === 'handoff' ? (
             <Handoff />
+          ) : d === 'ai' ? (
+            <AIChoice />
           ) : d === 'access' ? (
             <ConnectApp />
           ) : d === 'appDraft' ? (

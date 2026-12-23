@@ -12,9 +12,13 @@ The field in **New Drill Set** scales with the window. Scroll over the field to 
 
 The formation timeline follows the soundtrack. Click a blue set to jump to it, drag its name to retime the arrival, or drag the left edge of a green move to adjust its duration. Use **Preview** to watch the move. Switch to **Sequence** to return to lighting tracks.
 
-## Optional AI assistant on Windows
+## Optional AI help on Windows
 
-Open **AI** beside Undo. Choose OpenAI, Anthropic, Google or Meta Model API. Enter a model ID from your provider’s current model list and the matching API key. Choose **Save key**, then **Test connection** and **Enable AI**. For Ollama, run a local model on port 11434 and enter its installed model ID. AI starts off and is unavailable in Studio Online.
+Open **AI** beside Undo and choose how to use it. **Chat in Studio** needs an API key, or a local Ollama model. **Use your own AI app** connects Claude Code, Codex or another app that supports local MCP servers, and needs no key. Switch between them at the top of the window. After that, **AI** opens the one you used last.
+
+### Chat in Studio
+
+Choose OpenAI, Anthropic, Google or Meta Model API. Enter a model ID from your provider’s current model list and the matching API key. Choose **Save key**, then **Test connection** and **Enable AI**. For Ollama, run a local model on port 11434 and enter its installed model ID. AI starts off and is unavailable in Studio Online.
 
 Try “Give the next 16 counts a blue chase and a gold finish, then save it as Ocean.” Review the effects and overlap notices, play the preview, ask for a revision, or discard it. **Apply changes** makes one undoable edit. The assistant can also propose formations and movement times, exact performer positions, groups and tracks, prop layouts, animation keyframes, tempo changes, show extensions and rehearsal cues. It cannot operate receivers or save files.
 
@@ -22,9 +26,9 @@ Try “Give the next 16 counts a blue chase and a gold finish, then save it as O
 
 Cloud requests including connection tests may incur charges. Enter optional USD rates per million tokens for an estimate based on reported usage. Keys are stored in Windows Credential Manager. **Disable assistant** leaves saved keys available for later. Choose **Remove key** for each provider to delete its local credential.
 
-## Let another AI app read the show and suggest changes
+### Use your own AI app
 
-**Project → Connect an AI app** lets an AI app on the same Windows computer answer questions about the open show, including unsaved edits. The app must support local MCP servers. The window shows the settings to copy into it.
+**AI → Use your own AI app** lets an AI app on the same Windows computer answer questions about the open show, including unsaved edits. The app must support local MCP servers. The window has a command to copy for Claude Code and Codex, and settings for other apps.
 
 Access is off until you turn it on, and Studio asks before it answers. Names and positions stay private unless you turn them on. Your AI app may send what it reads to its own provider. Opening another show ends the connection. See [what is shared](docs/AI-ACCESS.md#what-5a-does).
 

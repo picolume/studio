@@ -1,10 +1,5 @@
-.assistantButton,
 .aiStar {
   color: var(--accent);
-}
-.assistantButton {
-  margin-right: 5px;
-  background: var(--accent-soft);
 }
 .aiDialog::backdrop {
   background: #06070bbd;

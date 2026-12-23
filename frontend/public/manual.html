@@ -677,18 +677,31 @@ figure img{max-height:120mm;width:auto;max-width:100%}kbd,code{background:#eee;c
 
 <section id="assistant">
 <h2><small>15</small>AI help</h2>
-<p>AI is optional and off until you set it up. It needs the Windows app. There are two ways to use it.</p>
-<h3 id="ai-studio">Inside Studio</h3>
+<p>AI is optional and off until you set it up. It needs the Windows app. Choose <strong>AI</strong> near the undo button and pick one of two ways to use it. You can switch at the top of the window.</p>
+<table>
+<tr><th></th><th>Chat in Studio</th><th>Use your own AI app</th></tr>
+<tr><td>Where you ask</td><td>In Studio</td><td>In Claude Code, Codex or another app that supports local MCP servers</td></tr>
+<tr><td>What you need</td><td>An API key from a provider, or Ollama on this computer</td><td>The app. No key goes into Studio</td></tr>
+<tr><td>What it costs</td><td>The provider bills each request. Ollama is free</td><td>What you already pay for the app</td></tr>
+</table>
+<h3 id="ai-studio">Chat in Studio</h3>
 <ol>
-<li>Choose <strong>AI</strong> near the undo button and pick a provider.</li>
+<li>Choose <strong>AI → Set up chat</strong> and pick a provider.</li>
 <li>Copy a model’s ID from the provider’s own list. For Ollama, which runs on your computer, use the name of a model you installed. It needs no key.</li>
 <li>Choose <strong>Save key</strong>, <strong>Test connection</strong>, then <strong>Enable AI</strong>.</li>
 <li>Ask for something, such as “Make the move into Line last four seconds and end with a gold accent.”</li>
 <li>Play the draft. Then choose <strong>Apply changes</strong> or <strong>Discard</strong>. One undo takes it all back.</li>
 </ol>
 <p>Your provider receives your message and the show details you choose to include, which can cost money. Your music file stays on your computer. Your key is stored by Windows, and <strong>Remove key</strong> deletes it.</p>
-<h3 id="ai-other">From another AI app</h3>
-<p>Choose <strong>Project menu → Connect an AI app</strong> and follow the setup there. Turn it on, ask in the other app, then choose <strong>Allow</strong> when Studio asks. Names and positions stay private unless you include them.</p>
+<h3 id="ai-other">Use your own AI app</h3>
+<ol>
+<li>Choose <strong>AI → Connect an app</strong>.</li>
+<li>The first time, pick your app under <strong>Add Studio to your AI app</strong>. Copy the text, follow the steps there and restart the app.</li>
+<li>Choose <strong>Turn on</strong>.</li>
+<li>In your AI app, ask about the open show, such as “Use PicoLume Studio to tell me when cue D is.”</li>
+<li>Choose <strong>Allow</strong> when Studio asks.</li>
+</ol>
+<p>Names and positions stay private unless you include them. Your app may send what it reads to its own provider. Access ends when you open another show or close Studio.</p>
 <p>Turn on <strong>Suggest changes</strong> if the app may draft edits. You see each draft first, and nothing changes until you choose <strong>Apply changes</strong>. The app cannot save, export or upload.</p>
 </section>
 

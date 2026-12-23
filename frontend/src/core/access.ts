@@ -84,7 +84,7 @@ export const plainIssues: Record<string, string> = {
 
 export const round = (n: number, places = 3) => +n.toFixed(places);
 export const canShare = (choice: string) =>
-  `The user can turn on ${choice} in PicoLume Studio under Project, Connect an AI app.`;
+  `The user can turn on ${choice} in PicoLume Studio under AI, Use your own AI app.`;
 const say = (ok: boolean, name: string | undefined) => (ok && name ? { name } : {});
 
 export function refs(show: Show) {

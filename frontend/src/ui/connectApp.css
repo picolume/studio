@@ -41,23 +41,38 @@
 .accessSetup summary {
   cursor: pointer;
 }
-.accessSetup > * + * {
+.connectApp .accessSetup > * + * {
   margin-top: 10px;
 }
 .accessSetup pre {
   margin-bottom: 0;
   padding: 12px;
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   border: 1px solid var(--line);
   border-radius: 6px;
   font-size: 12px;
   user-select: text;
+}
+/* Turning access on or off stays in reach however far somebody has read. */
+.accessActions {
+  position: sticky;
+  bottom: -24px;
+  width: 100%;
+  padding: 12px 0;
+  background: var(--panel);
 }
 .accessChip {
   color: var(--accent);
 }
 .accessChip.asking {
   color: var(--warn, #ffad54);
+}
+/* The words would cover the Rehearse tab. The icon keeps its color and title. */
+@media (max-width: 1400px) {
+  .accessChip span {
+    display: none;
+  }
 }
 .accessChoice:has(input:disabled) {
   opacity: 0.55;

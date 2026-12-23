@@ -1,0 +1,53 @@
+.aiButton {
+  margin-right: 5px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.aiWays {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.aiWays p {
+  margin: 0;
+  color: var(--fg-3);
+  font-size: 12px;
+}
+.aiDialog .aiWays {
+  padding: 14px 22px 4px;
+}
+.aiChoice {
+  display: grid;
+  gap: 14px;
+}
+.aiChoice :is(p, h3, ul) {
+  margin: 0;
+}
+.aiChoice section {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 15px 17px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--lane);
+}
+.aiChoice h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.aiChoice h3 svg {
+  width: 17px;
+  color: var(--accent);
+}
+.aiChoice ul {
+  display: grid;
+  gap: 6px;
+  padding: 0 0 0 17px;
+  color: var(--fg-2);
+  line-height: 1.5;
+}
+.aiChoice b {
+  color: var(--fg);
+}

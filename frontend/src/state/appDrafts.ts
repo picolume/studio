@@ -108,7 +108,7 @@ const refuse = (what: string, choice: string): never => {
   throw new AccessError(
     'not_allowed',
     'The user has not allowed ' + what + '.',
-    'They can turn on ' + choice + ' in PicoLume Studio under Project, Connect an AI app.',
+    'They can turn on ' + choice + ' in PicoLume Studio under AI, Use your own AI app.',
   );
 };
 const find = (id: unknown) => {

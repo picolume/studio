@@ -204,7 +204,7 @@ Studio does not record which version was approved, who may approve one, or what 
 | 5B · Reviewed proposals | Submit a draft, inspect status and request a permitted local preview | Repeat the Field Lights task using an external client. Compare with the built-in path. Retry, cancel, disconnect and deliver a late response. Only Studio can apply the edit. No stale or duplicate draft changes the project. |
 | 5C · Expand by volunteer task | Evaluate the remaining inventory by workflow, including roster, drill, handoff and equipment review | Record each row as supported, partial, deferred or human-controlled with evidence. Demonstrate a 120-person review without silent truncation, reject a duplicate receiver ID and explain an unverified device. No automatic live cues, firmware writes or uploads. |
 
-**5A scope.** **Project → Connect an AI app** lets one AI app on the same computer read the open show after a person allows it. It is off whenever Studio starts. Names and positions are separate choices. The [AI access page](AI-ACCESS.md#what-5a-does) lists the choices and limits. See [how to verify 5A](#verify-milestone-5a).
+**5A scope.** **AI → Use your own AI app** lets one AI app on the same computer read the open show after a person allows it. It is off whenever Studio starts. Names and positions are separate choices. The [AI access page](AI-ACCESS.md#what-5a-does) lists the choices and limits. See [how to verify 5A](#verify-milestone-5a).
 
 **5B scope.** An app can suggest a change once somebody turns on **Suggest changes**. The plan was to watch a volunteer use 5A first. No volunteer is available, so these choices rest on judgment and should be revisited after the first trial.
 
@@ -344,7 +344,7 @@ The [comparison tests](../frontend/src/core/looks.test.ts) check that only light
 
 Use the desktop app and an AI app that supports local MCP servers.
 
-1. Choose **Project → Connect an AI app**. Under **Set up your AI app the first time**, copy the text into the AI app's MCP settings and restart it.
+1. Choose **AI → Use your own AI app**. Under **Add Studio to your AI app**, pick the app, follow the steps and restart it.
 2. Before turning access on, ask the AI app about the show. It says that Studio is closed or not open to AI apps.
 3. Choose **Turn on** and ask again. Studio names the app and waits. Choose **Allow**.
 4. Ask when cue D is. Move cue D without saving and ask again. The new time comes back as an unsaved change.

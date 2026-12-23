@@ -2,7 +2,7 @@ import { getBackend, notifyDirty } from './platform/backend';
 import { packageProbe, checkPackage } from './platform/packageCheck';
 import { startRecovery, useRecovery } from './state/recovery';
 import { createRoot } from 'react-dom/client';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AudioLines,
   Shapes,
@@ -45,6 +45,7 @@ import { startDeviceWatch, useDevices, openPropsPanel } from './state/devices';
 import { startAudioWatch } from './state/audio';
 import { readSelection, startAccessWatch, useAccess } from './state/access';
 import { useDrafts } from './state/appDrafts';
+import { AIButton } from './ui/AIHelp';
 import { Stage } from './ui/Stage';
 import { Inspector } from './ui/Inspector';
 import { PropDesigner, openDesigner } from './ui/PropDesigner';
@@ -78,8 +79,6 @@ import { PropsPanel } from './ui/PropsPanel';
 import { tempoMapOf } from './core/tempo';
 import { exportReadiness } from './core/compile';
 
-const AssistantButton = lazy(() => import('./ui/Assistant'));
-
 function open() {
   guard(() => {
     mode('Sequence');
@@ -89,7 +88,6 @@ function open() {
   });
 }
 function Header() {
-  const assistant = getBackend().assistant;
   const access = useAccess((s) => s.phase);
   const draft = useDrafts((s) => s.waiting);
   const m = useSpace((s) => s.mode);
@@ -148,12 +146,6 @@ function Header() {
             <Handshake />
             Handoff
           </button>
-          {getBackend().access && (
-            <button onClick={() => dialog('access')}>
-              <Cable />
-              Connect an AI app
-            </button>
-          )}
           {hasReport && (
             <button onClick={() => dialog('importReport')}>
               <FileInput />
@@ -230,11 +222,7 @@ function Header() {
         })}
       </nav>
       <div className="inline actions">
-        {assistant && (
-          <Suspense fallback={null}>
-            <AssistantButton api={assistant} />
-          </Suspense>
-        )}
+        <AIButton />
         {draft && (
           <button
             className="accessChip asking"

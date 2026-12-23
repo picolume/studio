@@ -1,4 +1,3 @@
-import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Check, Settings2, Sparkles, X } from 'lucide-react';
 import { useReview } from './useReview';
@@ -9,9 +8,10 @@ import { ProposalPreview } from './ProposalPreview';
 import type { Assistant } from '../platform/backend';
 import { useAudio } from '../state/audio';
 import { toast } from '../state/store';
-import { setPlaying, targetTrackId } from '../state/commands';
+import { targetTrackId } from '../state/commands';
 import { beat, get, seek, useSpace } from './session';
 import { Btn } from './kit';
+import { AIWays, usedAI } from './AIHelp';
 import { activeConfig, AISettings, providers, type Config } from './AISettings';
 import './assistant.css';
 
@@ -27,26 +27,6 @@ const prompts = [
   ['Show check', 'Review the show for timing, lighting conflicts, event limits and unassigned props.'],
 ];
 type Turn = { question: string; answer: string; usage: string };
-export default function AssistantButton({ api }: { api: Assistant }) {
-  const [open, toggle] = useState(false);
-  return (
-    <>
-      <button
-        className="assistantButton"
-        title="AI assistant"
-        aria-label="AI assistant"
-        onClick={() => {
-          setPlaying(false);
-          toggle(true);
-        }}
-      >
-        <Sparkles />
-        <span>AI</span>
-      </button>
-      {open && createPortal(<AssistantDialog api={api} close={() => toggle(false)} />, document.body)}
-    </>
-  );
-}
 export function AssistantDialog({
   api,
   close,
@@ -107,6 +87,7 @@ export function AssistantDialog({
       return fail((e as Error).message);
     }
     const question = prompt.trim();
+    if (!newSet) usedAI('studio');
     markPrevious(!!proposal);
     wait(true);
     fail('');
@@ -209,11 +190,14 @@ export function AssistantDialog({
           </Btn>
         </div>
       </div>
+      {/* Leaving ends a conversation, so this waits until there is none. */}
+      {!newSet && !turns.length && !proposal && !busy && <AIWays now="studio" />}
       {settings || !config ? (
         <AISettings
           api={api}
           config={config}
           done={(next) => {
+            if (next && !newSet) usedAI('studio');
             configure(next);
             clear();
             setup(!next);

@@ -28,6 +28,8 @@ export type Dialog =
   | 'review'
   | 'remote'
   | 'handoff'
+  | 'ai'
+  | 'assistant'
   | 'access'
   | 'appDraft'
   | null;
