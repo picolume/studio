@@ -136,10 +136,22 @@ it('keeps a conversation from being lost to a switch', async () => {
   expect(button('Use your own AI app')).toBeTruthy();
 });
 
-it('shows only what this build can do', async () => {
+it('explains both ways in the browser but starts neither', async () => {
   offer({});
   render();
-  expect(button('AI help')).toBeUndefined();
+  await click('AI help');
+  expect(title()).toBe('How do you want to use AI?');
+  expect(document.body.textContent).toContain('AI works only in Studio for Windows.');
+  expect(button('Set up chat')!.disabled).toBe(true);
+  expect(button('Connect an app')!.disabled).toBe(true);
+  offer({ access, assistant });
+  render();
+  await click('Close');
+  await click('AI help');
+  expect(document.body.textContent).not.toContain('AI works only in Studio for Windows.');
+});
+
+it('shows only what this build can do', async () => {
   offer({ access });
   render();
   await click('AI help');

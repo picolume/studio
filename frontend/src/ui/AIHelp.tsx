@@ -1,4 +1,4 @@
-import { Cable, MessageSquare, Sparkles } from 'lucide-react';
+import { Cable, MessageSquare, Monitor, Sparkles } from 'lucide-react';
 import { getBackend } from '../platform/backend';
 import { useAccess } from '../state/access';
 import { setPlaying } from '../state/commands';
@@ -28,6 +28,7 @@ export const usedApp = () => localStorage.getItem(last) === 'app';
 /** The window the AI button opens: the way in use, or the choice while there is none. */
 export function aiWindow(): Dialog {
   const { access, assistant } = getBackend();
+  if (!access && !assistant) return 'ai';
   if (!access) return 'assistant';
   if (!assistant || useAccess.getState().phase !== 'off') return 'access';
   if (usedApp()) return 'access';
@@ -35,8 +36,9 @@ export function aiWindow(): Dialog {
 }
 
 export function AIButton() {
-  const { access, assistant } = getBackend();
-  if (!access && !assistant) return null;
+  const { access, assistant, kind } = getBackend();
+  // The browser version shows what the Windows app offers.
+  if (!access && !assistant && kind !== 'web') return null;
   return (
     <button
       className="aiButton"
@@ -77,8 +79,22 @@ export function AIWays({ now }: { now: Way }) {
 }
 
 export function AIChoice() {
+  const { access, assistant } = getBackend();
+  const away = !access && !assistant;
   return (
     <div className="aiChoice">
+      {away && (
+        <div className="aiAway" id="ai-away">
+          <Monitor />
+          <p>
+            <b>AI works only in Studio for Windows.</b> This is Studio in your browser, so you can read about both
+            ways here but not start them.{' '}
+            <a href="https://picolume.com/studio/" target="_blank" rel="noreferrer">
+              Get Studio for Windows
+            </a>
+          </p>
+        </div>
+      )}
       <p>AI can answer questions about your show and draft changes to it. Pick the way that suits you.</p>
       <section>
         <h3>
@@ -96,7 +112,12 @@ export function AIChoice() {
             it.
           </li>
         </ul>
-        <button className="primary" onClick={() => dialog('assistant')}>
+        <button
+          className="primary"
+          disabled={!assistant}
+          aria-describedby={away ? 'ai-away' : undefined}
+          onClick={() => dialog('assistant')}
+        >
           Set up chat
         </button>
       </section>
@@ -115,7 +136,12 @@ export function AIChoice() {
             <b>Cost</b> is whatever you already pay for that app. Its usage limits apply.
           </li>
         </ul>
-        <button className="primary" onClick={() => dialog('access')}>
+        <button
+          className="primary"
+          disabled={!access}
+          aria-describedby={away ? 'ai-away' : undefined}
+          onClick={() => dialog('access')}
+        >
           Connect an app
         </button>
       </section>

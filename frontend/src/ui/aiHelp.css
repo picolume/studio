@@ -23,6 +23,24 @@
 .aiChoice :is(p, h3, ul) {
   margin: 0;
 }
+.aiAway {
+  display: flex;
+  gap: 12px;
+  padding: 13px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--fg-2);
+  line-height: 1.5;
+}
+.aiAway svg {
+  flex: none;
+  width: 20px;
+  color: var(--accent);
+}
+.aiAway a {
+  color: var(--accent);
+}
 .aiChoice section {
   display: grid;
   gap: 10px;
