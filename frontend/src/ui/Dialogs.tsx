@@ -659,9 +659,9 @@ export function Dialogs() {
     >
       <dialog
         style={
-          d === 'manual' || d === 'rehearsal' || d === 'handoff' || d === 'appDraft'
+          d === 'rehearsal' || d === 'handoff' || d === 'appDraft'
             ? { width: 'min(940px,95vw)' }
-            : d === 'music' || d === 'review' || d === 'remote'
+            : d === 'manual' || d === 'music' || d === 'review' || d === 'remote'
               ? { width: 'min(1140px,96vw)' }
               : undefined
         }
@@ -678,7 +678,7 @@ export function Dialogs() {
             <X />
           </Btn>
         </div>
-        <div className="dialogBody">
+        <div className="dialogBody" style={d === 'manual' ? { padding: 0, overflow: 'hidden' } : undefined}>
           {d === 'briefing' ? (
             <RehearsalBriefing />
           ) : d === 'rehearsal' ? (
@@ -720,7 +720,7 @@ export function Dialogs() {
           ) : d === 'manual' ? (
             <iframe
               title="Studio guide"
-              style={{ border: 0, width: '100%', height: '70vh' }}
+              style={{ display: 'block', border: 0, width: '100%', height: 'calc(90vh - 70px)' }}
               src="./manual.html"
             />
           ) : d === 'recovery' ? (

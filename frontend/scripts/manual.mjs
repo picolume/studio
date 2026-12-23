@@ -24,6 +24,13 @@ for (const file of files) {
   );
 }
 if (/src="manual\//.test(out)) throw Error('A picture is missing from the guide');
+// The same typeface as Studio and the website. Without it the guide falls back to Segoe UI.
+const font = await readFile('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2');
+out = out.replace(
+  '<style>',
+  () =>
+    `<style>\n@font-face{font-family:"Inter Variable";font-weight:100 900;src:url(data:font/woff2;base64,${font.toString('base64')}) format("woff2")}`,
+);
 await writeFile('dist/manual.html', out);
 await rm('dist/manual', { recursive: true, force: true });
 console.log(`dist/manual.html  ${files.length} pictures  ${(out.length / 1024 / 1024).toFixed(1)} MB`);
