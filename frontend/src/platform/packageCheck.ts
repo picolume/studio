@@ -335,6 +335,8 @@ export async function checkPackage(probe: Probe) {
   const backend = getBackend();
   await checkEffects(backend);
   try {
+    const updates = await backend.host?.installedUpdates();
+    if (updates !== null && typeof updates !== 'boolean') throw Error('Update preference is unavailable');
     const show = useEditor.getState().show;
     if (
       backend.kind !== 'desktop' ||

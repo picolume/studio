@@ -47,6 +47,8 @@ beforeEach(() => {
     logError: vi.fn(async (m) => void written.push(m)),
     errorReport: async () => written.join('\n'),
     versions: async () => ['99.0.0'],
+    installedUpdates: async () => null,
+    setInstalledUpdates: vi.fn(async () => {}),
     openDownloads: vi.fn(async () => {}),
   };
   stop = watchProblems(host);

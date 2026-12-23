@@ -80,6 +80,8 @@ export interface Host {
   errorReport(): Promise<string>;
   /** The versions that can be downloaded, in any order. */
   versions(): Promise<string[]>;
+  installedUpdates(): Promise<boolean | null>;
+  setInstalledUpdates(enabled: boolean): Promise<void>;
   openDownloads(): Promise<void>;
 }
 /** A video being written. It appears under its name only after `finish`. */
@@ -192,6 +194,8 @@ interface WailsApp extends Assistant, VideoCalls {
   LogError(message: string): Promise<void>;
   ErrorReport(): Promise<string>;
   PublishedVersions(): Promise<string[]>;
+  InstalledUpdates(): Promise<boolean | null>;
+  SetInstalledUpdates(enabled: boolean): Promise<void>;
   OpenDownloads(): Promise<void>;
 }
 
@@ -235,6 +239,8 @@ const desktop = (app: WailsApp): Backend => ({
     logError: (message) => call(app.LogError(message)),
     errorReport: () => call(app.ErrorReport()),
     versions: () => call(app.PublishedVersions()),
+    installedUpdates: () => call(app.InstalledUpdates()),
+    setInstalledUpdates: (enabled) => call(app.SetInstalledUpdates(enabled)),
     openDownloads: () => call(app.OpenDownloads()),
   },
   access:

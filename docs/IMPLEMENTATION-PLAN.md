@@ -222,22 +222,23 @@ The [AI access page](AI-ACCESS.md#what-5b-does) lists the rules. See [how to ver
 
 ## TODO · Windows installer and code signing
 
-The [GitHub Actions workflow](../.github/workflows/studio.yml) currently builds and tests the unsigned portable ZIP. For a future release, we plan to use [NSIS (Nullsoft Scriptable Install System) with Wails 2](https://v2.wails.io/docs/guides/windows-installer/) to add a Windows installer. We’re pursuing code signing through [SignPath Foundation](https://signpath.org/). Approval is unconfirmed.
+The [GitHub Actions workflow](../.github/workflows/studio.yml) builds the portable ZIP and [NSIS installer](../build/windows/installer/studio.nsi) from one Wails 2 executable. Both are unsigned. We’re pursuing code signing through [SignPath Foundation](https://signpath.org/). Approval is unconfirmed.
 
 ### Installer experience
 
-- [ ] Brand the setup wizard with PicoLume artwork and icons. Default to a per-user installation that runs without administrator privileges.
-- [ ] Create a Start menu shortcut. Offer separate options for a desktop shortcut and opening `.lum` files with Studio.
-- [ ] Detect the WebView2 runtime and offer to install it if missing.
-- [ ] Show the [privacy policy](https://picolume.com/studio/privacy/) during setup and let users choose whether to check for updates automatically. Honor that choice before the first check.
-- [ ] Have setup detect and upgrade an existing installation in place. Preserve projects, recovery copies, saved effects, preferences and shortcut choices.
-- [ ] Customize the Wails uninstaller to remove only Studio’s installed files, shortcuts and registrations. Preserve user files and settings, including WebView2 profile data. Avoid recursively deleting the installation folder.
+- [x] Use PicoLume icons and install per user without requesting administrator privileges.
+- [x] Create a Start menu shortcut. Offer a desktop shortcut and an Open with entry for `.lum` shows.
+- [x] Detect the WebView2 runtime and offer to install it if missing.
+- [x] Show a privacy summary and [full policy link](https://picolume.com/studio/privacy/) during setup. Read the user’s update preference before scheduling any request.
+- [x] Upgrade in place and retain the previous setup choices.
+- [x] Remove only Studio’s installed files, shortcuts and registrations. Leave user files, settings and the WebView2 profile in place.
 - [ ] Test a fresh install, an upgrade and removal on a clean Windows machine using a standard account. Verify the shortcuts, file association, update preferences and data preservation.
 
 ### Build, signing and distribution
 
 - [ ] Follow up on the SignPath application and record the outcome.
-- [ ] Extend GitHub Actions to build Studio once per release and use the same executable for the portable ZIP and NSIS installer. Test and upload both packages from the same commit and version.
+- [x] Configure GitHub Actions to build Studio once, test both packages and upload them together with their checksums.
+- [ ] Confirm the first hosted [installer lifecycle test](../test-installer.ps1) and complete the [manual installer checks](BETA.md#installer-checklist) before publishing setup.
 - [ ] After approval, sign `PicoLumeStudio.exe` before packaging. Sign the generated uninstaller before embedding it if the SignPath configuration supports it, then sign the finished installer. Verify the signatures and generate checksums for both final downloads.
 - [ ] On the [Windows download page](https://picolume.com/studio/#windows), recommend the installer and keep the portable ZIP available. Update the [code signing policy](https://picolume.com/studio/code-signing/) and [beta checklist](BETA.md) when signed builds are available.
 

@@ -1,12 +1,16 @@
-# PicoLume Studio 0.3.0-beta.17
+# PicoLume Studio 0.3.0-beta.18
 
-Open **PicoLumeStudio.exe** from the extracted package or the local build/bin folder on Windows x64 with WebView2. The editor, fonts, and original demo scores run locally. No account, receiver, or development server is needed.
+On Windows x64, extract the portable ZIP and run **PicoLumeStudio.exe**, or use the per-user setup program when supplied. Both packages contain the same unsigned editor. The editor, fonts and original demo scores run locally. No account, receiver or development server is needed.
+
+Setup installs to `%LocalAppData%\Programs\PicoLume Studio` and adds a Start menu shortcut. You can also add a desktop shortcut and put Studio in **Open with** for `.lum` files. Windows keeps your existing default. Setup offers to install Microsoft WebView2 if missing. The portable app needs WebView2 already installed.
+
+Close Studio and run a newer setup to upgrade in place. Use **Settings → Apps → Installed apps → PicoLume Studio → Uninstall** to remove it. Keep your shows outside the installation folder. Your projects, recovery copies, effects and preferences stay on the PC.
 
 See **Studio guide** in the project menu for the complete first-show walkthrough. When you open an original Studio file, the import report lists conversion details. Reopen it from the project menu while that document is open.
 
 Closing the window with unsaved changes asks whether to save first. If the window cannot be drawn, Studio shows what happened, makes a recovery copy and offers to restart.
 
-**Project → About Studio** shows the version, the problem log and updates. The log stays in `%AppData%/PicoLumeStudio/Logs` on this computer. Once a day Studio asks GitHub for the list of versions and says when a newer one is available. Turn that off in the same window. Studio never downloads or installs an update by itself.
+**Project → About Studio** shows the version, the problem log and updates. The log stays in `%AppData%/PicoLumeStudio/Logs` on this computer. Daily GitHub update checks start off in a fresh installation unless you select them in setup. Portable copies default to daily checks. Change this preference or check manually in About Studio. Studio never downloads or installs an update by itself. See the [privacy policy](https://picolume.com/studio/privacy/).
 
 ## Build a drill
 
@@ -224,7 +228,9 @@ The [Milestone 1E receiver study](docs/RECEIVER-FEASIBILITY.md) compares the 202
 
 The same command checks [the receiver firmware](docs/RECEIVER-COMPATIBILITY.md) against released 0.3.0 for existing shows and against Studio's preview for custom looks. `npm run check:speed` estimates its frame time on a simulated Pico. `npm run check:board -- <folder>` compiles it and saves what a [test on a real prop](docs/RECEIVER-COMPATIBILITY.md#test-on-a-real-prop) needs. None of them touches a device.
 
-From a clean Studio Git checkout, run `./release-local.ps1 -Install` to build and test the Windows package, then collect it alongside the matching source ZIP, revision, guide, field checklist, samples and SHA-256 checksums under `build/bin/release`. This command does not publish anything. To rebuild from the source ZIP, extract it and run `./build-windows.ps1 -Install -Package` followed by `./test-package.ps1` with the tools below.
+For the installer, run `./get-nsis.ps1` once to verify and extract NSIS 3.13 under `build/bin`, or provide NSIS 3 on PATH. From a clean Studio Git checkout, run `./release-local.ps1 -Install` to produce the portable ZIP and setup EXE alongside the matching source ZIP, revision, guide, checklist, samples and SHA-256 checksums under `build/bin/release`. Nothing is published.
+
+To build both formats from a working tree or extracted source ZIP, run `./build-windows.ps1 -Install -Installer` followed by `./test-package.ps1`. The `-Install` switch refreshes frontend dependencies. The `-Installer` switch builds setup without installing Studio. After changing only the NSIS script, rerun `./build-installer.ps1` against the existing ZIP. It checks the Microsoft signature on the WebView2 bootstrapper bundled with Wails.
 
 From this directory, use PowerShell with Node 24, npm, Go with toolchain selection enabled, and the Wails v2 CLI. After packaging, run `./test-package.ps1` to verify the archive and run the embedded app with an isolated hidden WebView2 profile. Sample rehearsal ZIPs are in `build/bin/rehearsal`.
 

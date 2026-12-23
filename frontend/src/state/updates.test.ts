@@ -6,6 +6,7 @@ import {
   compareVersions,
   newerVersion,
   setAutoUpdates,
+  startDesktopUpdates,
   startUpdateCheck,
   useUpdates,
 } from './updates';
@@ -15,6 +16,45 @@ beforeEach(() => {
   useUpdates.setState({ auto: true, checked: 0, latest: '', phase: 'idle', error: '' });
 });
 afterEach(() => vi.useRealTimers());
+
+it('honors setup before the first check and keeps installed changes separate from portable', async () => {
+  vi.useFakeTimers();
+  const versions = vi.fn(async () => ['99.0.0']);
+  const installedUpdates = vi.fn(async (): Promise<boolean | null> => false);
+  const setInstalledUpdates = vi.fn(async (_enabled: boolean) => {});
+  const host = { versions, installedUpdates, setInstalledUpdates };
+  setAutoUpdates(true);
+  const stop = await startDesktopUpdates(host);
+  await vi.advanceTimersByTimeAsync(6000);
+  expect(versions).not.toHaveBeenCalled();
+  setAutoUpdates(true);
+  await vi.advanceTimersByTimeAsync(3600000);
+  expect(versions).toHaveBeenCalledTimes(1);
+  setAutoUpdates(false);
+  expect(setInstalledUpdates.mock.calls).toEqual([[true], [false]]);
+  stop();
+  installedUpdates.mockResolvedValue(null);
+  const stopPortable = await startDesktopUpdates(host);
+  expect(useUpdates.getState().auto).toBe(true);
+  setAutoUpdates(false);
+  expect(setInstalledUpdates).toHaveBeenCalledTimes(2);
+  stopPortable();
+});
+
+it('keeps automatic checks off if setup preferences cannot be read', async () => {
+  vi.useFakeTimers();
+  const versions = vi.fn(async () => []);
+  const stop = await startDesktopUpdates({
+    versions,
+    installedUpdates: async () => {
+      throw Error('unavailable');
+    },
+    setInstalledUpdates: async () => {},
+  });
+  await vi.advanceTimersByTimeAsync(6000);
+  expect(versions).not.toHaveBeenCalled();
+  stop();
+});
 
 it('puts versions in order, betas before the finished one', () => {
   const order = [

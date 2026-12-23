@@ -17,7 +17,7 @@ try {
     $version = (Get-Content -LiteralPath frontend/package.json -Raw | ConvertFrom-Json).version
     if ($version -notmatch '^\d+\.\d+\.\d+(-[a-z0-9.]+)?$') { throw 'Invalid Studio version' }
     $name = "PicoLumeStudio-$version"
-    & ./build-windows.ps1 -Package -Install:$Install
+    & ./build-windows.ps1 -Installer -Install:$Install
     & ./test-package.ps1
     if ((Get-StudioRevision) -ne $commit) { throw 'Studio changed during the build. Rebuild the release.' }
 
@@ -29,12 +29,12 @@ try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [IO.Compression.ZipFile]::OpenRead($src)
     try {
-        foreach ($required in @('LICENSE.txt','go.mod','frontend/package-lock.json','frontend/src/main.tsx','build-windows.ps1','frontend/public/FieldLights.wav')) {
+        foreach ($required in @('LICENSE.txt','go.mod','frontend/package-lock.json','frontend/src/main.tsx','build-windows.ps1','build-installer.ps1','build/windows/installer/studio.nsi','frontend/public/FieldLights.wav')) {
             if (!$archive.GetEntry("$name/$required").Length) { throw "Source ZIP missing $required" }
         }
     } finally { $archive.Dispose() }
 
-    $files = @("build/bin/$name-windows-x64.zip", 'docs/BETA.md', 'frontend/dist/manual.html', 'frontend/dist/player.html','LICENSE.txt','THIRD-PARTY.txt')
+    $files = @("build/bin/$name-windows-x64.zip", "build/bin/$name-windows-x64-setup.exe", 'docs/BETA.md', 'frontend/dist/manual.html', 'frontend/dist/player.html','LICENSE.txt','THIRD-PARTY.txt')
     foreach ($demo in @('Field Lights','18-prop light check')) {
         $files += @("build/bin/rehearsal/$demo - Rehearsal.zip","build/bin/rehearsal/$demo - Run sheet.html")
     }

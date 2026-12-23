@@ -88,7 +88,7 @@ function Updates({ host }: { host: Host }) {
         <input type="checkbox" checked={updates.auto} onChange={(e) => setAutoUpdates(e.target.checked)} />
         Check once a day
       </label>
-      <p>This asks GitHub for the list of versions. It sends nothing about you or your show.</p>
+      <p>GitHub receives your IP address when Studio requests the version list. Your show stays on this PC.</p>
     </>
   );
 }

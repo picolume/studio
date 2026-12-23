@@ -24,7 +24,13 @@ jobs:
         with:
           go-version: '1.25.13'
       - run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.11.0
+      - run: ./get-nsis.ps1
       - run: ./release-local.ps1 -Install
+      - name: Verify per-user setup, upgrade and removal on the disposable runner
+        env:
+          STUDIO_RUNNER: ${{ runner.environment }}
+        timeout-minutes: 5
+        run: ./test-installer.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: studio-windows

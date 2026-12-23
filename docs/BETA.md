@@ -1,6 +1,15 @@
 # PicoLume Studio beta checklist
 
-Extract the ZIP to a new folder. Run PicoLumeStudio.exe on Windows x64 with WebView2 installed. Open manual.html for the field guide. Keep the previous executable and your original show files. This local build is unsigned.
+Extract the ZIP to a new folder or run the setup EXE on Windows x64. Open PicoLumeStudio.exe to edit a show and manual.html for the field guide. Keep the previous executable and your original show files. Both packages are unsigned.
+
+## Installer checklist
+
+- On a clean standard account, verify the SHA-256 checksum and run setup. Check the destination, privacy link and Start menu shortcut. Confirm that desktop, Open with and update choices start off. Test the WebView2 prompt on a machine without the runtime.
+- Launch from Start. Verify **Project → About Studio → Check once a day** is off before any automatic request. Change the setting, reopen Studio and check that it persists. Test the portable copy separately.
+- Close Studio and rerun setup with the optional shortcut and file association enabled. Use **Open with** on a `.lum` path containing spaces. Confirm the existing default app stays unchanged. Upgrade from an older build and verify the choices, projects, effects and recovery copies survive.
+- Uninstall through Windows Settings. Check that the program, shortcuts and Studio’s Open with entry disappear and user data remains. Verify the portable copy still works.
+
+GitHub Actions runs `test-installer.ps1` on a disposable Windows runner. It uses silent setup with WebView2 already installed, simulates an upgrade and checks removal. The interactive and real-version upgrade checks above are separate.
 
 ## Rehearsal checklist
 

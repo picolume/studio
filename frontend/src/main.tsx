@@ -75,7 +75,7 @@ import { startPreferences, usePreferences } from './ui/kept';
 import { CloseGuard } from './ui/CloseGuard';
 import { CrashScreen, takeRestart } from './ui/CrashScreen';
 import { watchProblems } from './state/problems';
-import { newerVersion, startUpdateCheck, useUpdates } from './state/updates';
+import { newerVersion, startDesktopUpdates, useUpdates } from './state/updates';
 import { tempoMapOf } from './core/tempo';
 import { exportReadiness } from './core/compile';
 
@@ -451,7 +451,7 @@ function App() {
 async function start() {
   const { host } = getBackend();
   watchProblems(host);
-  if (host && !packageProbe) startUpdateCheck(host);
+  if (host && !packageProbe) await startDesktopUpdates(host);
   if (!packageProbe) startPreferences();
   // Load Explorer's selection before the starter show can receive edits.
   if (!packageProbe && cmd.backendKind === 'desktop') {

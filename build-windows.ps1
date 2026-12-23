@@ -1,6 +1,7 @@
 # Run from PowerShell with Go, npm and Wails v2 available on PATH.
 [CmdletBinding()]
-param([switch]$Install, [switch]$Package)
+param([switch]$Install, [switch]$Package, [switch]$Installer)
+$Package = $Package -or $Installer
 $ErrorActionPreference = 'Stop'
 $previousToolchain = $env:GOTOOLCHAIN
 function Invoke-StudioBuildStep {
@@ -32,6 +33,7 @@ try {
         $hash = (Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash.ToLowerInvariant()
         Set-Content -LiteralPath "$out.sha256" -Encoding ascii -Value "$hash  $name.zip"
         Write-Output "Packaged $out ($hash)"
+        if ($Installer) { & ./build-installer.ps1 }
     }
 } finally {
     $env:GOTOOLCHAIN = $previousToolchain

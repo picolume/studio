@@ -2,7 +2,9 @@ import { create } from 'zustand';
 import type { Host } from '../platform/backend';
 import { version } from '../../package.json';
 
-const key = 'PicoLume.updates';
+const portableKey = 'PicoLume.updates';
+let key = portableKey;
+let saveInstalled: Host['setInstalledUpdates'] | undefined;
 const DAY = 24 * 60 * 60 * 1000;
 
 interface Updates {
@@ -79,11 +81,29 @@ export async function checkForUpdates(host: Pick<Host, 'versions'>) {
 export function setAutoUpdates(auto: boolean) {
   useUpdates.setState({ auto });
   keep();
+  void saveInstalled?.(auto).catch(() => {
+    useUpdates.setState({ phase: 'failed', error: 'Could not save this update preference for the next launch.' });
+  });
+}
+
+/** Read the installer choice before scheduling any requests or showing Preferences. */
+export async function startDesktopUpdates(
+  host: Pick<Host, 'versions' | 'installedUpdates' | 'setInstalledUpdates'>,
+) {
+  const installed = await host.installedUpdates().catch(() => false);
+  return startUpdateCheck(host, installed, host.setInstalledUpdates);
 }
 
 /** Never delays the start. Without internet it stays quiet and tries again later. */
-export function startUpdateCheck(host: Pick<Host, 'versions'>) {
-  useUpdates.setState(kept());
+export function startUpdateCheck(
+  host: Pick<Host, 'versions'>,
+  installed: boolean | null = null,
+  save?: Host['setInstalledUpdates'],
+) {
+  key = installed === null ? portableKey : 'PicoLume.installedUpdates';
+  saveInstalled = installed === null ? undefined : save;
+  const saved = kept();
+  useUpdates.setState({ ...saved, auto: installed ?? saved.auto });
   const look = () => {
     const { auto, checked } = useUpdates.getState();
     if (auto && Date.now() - checked >= DAY) void checkForUpdates(host);
@@ -93,5 +113,7 @@ export function startUpdateCheck(host: Pick<Host, 'versions'>) {
   return () => {
     clearTimeout(first);
     clearInterval(later);
+    key = portableKey;
+    saveInstalled = undefined;
   };
 }
