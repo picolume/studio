@@ -18,8 +18,9 @@ function hashWire(w: WireShow): string {
   return (h >>> 0).toString(16).padStart(8, '0') + 'sim0';
 }
 
-export function withSimulatedReceivers(base: Backend): Backend {
-  const receivers: ReceiverInfo[] = [
+/** `ready` has three up-to-date receivers, `update` has one to install on. The rest is a mixed bag. */
+export function withSimulatedReceivers(base: Backend, scene = ''): Backend {
+  let receivers: ReceiverInfo[] = [
     {
       drive: 'E:/',
       mode: 'upload',
@@ -56,6 +57,9 @@ export function withSimulatedReceivers(base: Backend): Backend {
         testPort: 'COM' + (i + 5),
       });
   });
+  if (scene === 'ready')
+    receivers = receivers.slice(0, 3).map((r) => ({ ...r, firmware: '0.4.0', formats: [5, 7] }));
+  if (scene === 'update') receivers = [receivers[0]!, receivers[4]!];
   const known = new Map<number, ReceiverRecord>([
     [
       33,

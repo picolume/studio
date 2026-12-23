@@ -342,8 +342,8 @@ export function getBackend(): Backend {
   if (!instance) {
     const app = wailsApp();
     instance = app ? desktop(app) : web;
-    if (import.meta.env.DEV && new URLSearchParams(location.search).has('simulate-receivers'))
-      instance = withSimulatedReceivers(instance);
+    const simulate = import.meta.env.DEV && new URLSearchParams(location.search).get('simulate-receivers');
+    if (typeof simulate === 'string') instance = withSimulatedReceivers(instance, simulate);
   }
   return instance;
 }

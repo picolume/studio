@@ -5,130 +5,764 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PicoLume Studio · Field guide</title>
 <style>
-:root{color-scheme:dark;font:16px/1.6 "Segoe UI",system-ui,sans-serif;color:#d6d9e7;background:#14151b}
-body{margin:0 auto;max-width:780px;padding:clamp(16px,4vw,40px)}
-header{padding:26px 0 12px;background:radial-gradient(ellipse at right,#26578942,transparent 70%)}
-h1,h2,h3,strong{color:#f8f8ff;line-height:1.22}h1{font-size:clamp(32px,6vw,52px);letter-spacing:-.04em;margin:14px 0}
-h2{font-size:24px;letter-spacing:-.02em;margin:0 0 12px}
-small,nav a{color:#9dceff;font-weight:600}small{text-transform:uppercase;letter-spacing:.14em}
-nav{display:flex;gap:8px 20px;flex-wrap:wrap;padding-bottom:12px}
-nav a{text-underline-offset:5px}section{border-top:1px solid #363644;padding:24px 0 12px}
-ol,ul{padding-left:22px}li{padding:0 0 9px 5px}li::marker{color:#70b7ff;font-weight:700}
-kbd,code{font: .91em ui-monospace,Consolas,monospace;color:#c2e0ff;background:#1b3451;padding:2px 5px;border-radius:4px}
-aside{border-left:3px solid #5eddb6;padding:10px 14px;background:#1b2629;margin:16px 0}
+:root{color-scheme:dark;font:16px/1.62 "Segoe UI",system-ui,sans-serif;color:#d6d9e7;background:#14151b;scroll-padding-top:64px}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:860px;padding:0 clamp(16px,4vw,36px) 60px}
+a{color:#9dceff;text-underline-offset:4px}
+header{padding:34px 0 8px;background:radial-gradient(ellipse at right,#26578942,transparent 70%)}
+h1,h2,h3,h4,strong,th{color:#f8f8ff;line-height:1.25}
+h1{font-size:clamp(32px,6vw,52px);letter-spacing:-.04em;margin:14px 0}
+h2{font-size:29px;letter-spacing:-.025em;margin:0 0 12px}
+h2 small{display:block;margin-bottom:8px}
+h3{font-size:20px;margin:34px 0 8px}
+h4{font-size:16px;margin:20px 0 4px}
+small{color:#9dceff;font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:.12em}
+section{border-top:1px solid #363644;padding:34px 0 14px;margin-top:26px}
+ol,ul{padding-left:24px}li{padding:0 0 9px 5px}li::marker{color:#70b7ff;font-weight:700}
+kbd,code{font:.88em ui-monospace,Consolas,monospace;color:#c2e0ff;background:#1b3451;padding:2px 6px;border-radius:4px;white-space:nowrap}
+aside{border-left:3px solid #5eddb6;padding:10px 16px;background:#1b2629;margin:18px 0;border-radius:0 6px 6px 0}
+aside.care{border-color:#f3aa45;background:#2a2319}
+table{border-collapse:collapse;width:100%;margin:14px 0}
+th,td{text-align:left;vertical-align:top;padding:9px 14px 9px 0;border-bottom:1px solid #2c2d39}
+td:first-child{color:#f1f2fa}
+figure{margin:20px 0 24px}
+figure img{display:block;width:100%;height:auto;border:1px solid #343545;border-radius:9px;cursor:zoom-in;background:#0d0e13}
+figure.small{max-width:460px}figure.tall{max-width:330px}
+figcaption{font-size:14.5px;color:#aeb2c6;padding-top:9px}
+.pair{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;margin:20px 0}.pair figure{margin:0;flex:1 1 250px;max-width:380px}
+ol.key{list-style:none;padding:0;margin:8px 0 0;counter-reset:key;display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:3px 22px;font-size:15px;color:#d6d9e7}
+ol.key li{counter-increment:key;padding:2px 0 4px 31px;position:relative}
+ol.key li:before{content:counter(key);position:absolute;left:0;top:4px;width:21px;height:21px;border-radius:50%;background:#ffd25e;color:#15151b;font:700 13px/21px system-ui;text-align:center}
+.bar{position:sticky;top:0;z-index:2;background:#14151bf2;border-bottom:1px solid #30313d;margin:0 -8px;padding:8px;display:flex;gap:12px;align-items:center}
+.bar input{flex:1;min-width:0;font:inherit;font-size:15px;color:inherit;background:#1d1e27;border:1px solid #393a4a;border-radius:7px;padding:6px 11px}
+.bar a{white-space:nowrap;font-weight:600;font-size:15px}
+#found{position:absolute;top:100%;left:8px;right:8px;max-height:60vh;overflow:auto;background:#20212b;border:1px solid #42435a;border-radius:0 0 9px 9px;box-shadow:0 14px 30px #000b}
+#found a,#found p{display:block;margin:0;padding:8px 14px;white-space:normal;font-weight:400;text-decoration:none;color:#e4e7f3}
+#found a:hover,#found a:focus{background:#2b3b52}#found span{display:block;font-size:13px;color:#9aa0b8}
+.contents{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:0 30px;list-style:none;padding:0;margin:18px 0 0}
+.contents li{padding:7px 0;border-bottom:1px solid #292a35}.contents a{font-weight:600;text-decoration:none}
+.contents span{display:block;font-size:14px;color:#a4a8bd}
+.paths{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:12px;margin:18px 0}
+.paths a{display:block;padding:14px 16px;border:1px solid #34435c;border-radius:9px;background:#1a2230;text-decoration:none;font-weight:600}
+.paths span{display:block;font-weight:400;font-size:14.5px;color:#b9bdd0}
 .bars{display:flex;gap:5px;height:38px;align-items:center}.bars i{width:5px;border-radius:3px;background:linear-gradient(#f3aa45,#fd61b4,#915dff,#51d7fd);height:65%}
 .bars i:nth-child(3n+2){height:100%}.bars i:nth-child(3n){margin-right:10px}
-@media print{*{color:#181818!important;background:white!important}body{font-size:11pt}nav,.bars{display:none}section{break-inside:avoid}}
+dialog{border:0;padding:0;background:none;max-width:98vw;max-height:98vh;margin:auto}
+dialog::backdrop{background:#07080ce8}dialog img{display:block;max-width:98vw;max-height:97vh;border-radius:8px;cursor:zoom-out}
+@media print{:root,body,header,section,aside,figure,table,.paths a,.contents a{color:#181818!important;background:#fff!important}
+h1,h2,h3,h4,strong,th,td,li,p,a,small,span,figcaption{color:#181818!important}
+body{max-width:none;font-size:10.5pt}.bars,.bar,dialog{display:none}h2,h3,h4{break-after:avoid}figure,aside,tr,li{break-inside:avoid}
+figure img{max-height:120mm;width:auto;max-width:100%}kbd,code{background:#eee;color:#181818}ol.key li:before{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style>
 </head>
 <body>
-<header>
+<header id="top">
 <div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-<p><small>PicoLume Studio &nbsp; / &nbsp; 0.3 beta</small></p>
+<p><small>PicoLume Studio guide</small></p>
 <h1>From first beat to field</h1>
-<p>Start with six trios, shape the light around your music and check every prop before rehearsal.</p>
+<p>How to build a light show around your music, make your own effects and props, and get it all onto the field. Each walkthrough can be followed step by step with Studio open. Click a picture to enlarge it.</p>
 </header>
-<nav><a href="#edit">First show</a><a href="#assistant">AI assistant</a><a href="#move">Formation</a><a href="#files">Save &amp; restore</a><a href="#check">Light check</a><a href="#usb">Receivers</a></nav>
-<section id="edit">
-<h2>01 &nbsp; Make the starter yours</h2>
-<ol>
-<li>Press <kbd>Space</kbd> to play Field Lights. The 32-second score runs at 120 BPM. Scrub to a color change, then click a prop to see its active clip. Choose <strong>LED strips</strong> for a close view. The sun toggles the field glow.</li>
-<li>Open the menu beside the show name. <strong>New show</strong> gives you the same 18 positions with an empty timeline. <strong>18-prop starter</strong> brings back the example.</li>
-<li>Choose <strong>Soundtrack</strong> to import music. Set the tempo, scrub to the first downbeat and choose <strong>Beat one is at the playhead</strong>. Check the suggested tempo by tapping along. Fit the length after adjusting tempo.</li>
-<li>In <strong>Soundtrack</strong>, play the music and choose <strong>Mark a hit here</strong> for each moment that has to be right. A hit keeps its time in the recording. A phrase keeps its counts. If you change the tempo later, Studio shows what would move before it changes anything. Turn on <strong>Count clicks</strong> to check the counts by ear.</li>
-<li>Drag an effect from <strong>Effects</strong> to the timeline. Drag its edges to trim. Hold <kbd>Alt</kbd> to bypass snapping or <kbd>Shift</kbd> to select several clips. Undo with <kbd>Ctrl Z</kbd>.</li>
-<li>Add a track with <strong>+</strong> and target a trio. Put that track above All props. The top active track wins. On one track the latest start wins. Solo and hide affect the preview only.</li>
-</ol>
-</section>
-<section>
-<h2>Custom strip sequences</h2>
-<p>Move the playhead to your starting beat. Choose <strong>Effects → Sequences → New sequence</strong>, pick a target track and layout, then select <strong>Continue</strong> and name your pattern. Select a step to change its effect, color or duration. Add, copy or reorder steps, then loop the preview or scrub the colored bar.</p>
-<p><strong>Save sequence</strong> adds the template to this project. Save the show to keep it in the .lum file. To use it on the timeline, choose a target track and the number of plays. Confirm any overlap before placing. Only the covered span is replaced. Press <kbd>Ctrl Z</kbd> to undo.</p>
-<p><strong>Entire strip</strong> lets you apply one effect to all LEDs. Choose <strong>Split strip</strong> to divide it later. <strong>Start from a template</strong> gives you two, three or four evenly sized parts with editable names like Part 1 and Part 2. Select a part to rename it. Drag a divider or enter the last LED number. LED 1 starts at the data input. Each part can play a different effect during the same step. Changes to boundaries and names apply to every step. Merge keeps the selected part’s effects.</p>
-<p>Each targeted prop must match the total LED count. Each part takes one event per step per play, and one more each time any part of the clip changes look. Open saved sequences under <strong>Sequences</strong> to edit or place them again. To change one placed clip, select it and choose <strong>Strip part</strong> in the inspector.</p>
-</section>
-<section id="props">
-<h2>Design a prop and animate its parts</h2>
-<p>Open <strong>Effects → Sequences → Prop designer</strong>. Pick a shape or choose <strong>Draw</strong> and click along your wiring route. Drag a corner to move it. Click a line to insert a point. Use <strong>Test chase</strong> to check direction. Split and name the parts, set the hardware options and choose <strong>Save profile</strong>. This updates the profile for everyone who uses it. Save the show to keep the design.</p>
-<p>Strip not installed yet? Choose <strong>New plan</strong>, draw the shape and leave the LED count, type and color order at <strong>Unknown</strong>. Enter a length in <strong>Next section</strong> and choose a direction, or click to draw. Select a section to change its length, direction or curve. Entered lengths stay locked while you change other parts. <strong>Trace a photo or drawing</strong> puts a picture under the drawing. The picture is not saved or sent. Plans stay in the show file and out of show.bin. When every value is known, choose <strong>Create profile from plan</strong>. Earlier Studio versions cannot open a show that contains a plan or a profile with light positions from one.</p>
-<p>To map the strip on a plan, choose <strong>Lights → Place lights</strong>. Add one run for each length of strip, in the order the signal travels. Enter <strong>Spacing</strong> to predict how many lights fit, or <strong>Counted lights</strong> once the strip is cut. Mark hidden lengths as <strong>Lights kept dark</strong> and leave them black in each sequence, because Studio does not force them off yet. Check the list under <strong>Review</strong>. Use <strong>Find light</strong> to see where a number lands or to record where you measured it.</p>
-<p>Choose <strong>Motion</strong> to preview light moving over a plan. <strong>Level sweep</strong> lights everything at the same height together. <strong>Follow a path</strong> moves along the lights in order. Click sections to choose which lights take part, then <strong>Save selection</strong> to use them again. This is a preview only. It is not added to a sequence or show.bin.</p>
-<p>Choose <strong>Save a library copy</strong> to reuse the design on this device. In another show, click the saved copy and choose a group under <strong>Assign on save</strong>. Save the profile, then choose <strong>New sequence → Use prop profile</strong> on that track. Studio preselects this option for profiles with multiple parts and copies the part names and LED ranges. Existing sequences retain their own boundaries.</p>
-<p>If a shorter or reversed prop would leave clips behind, Studio shows <strong>Review hardware change</strong> first. It names the clips and props that no longer match. Choose <strong>Cancel</strong> to keep everything as it was, or <strong>Change hardware</strong> to continue and fix the listed clips yourself. Undo reverses the change.</p>
-<p>Choose <strong>Add keyframes</strong> for a whole strip or a selected part. Try Swell or Fade in. Drag a point up for more brightness or sideways to change its time within the step. Select a key for exact values, including color, speed and width where supported. <strong>To next key</strong> sets the transition. Hold maintains the value until the next key. Clear restores the original static settings.</p>
-<p>Choose <strong>Custom effect</strong> to set your own colors, moving head, trail and brightness. Drag a color along the bar to move it. <strong>Trail behind the head</strong> changes only the trail, so the lap stays the same. Click a light on the preview strip to see where its color comes from. <strong>Put back</strong> returns to the look you opened. Receivers need firmware 0.4.0 or later for custom effects.</p>
-<p>Choose <strong>Add layer</strong> to light chosen LEDs differently while the rest of a clip keeps going. Set <strong>Starts with</strong> to <strong>Crossfade</strong> to blend in from the look before. <strong>Explain a light</strong> shows where one light's color comes from at the playhead. Receivers need firmware 0.4.0 or later for layers and blends.</p>
-<p>To try ideas without changing the show, select a clip and choose <strong>Compare looks</strong>. Add a few looks, press play and switch between them while the music keeps going. <strong>Revise</strong> makes a copy to change. <strong>Use</strong> puts a look in the show, and one undo takes it out. Looks you do not use are kept until you close the show.</p>
-<p>To change when one part of a split strip moves on, select the clip and choose <strong>Part timing</strong>. Choose a look in a row, then type when it ends or drag its edge. The other parts carry on. <strong>What changes</strong> lists every time that moved and which parts look different. Nothing in the show changes until you choose <strong>Apply</strong>.</p>
-<p>Your own effects are at the top of the <strong>Effects</strong> panel. Choose <strong>New custom effect</strong> to make one in its own window. It saves in <strong>My effects</strong>, and the timeline does not change until you place it. Choose <strong>Edit</strong> on its preview to change it later. Custom effects on the timeline appear under <strong>Used here, not saved</strong>. Choose <strong>Save</strong> to keep one in this show, then the star to keep it in <strong>My effects</strong> for every show on this computer. Click an effect to preview it. Drag it to the timeline, or press <kbd>Enter</kbd> to add it at the playhead. To move effects to another computer, choose <strong>Save to file</strong> and tick the ones to include. On the other computer, choose <strong>Add from file</strong>.</p>
-<p>To put a saved effect on one part of a prop, select the clip and choose <strong>Use a saved effect</strong>. Changing one copy leaves the others alone. If you save under the same name, you get a new version. Open the effect’s details to update the copies you choose. On a prop with a different number of lights, Studio asks what should stay the same.</p>
-<p>In <strong>Prop designer</strong>, list any <strong>Lights kept dark</strong>, such as strip behind the frame. They stay dark under every clip.</p>
-<p>Use <strong>firmware 0.4.0 on every receiver</strong>. It plays every show, old and new. Allow up to 16 keys per effect and 1,024 per show, counting every play. A show can also use 512 events, or 2,048 when it has custom effects, layers or blends.</p>
-</section>
-<section id="assistant">
-<h2>Try an idea with AI on Windows</h2>
-<p>Open <strong>AI</strong> next to Undo. Choose a provider and copy a model ID from its current model list. Studio does not suggest one because models change often. Then choose <strong>Save key → Test connection → Enable AI</strong>. For Ollama, enter a locally installed model ID and skip the key.</p>
-<p>Try “Make the move into Line last four seconds and end with a gold lighting accent.” Play the draft, check which clips it replaces and ask for adjustments. Choose <strong>Discard</strong> or <strong>Apply changes</strong>. Press <strong>Ctrl+Z</strong> to undo the whole edit. You can also ask about timing, rehearsal cues and receiver event limits.</p>
-<p>Check the context menu before sending. Your provider receives the selected show details, recent messages and draft. Music peaks may be included. Audio files stay on your PC. Cloud requests and connection tests may cost money. Optional rates in AI settings give a per-reply estimate. Choose <strong>Remove key</strong> to delete a saved key from Windows Credential Manager.</p>
-<p>To ask about the show in another AI app on the same computer, choose <strong>Project → Connect an AI app</strong>. Follow the setup there once. Then choose <strong>Turn on</strong>, ask your question in the other app and choose <strong>Allow</strong> when Studio asks. Names and positions stay private unless you turn them on. Opening another show disconnects it.</p>
-<p>Turn on <strong>Suggest changes</strong> if the app may draft edits. Studio shows each draft with a list of changes and a comparison. Choose <strong>Apply changes</strong>, <strong>Decide later</strong> or <strong>Decline</strong>. Nothing changes until you apply it, and one Undo takes it back. An orange button at the top means that a draft is waiting. Any edit you make first ends the draft. <strong>Play previews</strong> lets the app play its draft on your screen.</p>
-</section>
-<section id="move">
-<h2>02 &nbsp; Shape the formation</h2>
-<p>Choose <strong>Formation → + New Drill Set</strong>. Give it a name and choose how to start. Copy the previous set or any other set, pick a preset, or use <strong>Custom</strong> to capture positions at the arrival beat. Drag the dots to adjust positions. On Windows, <strong>Generate with AI</strong> opens the assistant for a proposal using your timing.</p>
-<p>Scroll over a group to zoom in, drag open space to pan and choose <strong>Fit</strong> to see the entire field. Turn on <strong>Labels</strong> to identify performers. Shift-click several performers and drag them together. Click one performer to enter X and Y in yards. Use arrow keys to nudge by 0.1 yard, or hold <kbd>Shift</kbd> for one yard. <strong>Reset positions</strong> restores your starting layout.</p>
-<p>Choose an unused arrival beat. Set the duration in counts or seconds and check the hold and start beat. Studio warns if this shortens the next move or extends the show. Click <strong>Create set</strong>. Use <kbd>Ctrl+Z</kbd> to undo the insertion.</p>
-<p>On the timeline below the soundtrack, click a blue set to jump to its arrival. Drag the set to move it between its neighbors. Gray spans show holds. Drag the left edge of a green move to adjust its duration. Zoom in for closely spaced sets. Hold <kbd>Alt</kbd> while dragging for finer timing. Return to <strong>Sequence</strong> to edit lighting tracks.</p>
-<p>In <strong>Formation</strong>, enter a beat and choose a shape, or drag a prop. Select one prop to enter its X and Y coordinates in yards from the left goal line and front sideline. Shift-click to move a group. Use <strong>Import</strong> under Drill sets to match coordinates to performer labels.</p>
-<p>Under <strong>Transition</strong>, choose the two formations. Set <strong>Arrival beat</strong> to place the destination, then enter <strong>Move counts</strong>, <strong>Seconds</strong> or <strong>Start beat</strong>. The bar shows how long performers hold their positions before moving. For example, an 8-count move arriving at beat 16 starts at beat 8. At 120 BPM it takes 4 seconds.</p>
-<p><strong>Instant</strong> switches at arrival. <strong>Full</strong> starts moving at the preceding formation. <strong>Preview</strong> plays the move and stops at arrival. Moves fit between neighboring formations, so moving an arrival can shorten an adjacent move. Studio saves durations in counts and recalculates seconds when the tempo changes.</p>
-<p>Prism and Field Wipe use positions at the start of each clip. In <strong>Show settings</strong>, map marks to remote cues A–D. Try each cue in <strong>Rehearse</strong>. Press <kbd>F</kbd> for the field alone and <kbd>Esc</kbd> to return.</p>
-</section>
-<section id="files">
-<h2>03 &nbsp; Save your work</h2>
-<p><kbd>Ctrl S</kbd> saves an editable <code>.lum</code> with music. The browser downloads a copy. <strong>Export</strong> writes <code>show.bin</code> for the lights. Keep the project for future edits. Music and drill stay in Studio.</p>
-<p><strong>Recent &amp; recovery</strong> lists the eight most recently opened or saved Windows projects. Open loads the original file. Clear list removes the history and leaves files on disk. If another editor changes your project on disk, use Save as to keep both versions.</p>
-<p>Studio captures committed edits after a short pause. The footer confirms when a recovery copy is ready. Five local sessions include the music. Desktop also keeps a previous save for up to five projects. Restore opens a copy. Save it under a new name. Clearing site data removes browser copies.</p>
-<h3>Check a cue without jumping to it</h3>
-<p>Choose <strong>Project → Rehearsal briefing</strong> or open the briefing in <strong>Rehearse</strong>. It includes unsaved edits. Select a remote cue to see its time and the preview effects on your props. In Field Lights, cue D shows Energy on 18 props at 0:24. Playback stays where it is. Choose <strong>At playhead</strong> to refresh the snapshot.</p>
-<p>Choose <strong>View export checks</strong> for all warnings and blockers. Mute and solo change the preview only. The receiver file includes every track. Check the physical receivers separately.</p>
-<h3>Try a finale on one group</h3>
-<p>In the briefing, choose a cue and select <strong>Draft a finale</strong>. Pick a group, then set the chase color and counts followed by the solid finish. Check how many counts remain after the cue. Choose <strong>Preview finale</strong>.</p>
-<p>The finale and assistant previews use your camera and copy any active timeline loop. Otherwise they start up to two seconds before the change. Set <strong>From</strong> and <strong>To</strong> in seconds. Press Play and switch between <strong>Original</strong> and <strong>Draft</strong> without restarting the music. Turn off <strong>Loop</strong> for one pass. Drag the slider to pause and inspect a moment. Missing or muted music gives a <strong>Silent preview</strong>.</p>
-<p>Try cue D in Field Lights with the range set to 22–32 seconds. In <strong>Strips</strong> view, the draft shows props 1–3 chasing blue at 0:24. Choose <strong>Pause at 0:30.00</strong> to see them turn gold. Switch to <strong>Original</strong> to compare the same instant. Props 4–18 keep Energy in both versions. Choose <strong>Adjust finale</strong> to try another look or <strong>Discard draft</strong> to return without changing your show.</p>
-<p><strong>Apply changes</strong> adds the track, clips and reusable sequence together and pauses at the cue. Press <kbd>Ctrl+Z</kbd> to undo the entire finale. Save separately to keep your edits. If the project changes during review, open a fresh draft before applying.</p>
-<h3>Take a rehearsal ZIP to the field</h3>
-<p>For a read-only preview, open <strong>player.html</strong> from the Windows package or save the standalone player from the Studio website. Choose <strong>Open show</strong> in the player and select a rehearsal ZIP or current .lum. The file stays on your device. The player uses all tracks as they export, including tracks hidden in the editor. Select a cue, switch on <strong>Loop</strong> to repeat up to the next mark, and choose a slower practice speed. Music slows down in pitch as well. Switching browser tabs pauses playback.</p>
-<p>Use <strong>Open show</strong> to load a rehearsal ZIP directly. Studio compares the lighting instructions with the editable project and opens a copy. Save edits to a new <code>.lum</code>. If the lighting differs, extract <code>Project.lum</code> separately and review it before exporting again. On Windows, you can also drop a project or rehearsal ZIP onto <strong>PicoLumeStudio.exe</strong> in Explorer.</p>
-<p>Use <strong>Export → Check show.bin</strong> to compare a lighting file with the current show. The comparison covers prop settings, events and remote cues. It leaves both files unchanged. Music and field movement are part of the project and are outside this comparison.</p>
-<p>Choose <strong>Project → Show review</strong> before you pack. It goes through the show one passage at a time and points out props with no light, clips hidden under other clips, props a field wipe misses and crowded formations. Write down what to look for in each phrase. If something has to differ from the design, say so there. Your notes are printed on the run sheet.</p>
-<p>Whoever holds the remote can choose <strong>Project → Practice the remote</strong>. Pick a cue and read what happens if it is missed, early, late or pressed twice. Or choose <strong>Try the buttons</strong> and press them along with the music. A cue button jumps every time you press it. Stop goes back to the beginning, so rejoin with a cue button.</p>
-<p>After a rehearsal, choose <strong>Project → Handoff</strong> and write down what you saw. Copy the code from the top of the run sheet you used, so the note stays with the right lighting. <strong>Compare with a file</strong> lists what changed since an earlier ZIP, and you can go back to it.</p>
-<p>Choose <strong>Export → Preview rehearsal ZIP</strong> and review the cue times, passages, prop checklist and formation diagrams. Save the ZIP and extract it into a new folder. Open <strong>Run sheet.html</strong> in a browser and press <kbd>Ctrl P</kbd> to print. The code at the top identifies the lighting file. The ZIP includes your editable project and soundtrack, so check its contents before sharing. Save your working project separately.</p>
-<aside>Keep original Studio projects. Imported music clips play together as one mix. Mixes over 20 minutes need a replacement recording for preview. Check any import notices, field spacing, cues and unsupported effects before saving a converted copy.</aside>
-</section>
-<section id="check">
-<h2>04 &nbsp; Run the 18-prop light check</h2>
-<p>Choose <strong>18-prop light check</strong> in the project menu. This opens a separate example at reduced brightness. Check the strip type, LED count, color order and brightness limit in <strong>Roster &amp; hardware</strong> against your actual props before use. Start with one receiver.</p>
-<ul>
-<li><strong>Cue A · 0 seconds</strong> &nbsp; All props turn red, green and blue for one second each, followed by one second of darkness.</li>
-<li><strong>Cue B · 4 seconds</strong> &nbsp; Props 1 through 6 light white in order, one per second.</li>
-<li><strong>Cue C · 10 seconds</strong> &nbsp; Props 7 through 12 follow.</li>
-<li><strong>Cue D · 16 seconds</strong> &nbsp; Props 13 through 18 finish, then the lights go dark.</li>
+<div class="bar"><a href="#contents">Contents</a><input id="find" type="search" placeholder="Search this guide" aria-label="Search this guide" autocomplete="off"><div id="found" hidden></div></div>
+
+<section id="contents">
+<h2>Where do you want to start?</h2>
+<div class="paths">
+<a href="#first">I am new here<span>Build a complete show in about 20 minutes</span></a>
+<a href="#effect">I want my own effect<span>Make a white-tipped blue comet</span></a>
+<a href="#prop">I built a prop<span>Draw a triangle and light each side</span></a>
+<a href="#receivers">I have a show to load<span>Put it on the receivers and the remote</span></a>
+</div>
+<ul class="contents">
+<li><a href="#tour">1. Look around Studio</a><span>The screen, and the words this guide uses</span></li>
+<li><a href="#first">2. Walkthrough: your first show</a><span>Music, effects, cues and export</span></li>
+<li><a href="#effects">3. Work with effects</a><span>Place, trim, stack, fade and layer them</span></li>
+<li><a href="#effect">4. Walkthrough: a custom effect</a><span>Make, save, place, edit and share it</span></li>
+<li><a href="#sequence">5. Walkthrough: a sequence</a><span>Several effects in a row, ready to reuse</span></li>
+<li><a href="#prop">6. Walkthrough: a custom prop</a><span>Shape, wiring, named parts and plans</span></li>
+<li><a href="#music">7. Match the music</a><span>Beat one, tempo changes and big hits</span></li>
+<li><a href="#formation">8. Formations</a><span>Where people stand and how they move</span></li>
+<li><a href="#roster">9. People, props and groups</a><span>Who carries which prop</span></li>
+<li><a href="#files">10. Save, share and recover</a><span>What each file is for</span></li>
+<li><a href="#receivers">11. Load the props</a><span>Firmware, prop numbers and upload</span></li>
+<li><a href="#remote">12. The remote and rehearsal</a><span>Six buttons or one, and practice</span></li>
+<li><a href="#jobs">13. Common jobs</a><span>Short answers to “how do I…?”</span></li>
+<li><a href="#trouble">14. When something is wrong</a><span>What you see, and what to try</span></li>
+<li><a href="#assistant">15. AI help</a><span>What it can do and what it sees</span></li>
+<li><a href="#reference">16. Quick reference</a><span>Shortcuts, effects and limits</span></li>
 </ul>
-<p>If two light together, check the physical IDs. If the colors appear out of order, check the strip profile. Reopen and upload your actual show after testing.</p>
 </section>
-<section id="usb">
-<h2>05 &nbsp; Load the receivers</h2>
+
+<section id="tour">
+<h2><small>1</small>Look around Studio</h2>
+<p>Studio opens with an example called <strong>Field Lights</strong>. Press <kbd>Space</kbd> to play it. The lights and the people move with the music. Press <kbd>Space</kbd> again to stop.</p>
+<figure>
+<img src="manual/tour.webp" alt="The Studio window showing 18 props on a football field above a timeline">
+<figcaption><ol class="key">
+<li><strong>Project menu.</strong> Click the show’s name. New, open, settings and almost every other window starts here.</li>
+<li><strong>Three workspaces.</strong> Sequence is for light, Formation is for movement and Rehearse is for running the show.</li>
+<li><strong>Camera.</strong> Stadium, Overhead, or LED strips for a close look at every prop.</li>
+<li><strong>Play.</strong> The pink line on the timeline is the <em>playhead</em>. Drag along the ruler to move it.</li>
+<li><strong>Clips.</strong> Each block is one effect, playing for as long as the block is wide.</li>
+<li><strong>Inspector and Effects.</strong> Inspector changes what you selected. Effects is where new ones come from.</li>
+<li><strong>Export.</strong> Checks the show and makes the file the props play.</li>
+<li><strong>Show check.</strong> Says Export ready, or how many issues to look at. Click it to see them.</li>
+</ol></figcaption>
+</figure>
+<p>You cannot break the example. Click things, drag them and press <kbd>Ctrl Z</kbd> to undo. <strong>Project menu → 18-prop starter</strong> opens a fresh copy.</p>
+<h3 id="words">Words used in this guide</h3>
+<table>
+<tr><td>Performer</td><td>A person on the field. Each one can carry a prop.</td></tr>
+<tr><td>Prop</td><td>The thing with lights on it. Every prop has a number, from 1 up, set on its receiver.</td></tr>
+<tr><td>Receiver</td><td>The small board in each prop. It stores the show and plays it.</td></tr>
+<tr><td>Remote</td><td>The box one person holds. It starts the show and keeps all the props together by radio.</td></tr>
+<tr><td>Profile</td><td>What Studio knows about a kind of prop: how many LEDs, which type, and the shape they make.</td></tr>
+<tr><td>Track</td><td>A row on the timeline. It lights one group of props.</td></tr>
+<tr><td>Beat</td><td>One count of music. The first beat of the show is beat 0.</td></tr>
+<tr><td>Marker and cue</td><td>A marker is a named point in the show. A cue is a marker that a remote button jumps to.</td></tr>
+<tr><td><code>.lum</code></td><td>Your project, with the music inside. This is the file to keep.</td></tr>
+<tr><td><code>show.bin</code></td><td>The finished lighting for the props and the remote. It cannot be edited.</td></tr>
+</table>
+</section>
+
+<section id="first">
+<h2><small>2 · Walkthrough</small>Your first show</h2>
+<p>You will build a 32-second opener for 18 props: a slow breathing start, a gold chase, a big finish, and one trio that sparkles on its own. You need a music file. Any short song works.</p>
+
+<h3 id="first-new">Step 1. Start a new show</h3>
 <ol>
-<li>Use <strong>Export</strong> to review warnings and the 512-event limit. The reference firmware selects IDs 1–20. Larger groups need compatible firmware even though the file format supports 224 IDs.</li>
-<li>In the Windows app, hold CONFIG while connecting a receiver. Open <strong>Receivers</strong>. Confirm its physical ID and check <strong>Firmware</strong> for 0.4.0. Older .lum projects can be opened and exported again.</li>
-<li>To update, save the show and eject the receiver first. Connect a single RP2040 Pico receiver while holding BOOTSEL. Choose <strong>Firmware → Review installation</strong> and verify the drive. Installing replaces the program on that board. Never select the remote. Reconnect holding CONFIG to verify the installed version.</li>
-<li>Under <strong>Light test</strong>, select the receiver, a named part or the entire strip, a pattern and color. Run a five-second test. The receiver needs an assigned profile and matching USB serial connection. The test leaves the saved show intact.</li>
-<li>Review every listed drive. If a receiver needs an update for this show, install it under <strong>Firmware</strong> or disconnect it. Upload replaces the lighting file on each listed receiver. A changed set of drives requires a fresh review. Studio verifies each file after writing.</li>
-<li>For drives still mounted, eject in Windows and reconnect without holding CONFIG. Generic Pico ports need this manual step. A verified file still needs a playback test. Check colors, cue starts and end timing on the field.</li>
+<li>Click the show’s name at the top and choose <strong>New show</strong>.</li>
+<li>Type a name. Leave <strong>Performers</strong> at 18 and <strong>Sections</strong> at 1.</li>
+<li>Set <strong>Length</strong> to 64 beats. You will match it to the music in the next step.</li>
+<li>Choose <strong>Create show</strong>.</li>
 </ol>
-<aside>The online editor exports the same receiver file. Use the Windows app for USB scanning and upload. Keep a known working project and binary available for rehearsal.</aside>
+<figure class="small"><img src="manual/first-new.webp" alt="The New show window with a name, 18 performers, 1 section, 120 BPM and 64 beats"></figure>
+<p>The field now has 18 dark props in groups of three, called Trio 1 to Trio 6. The timeline has one empty track, <strong>All props</strong>.</p>
+
+<h3 id="first-music">Step 2. Add the music</h3>
+<ol>
+<li>Choose <strong>Project menu → Soundtrack</strong>, then <strong>Add music</strong>, and pick your file.</li>
+<li>Play it. Stop on the first strong beat and choose <strong>Beat one is at the playhead</strong>. You can also drag along the waveform to get there.</li>
+<li>Check the tempo. Choose the suggestion that sounds right, or press <strong>Tap tempo</strong> along with the music. The suggestion is sometimes half or double the real tempo.</li>
+<li>Turn on <strong>Count clicks</strong> and play again. The clicks should land on the beat all the way through.</li>
+<li>Choose <strong>Fit show to music</strong>, then close the window.</li>
+</ol>
+<figure><img src="manual/first-music.webp" alt="The Soundtrack window with a waveform, tempo suggestions and the beat one button">
+<figcaption><ol class="key">
+<li>Add or replace the recording.</li>
+<li>Tell Studio where the counting starts.</li>
+<li>Use a suggested tempo.</li>
+<li>Hear the counts over the music.</li>
+<li>Mark a moment that must be right. See <a href="#music">Match the music</a>.</li>
+</ol></figcaption></figure>
+
+<h3 id="first-effects">Step 3. Put effects on the timeline</h3>
+<ol>
+<li>Open the <strong>Effects</strong> tab on the right and click <strong>Breathe</strong>. A moving preview opens. Clicking only shows you the effect. It does not change your show.</li>
+<li>Drag <strong>Breathe</strong> onto the <strong>All props</strong> track, at the very start.</li>
+<li>Studio switches to the <strong>Inspector</strong>. Set <strong>Duration</strong> to 16 beats and pick a purple.</li>
+<li>Go back to <strong>Effects</strong>. Drag <strong>Chase</strong> in after it, also 16 beats long.</li>
+<li>Drag in <strong>Energy</strong> to fill the rest of the show.</li>
+</ol>
+<figure><img src="manual/first-preview.webp" alt="The Effects panel with the Breathe preview open and an empty timeline">
+<figcaption><ol class="key">
+<li>The preview of the effect you clicked.</li>
+<li>Adds it where the playhead is. <kbd>Enter</kbd> does the same.</li>
+<li>Or drag it here and drop it where it should start.</li>
+</ol></figcaption></figure>
+<figure><img src="manual/first-clips.webp" alt="Three clips on the All props track, with the Chase clip selected and its settings in the Inspector">
+<figcaption><ol class="key">
+<li>The selected clip. Drag it to move it, or drag an edge to make it longer or shorter.</li>
+<li>Its color.</li>
+<li>Its length in beats.</li>
+</ol></figcaption></figure>
+<p>Press <kbd>Home</kbd>, then <kbd>Space</kbd>, and watch it through.</p>
+
+<h3 id="first-track">Step 4. Give one trio its own light</h3>
+<ol>
+<li>Click <strong>+</strong> beside <strong>Tracks</strong>. A new track appears above the others.</li>
+<li>In the Inspector, set <strong>Target group</strong> to <strong>Trio 1</strong> and give the track the same name.</li>
+<li>Choose <strong>Add an effect</strong>. Drag <strong>Sparkle</strong> onto the new track, in the middle of the chase.</li>
+</ol>
+<figure><img src="manual/first-track.webp" alt="A new Trio 1 track above the All props track">
+<figcaption><ol class="key"><li>Adds a track.</li><li>Chooses which props it lights.</li></ol></figcaption></figure>
+<figure><img src="manual/first-layers.webp" alt="Sparkle on the Trio 1 track while the other props keep the gold chase">
+<figcaption>While the Sparkle clip plays, Trio 1 on the left shows it. Everyone else keeps the chase.</figcaption></figure>
+<aside><strong>The higher track wins.</strong> When two tracks light the same prop, the one on top shows. When its clip ends, the track below shows again.</aside>
+
+<h3 id="first-cues">Step 5. Add cues for the remote</h3>
+<p>If the band and the lights drift apart, a cue button puts them back together. Good places are the start of each big section.</p>
+<ol>
+<li>A new show already has a marker at the start, on button A. Move the playhead to where the chase starts and press <kbd>M</kbd>. Do the same where the finish starts.</li>
+<li>Choose <strong>Project menu → Show settings</strong> and name each marker.</li>
+<li>Under <strong>Remote buttons</strong>, choose a marker for B and C.</li>
+</ol>
+<figure class="small"><img src="manual/first-cues.webp" alt="Show settings with three named markers assigned to remote buttons A, B and C">
+<figcaption><ol class="key"><li>Name the marker after what the audience sees.</li><li>Choose which button jumps to it.</li></ol></figcaption></figure>
+
+<h3 id="first-save">Step 6. Save and export</h3>
+<ol>
+<li>Press <kbd>Ctrl S</kbd> to save the project. Do this often.</li>
+<li>Choose <strong>Export</strong>. Studio checks the show and lists anything to look at. In the picture it only points out that button D is not used, which is fine.</li>
+<li>Choose <strong>Export show.bin</strong> for the file the props play. To send it straight to connected props, choose <strong>Receivers</strong> instead. <a href="#receivers">Load the props</a> explains both.</li>
+</ol>
+<figure class="small"><img src="manual/first-export.webp" alt="The Export show window with the show checks and export buttons">
+<figcaption><ol class="key"><li>Saves the lighting file.</li><li>Opens the props that are plugged in.</li><li>Saves the project under a name you choose.</li><li>Packs everything for rehearsal, with a printable run sheet.</li></ol></figcaption></figure>
+<p>That is a whole show. The next chapters go further into each part.</p>
 </section>
+
+<section id="effects">
+<h2><small>3</small>Work with effects</h2>
+<h3 id="place">Find and place an effect</h3>
+<ul>
+<li><strong>Click</strong> an effect to preview it. Nothing is added.</li>
+<li><strong>Drag</strong> it to a track to use it there.</li>
+<li>Press <kbd>Enter</kbd>, or <strong>Add at playhead</strong>, to put it on the selected track at the playhead.</li>
+<li>Type in <strong>Search effects</strong> to find one by name.</li>
+</ul>
+<h3 id="move-clips">Move, trim and copy clips</h3>
+<table>
+<tr><td>Move a clip</td><td>Drag it, or press <kbd>←</kbd> and <kbd>→</kbd>. Type exact numbers under <strong>Timing</strong> in the Inspector.</td></tr>
+<tr><td>Make it longer or shorter</td><td>Drag either edge.</td></tr>
+<tr><td>Ignore the beat grid</td><td>Hold <kbd>Alt</kbd> while you drag. The magnet above the timeline changes the grid.</td></tr>
+<tr><td>Select several</td><td><kbd>Shift</kbd> + click each one. You can then move, copy or recolor them together.</td></tr>
+<tr><td>Copy</td><td><kbd>Ctrl D</kbd> makes a duplicate. <kbd>Ctrl C</kbd> and <kbd>Ctrl V</kbd> paste at the playhead.</td></tr>
+<tr><td>Cut in two</td><td>Put the playhead inside the clip and press <kbd>S</kbd>.</td></tr>
+<tr><td>Remove</td><td><kbd>Delete</kbd></td></tr>
+</table>
+<h3 id="tracks">Which clip shows</h3>
+<ul>
+<li>Between tracks, the higher one wins. Select a track’s name to move it up or down with the arrows beside <strong>Priority</strong>.</li>
+<li>On the same track, the clip that started last wins.</li>
+<li>An empty stretch is dark.</li>
+<li>The <strong>S</strong> and eye buttons on a track change only what you see in Studio. <strong>Every track goes to the props</strong>, including hidden ones. Delete what you do not want.</li>
+<li>The lock stops a track from being changed by accident.</li>
+</ul>
+<h3 id="keyframes">Fade and change over time</h3>
+<div class="pair"><figure><img src="manual/keyframes.webp" alt="A brightness curve rising from dark to full in the Inspector"><figcaption>A Fade in. The left end is the start of the clip and the right end is the finish.</figcaption></figure>
+<div style="flex:1 1 300px">
+<p>Select a clip and choose <strong>Add keyframes</strong>. Then pick a preset, such as <strong>Fade in</strong>, <strong>Fade out</strong> or <strong>Swell</strong>.</p>
+<p>To shape it yourself, drag the points. Up is brighter. Sideways is earlier or later. Double-click a gap to add a point. Select a point to type exact values. Color, speed and width can change too when the effect has them.</p>
+<p><strong>To next key</strong> decides how it gets to the next point. <em>Hold</em> waits, then jumps. <strong>Clear</strong> goes back to the plain effect.</p>
+</div></div>
+<h3 id="layers">Light some LEDs differently</h3>
+<div class="pair"><figure><img src="manual/layers.webp" alt="The Layers list with one layer covering lights 60 to 100"><figcaption>Lights 60–100 show the layer. The Rainbow keeps running under it.</figcaption></figure>
+<div style="flex:1 1 300px">
+<p>A layer covers part of the strip while the rest carries on. Select a clip, choose <strong>Add layer</strong>, and type which <strong>Lights</strong> it covers, such as <code>60-100</code>.</p>
+<p>Under <strong>Over the lights below</strong>, choose whether it replaces what is there, mixes with it, dims it or adds light. It can last the whole clip or only part of it.</p>
+<p>The eye and target buttons change only your preview. Turn off <strong>In the show</strong> to leave a layer out.</p>
+</div></div>
+<h3 id="blend">Blend from one look into the next</h3>
+<p>Select the second clip and set <strong>Starts with</strong> to <strong>Crossfade</strong> or <strong>Fade through black</strong>. Choose how long it takes, and whether the look before keeps moving or holds still.</p>
+<h3 id="explain">Find out why a light is that color</h3>
+<p>Select a clip and choose <strong>Explain a light</strong>. Enter a light’s number to see every look, layer and blend behind its color at the playhead.</p>
+<h3 id="compare">Try looks side by side</h3>
+<p>Select a clip and choose <strong>Compare looks</strong>. Add up to eight, press play and switch between them. The music does not start over. Select the one you like and choose <strong>Use</strong> to put it in the show. The others stay in the window until you close the show.</p>
+<figure><img src="manual/compare.webp" alt="Compare looks with Chase, Meteor and Scanner side by side"></figure>
+<aside><strong>Custom effects, layers and blends need receiver firmware 0.4.0.</strong> It plays every older show too, so the easiest plan is to put 0.4.0 on every receiver once. See <a href="#firmware">Update a receiver</a>.</aside>
+</section>
+
+<section id="effect">
+<h2><small>4 · Walkthrough</small>Build a custom effect</h2>
+<p>You will make <strong>Blue comet</strong>: a white tip with a long blue tail that crosses the prop every four counts. Then you will use it, change it and send it to another computer.</p>
+<h3 id="effect-open">Step 1. Open the effect editor</h3>
+<div class="pair"><figure><img src="manual/effect-start.webp" alt="The Effects panel with New custom effect at the top"><figcaption><ol class="key"><li>Make a new effect.</li><li>Bring in effects from another computer.</li><li>Send yours to another computer.</li></ol></figcaption></figure>
+<div style="flex:1 1 300px"><p>Open the <strong>Effects</strong> tab and choose <strong>New custom effect</strong>.</p><p>The editor is a separate window. Nothing you do in it touches the timeline, so it is a safe place to experiment.</p></div></div>
+<figure><img src="manual/effect-editor.webp" alt="The New effect window with the preview strip on the left and controls on the right">
+<figcaption><ol class="key">
+<li>The effect’s name.</li>
+<li>A looping preview. Drag to look at one moment.</li>
+<li>Ready-made starting points.</li>
+<li>Whether colors stay put, change over time or ride along with the movement.</li>
+<li>How it moves. More settings sit below.</li>
+<li>Keeps it in My effects.</li>
+</ol></figcaption></figure>
+<h3 id="effect-shape">Step 2. Give it color and movement</h3>
+<ol>
+<li>Type <strong>Blue comet</strong> as the name.</li>
+<li>Under <strong>Start over from</strong>, choose <strong>Traveling light</strong>.</li>
+<li>Pick white. This is the tip.</li>
+<li>Choose the <strong>+</strong> button under the color bar to add a second color, and pick blue. This is the tail.</li>
+<li>Set the blue’s <strong>Position</strong> to 30%, so only the first part is white.</li>
+<li>Set <strong>Where colors go</strong> to <strong>On the moving head</strong>. The colors now travel with the light.</li>
+<li>Set <strong>One lap takes</strong> to 4 counts.</li>
+<li>Set <strong>Trail behind the head</strong> to 45 lights. The tail grows and the speed stays the same.</li>
+<li>Set <strong>Other lights</strong> to 0%, so everything outside the comet is dark.</li>
+</ol>
+<figure><img src="manual/effect-comet.webp" alt="The finished Blue comet with a white tip and a blue tail">
+<figcaption><ol class="key">
+<li>Where the blue begins.</li><li>Colors ride on the moving head.</li><li>Time for one trip. Choose counts to follow the tempo, or seconds.</li><li>Length of the tail.</li><li>Light on the rest of the prop.</li>
+</ol></figcaption></figure>
+<p>Not sure where a color comes from? Click a light on the preview strip and Studio tells you.</p>
+<h3 id="effect-save">Step 3. Save it</h3>
+<p>Choose <strong>Save effect</strong>. It appears under <strong>My effects</strong>, ready for every show on this computer. The timeline is still empty.</p>
+<h3 id="effect-use">Step 4. Use it in the show</h3>
+<div class="pair"><figure><img src="manual/effect-saved.webp" alt="Blue comet in My effects with its preview open"><figcaption><ol class="key"><li>Click to preview it, or drag it to a track.</li><li>Add it at the playhead.</li><li>Change it.</li></ol></figcaption></figure>
+<div style="flex:1 1 300px"><p>Drag <strong>Blue comet</strong> to a track, the same way as any other effect.</p><p>Set the camera to <strong>LED strips</strong> to see it up close on every prop.</p><p>The show gets its own copy. It opens correctly on a computer that does not have your effect.</p></div></div>
+<figure><img src="manual/effect-placed.webp" alt="The LED strips camera with a blue comet crossing all 18 props"></figure>
+<h3 id="effect-change">Step 5. Change it later</h3>
+<p>Click the effect under <strong>My effects</strong> and choose <strong>Edit</strong>. Clips already on the timeline keep the version they have, so a finished show never changes by surprise.</p>
+<ul>
+<li>To change one clip only, select it on the timeline and use the Inspector.</li>
+<li>To change several clips to a newer version, save the changed clip again under the same name. Then open the effect’s <strong>Details</strong> and choose which uses to update.</li>
+<li>To start from a built-in effect, click it and choose <strong>Make my own version</strong> or <strong>Edit a copy</strong>.</li>
+</ul>
+<h3 id="shelves">The three places effects are kept</h3>
+<table>
+<tr><th>In the Effects panel</th><th>Where it lives</th><th>To keep it longer</th></tr>
+<tr><td>My effects</td><td>On this computer, for every show</td><td>Save to a file as a backup</td></tr>
+<tr><td>Saved in this show</td><td>Inside the <code>.lum</code> file</td><td>Choose the star to add it to My effects</td></tr>
+<tr><td>Used here, not saved</td><td>Only in clips on the timeline</td><td>Choose <strong>Save</strong> to name it and keep it in the show</td></tr>
+</table>
+<h3 id="share-effects">Send effects to another computer</h3>
+<ol>
+<li>Choose <strong>Save to file</strong> under My effects.</li>
+<li>Tick the effects to include and choose the save button. You get one <code>.lumeffects</code> file.</li>
+<li>Copy that file to the other computer.</li>
+<li>There, choose <strong>Add from file</strong>. It never replaces an effect that is already there.</li>
+</ol>
+<figure class="small"><img src="manual/effect-file.webp" alt="Save effects to a file, with Blue comet ticked"></figure>
+<h3 id="effect-parts">Different effects on different parts</h3>
+<p>Choose <strong>Split strip</strong> in the editor to divide the lights into parts. Name each one and give it its own colors and movement. Choose <strong>Split part</strong> to divide it again. Drag the blue dividers, or type the last LED number, to move the edges.</p>
+<figure><img src="manual/parts-editor.webp" alt="The effect editor with the strip split into three parts"></figure>
+<p>An effect with parts fits the prop it was made for. On a prop with a different number of lights, Studio asks what should stay the same.</p>
+</section>
+
+<section id="sequence">
+<h2><small>5 · Walkthrough</small>Build a sequence</h2>
+<p>A sequence is several effects in a row that you want to use more than once, such as a count-in or an ending. You will build one and place it twice.</p>
+<ol>
+<li>Move the playhead to where it should start.</li>
+<li>Open <strong>Effects → Sequences → New sequence</strong>.</li>
+<li>Choose the track and <strong>Entire strip</strong>, then <strong>Continue</strong>. <strong>Use prop profile</strong> is for props with named parts, which the <a href="#prop">next walkthrough</a> uses.</li>
+</ol>
+<figure class="small"><img src="manual/sequence-start.webp" alt="The New sequence window with three starting layouts"></figure>
+<ol start="4">
+<li>Name it <strong>Count-in</strong>.</li>
+<li>Click a step to change its effect, color or duration. Add, copy, reorder or remove steps with the buttons around the list.</li>
+<li>Press play in the preview to loop it at the show’s tempo.</li>
+<li>Set <strong>Plays</strong> to 2 and choose <strong>Save &amp; place</strong>.</li>
+</ol>
+<figure><img src="manual/sequence-editor.webp" alt="The Custom sequence window with Wipe, Meteor and Sparkle steps">
+<figcaption><ol class="key">
+<li>The sequence’s name.</li><li>Adds a step.</li><li>The steps, in order.</li><li>How long the selected step lasts.</li><li>How many times to play it.</li><li>Saves it and puts it on the timeline.</li>
+</ol></figcaption></figure>
+<figure><img src="manual/sequence-placed.webp" alt="Two plays of the sequence on the timeline as six clips"><figcaption>Three steps played twice make six ordinary clips. Change any of them without affecting the saved sequence.</figcaption></figure>
+<p><strong>Save sequence</strong> keeps it without placing it. It stays in this show under <strong>Sequences</strong>, so save the project too. If clips are in the way when you place one, Studio asks before replacing them.</p>
+</section>
+
+<section id="prop">
+<h2><small>6 · Walkthrough</small>Build a custom prop</h2>
+<p>Telling Studio the shape of your prop makes the preview look right and lets you light each part separately. You will draw a triangle with 150 LEDs, 50 on each side.</p>
+<aside><strong>Have ready:</strong> the number of LEDs, the LED type printed on the strip or its box, and which end the data wire goes into. If the strip is not installed yet, see <a href="#plan">Plan a prop before you build it</a>.</aside>
+<h3 id="prop-draw">Step 1. Draw the path of the strip</h3>
+<ol>
+<li>Choose <strong>Project menu → Prop designer</strong>, then <strong>New</strong>.</li>
+<li>Name it <strong>Triangle</strong> and set <strong>LED count</strong> to 150.</li>
+<li>Choose <strong>Draw</strong>. Click where the data wire goes in, then each corner in the order the strip runs. Click the first corner again to close the shape.</li>
+<li>Choose <strong>Finish</strong>.</li>
+</ol>
+<figure><img src="manual/prop-route.webp" alt="The Prop designer with a triangle drawn and LED 1 marked at the lower left">
+<figcaption><ol class="key">
+<li>Draw your own path. The names beside it are ready-made shapes.</li>
+<li>Sends a light along the strip in wiring order.</li>
+<li>The profile’s name.</li>
+<li>LEDs on one prop.</li>
+<li>The kind of LED. Color order is beside it.</li>
+</ol></figcaption></figure>
+<p>Drag a corner to move it. Click a line to add a bend. <strong>LED 1</strong> marks the end with the data wire.</p>
+<h3 id="prop-test">Step 2. Check the direction</h3>
+<div class="pair"><figure><img src="manual/prop-chase.webp" alt="A light running up the triangle during a test chase"></figure>
+<div style="flex:1 1 300px"><p>Choose <strong>Test chase</strong>. The light should travel the way your strip is wired. If it runs backward, choose <strong>Reverse path</strong>.</p><p>This matters. If the drawing runs the wrong way, Studio shows wipes and chases backward, and the parts you name in the next step will be on the wrong side of the real prop.</p></div></div>
+<h3 id="prop-parts">Step 3. Name the parts</h3>
+<ol>
+<li>Choose <strong>Split strip</strong>, then <strong>Split part</strong>, so there are three.</li>
+<li>Select each part and name it: <strong>Left side</strong>, <strong>Right side</strong> and <strong>Base</strong>.</li>
+<li>Set the <strong>Last LED</strong> of the first part to 50 and of the second to 100.</li>
+</ol>
+<h3 id="prop-settings">Step 4. Set the hardware options</h3>
+<ul>
+<li><strong>LED type</strong> and <strong>Color order</strong> must match the strip. If you are not sure of the color order, leave it, and <a href="#check">test one prop</a>. It is easy to correct.</li>
+<li><strong>Brightness cap</strong> limits how bright the prop can ever get. Lower means longer battery life. 60% is still bright at night.</li>
+<li><strong>Lights kept dark</strong> is for strip nobody should see, such as a run behind the frame. Type the numbers, like <code>51–77</code>. No effect can light them.</li>
+</ul>
+<h3 id="prop-save">Step 5. Give it to your props and save</h3>
+<p>Under <strong>Assign on save</strong>, choose <strong>All props</strong> or one group. Then choose <strong>Save profile</strong>.</p>
+<figure><img src="manual/prop-parts.webp" alt="The triangle with three named parts, ready to assign to all props">
+<figcaption><ol class="key">
+<li>Divides the selected part.</li><li>The part you are naming.</li><li>Its name.</li><li>Who gets this prop.</li><li>Saves it in the show.</li>
+</ol></figcaption></figure>
+<p>If clips already on the timeline do not fit the new prop, Studio lists them first and lets you cancel.</p>
+<h3 id="prop-light">Step 6. Light each side</h3>
+<ol>
+<li>Open <strong>Effects → Sequences → New sequence</strong>. <strong>Use prop profile</strong> is already selected. Choose <strong>Continue</strong>.</li>
+<li>Name the sequence. Click a side on the picture strip, then choose its effect and color. Do the same for the others.</li>
+<li>Choose <strong>Save &amp; place</strong>.</li>
+</ol>
+<figure><img src="manual/prop-sequence.webp" alt="The sequence editor showing the triangle, with the right side selected"></figure>
+<figure><img src="manual/prop-field.webp" alt="Eighteen triangles in the LED strips camera, each side a different color"><figcaption>The <strong>LED strips</strong> camera shows all 18 triangles, with a color on each side.</figcaption></figure>
+<h3 id="prop-reuse">Use the prop in another show</h3>
+<p>In Prop designer choose <strong>Save a library copy</strong>. In the other show, open Prop designer, pick it under <strong>My profiles</strong>, assign it and save. Library copies stay on this computer. The profile inside a <code>.lum</code> file travels with that file.</p>
+<h3 id="plan">Plan a prop before you build it</h3>
+<p>A plan is a scale drawing. Use it to work out shape and strip length before you buy or cut anything.</p>
+<ol>
+<li>In Prop designer choose <strong>New plan</strong> and name it.</li>
+<li>Type a length in <strong>Next section</strong>, such as <code>72 in</code>, and choose <strong>Up</strong>, <strong>Right</strong>, <strong>Down</strong> or <strong>Left</strong>. Repeat for each piece, then choose <strong>Finish</strong>. Inches, feet, centimeters and millimeters all work.</li>
+<li>To curve or angle a piece, select it and change <strong>Curve</strong> or <strong>Direction</strong>.</li>
+<li>To copy a sketch or photo, choose <strong>Trace a photo or drawing</strong>. The picture stays in that window and is not saved with the show.</li>
+</ol>
+<figure><img src="manual/plan-shape.webp" alt="A doorway plan with 72, 36 and 72 inch sections"></figure>
+<ol start="5">
+<li>Choose <strong>Lights → Place lights</strong>. Add a <em>run</em> for each length of strip, in the order the signal travels.</li>
+<li>Enter <strong>Spacing</strong> to see how many lights will fit. Once the strip is on, enter the real number under <strong>Counted lights</strong>.</li>
+<li>Choose <strong>Save plan</strong>. You can leave things unknown and come back.</li>
+<li>When everything is filled in, choose <strong>Create profile from plan</strong>. That makes a real prop you can assign.</li>
+</ol>
+<figure><img src="manual/plan-lights.webp" alt="The Lights view of the plan with one run of strip"></figure>
+<aside class="care">A plan is only a drawing. It never reaches the props until you create a profile from it. Studio versions from before plans were added cannot open a show that has one.</aside>
+</section>
+
+<section id="music">
+<h2><small>7</small>Match the music</h2>
+<h3 id="tempo-change">When the tempo changes</h3>
+<ol>
+<li>Put the playhead in the measure where the new tempo starts.</li>
+<li>Choose <strong>Project menu → Show settings → At current measure</strong>, beside <strong>Tempo map</strong>.</li>
+<li>Type the new BPM. Set the counts per measure there too if the meter changes.</li>
+</ol>
+<p>To match by ear, open <strong>Soundtrack</strong>, stop exactly on a downbeat you know, type its <strong>Measure</strong> and <strong>Count</strong>, and choose <strong>Lands here</strong>. Studio works out the tempo. Check another spot later in the song afterward.</p>
+<h3 id="hits">Mark the moments that must be right</h3>
+<p>In <strong>Soundtrack</strong>, play the music and choose <strong>Mark a hit here</strong> on each big hit.</p>
+<ul>
+<li>A <strong>hit</strong> keeps its time in the recording. A crash at 1:10 stays at 1:10 even when you correct the tempo.</li>
+<li>A <strong>phrase</strong> keeps its counts. Use <strong>Starts at this measure</strong> to add one.</li>
+<li><strong>Suggested moments</strong> are places where the loudness changes. Listen to each and keep or reject it.</li>
+</ul>
+<p>If a tempo change would move anything you marked, Studio shows what moves before it changes the show.</p>
+<h3 id="new-recording">When you get a new recording</h3>
+<p>Choose <strong>Replace</strong> in Soundtrack. If you had marked the old recording, Studio asks whether it is the same performance. Choose <strong>Same performance</strong> for a new mix. Choose <strong>Different</strong> to check each mark again.</p>
+</section>
+
+<section id="formation">
+<h2><small>8</small>Formations</h2>
+<p>Formations show where people stand, so you can judge the lights on the real picture. They are for planning. The props do not know where they are.</p>
+<figure><img src="manual/formation.webp" alt="The Formation workspace with an overhead field and drill sets on the timeline">
+<figcaption><ol class="key">
+<li>Add a formation.</li><li>Watch the move between two formations.</li><li>How many counts the move takes.</li><li>Go to an exact beat.</li>
+</ol></figcaption></figure>
+<h3 id="new-set">Add a formation</h3>
+<ol>
+<li>Choose <strong>Formation → New Drill Set</strong>.</li>
+<li>Name it and choose what to <strong>Start from</strong>: the previous set, another set, a preset shape or the current positions.</li>
+<li>Type the <strong>Arrival beat</strong>, which is when everyone is in place, and the <strong>Move counts</strong> to get there.</li>
+<li>Drag the dots to adjust. <kbd>Shift</kbd> + click selects several. The arrow keys nudge.</li>
+<li>Choose <strong>Create set</strong>.</li>
+</ol>
+<figure><img src="manual/formation-new.webp" alt="The New Drill Set window with a chevron of 18 performers"><figcaption>Studio warns when a new set leaves less time for the next move.</figcaption></figure>
+<h3 id="moves">Adjust a move</h3>
+<p>On the timeline, blue blocks are sets and green bars are moves. Drag a set to change when people arrive. Drag the left edge of a green bar to change when they leave. Then choose <strong>Preview</strong>.</p>
+<p>For example, an 8-count move that arrives at beat 16 starts at beat 8. At 120 BPM it takes 4 seconds.</p>
+<h3 id="drill-import">Bring in your drill</h3>
+<p>Choose <strong>Project menu → Import drill</strong>. Paste coordinate sheets copied from the PDF, or open a <code>.txt</code> or <code>.csv</code> file. Choose the right hash marks, check that the dots match the right people, then import.</p>
+<h3 id="field-effects">Effects that follow the field</h3>
+<p><strong>Prism</strong> and <strong>Field Wipe</strong> color props by where people stand when the clip starts. If they move during the clip, the colors stay with the people.</p>
+</section>
+
+<section id="roster">
+<h2><small>9</small>People, props and groups</h2>
+<p>Open <strong>Project menu → Roster &amp; hardware</strong>.</p>
+<figure><img src="manual/roster.webp" alt="The Roster window listing performers, prop numbers and hardware">
+<figcaption><ol class="key">
+<li>Everyone in the show.</li><li>Groups that tracks can light. One person can be in several.</li><li>Every kind of prop in the show.</li><li>The number of the prop this person carries. It must match the number on the receiver.</li><li>The kind of prop it is.</li>
+</ol></figcaption></figure>
+<h3 id="make-group">Make a group</h3>
+<p>The quickest way is on the field. In <strong>Formation</strong>, <kbd>Shift</kbd> + click the people and choose <strong>Group selection</strong>. Name it under <strong>Groups</strong>. It is now available as a track’s <strong>Target group</strong>.</p>
+<h3 id="mixed-props">Props that are not all the same</h3>
+<p>Make a profile for each kind in Prop designer, and assign each to its own group. Give each kind its own track, too. An effect split into parts only fits props with the same number of lights.</p>
+</section>
+
+<section id="files">
+<h2><small>10</small>Save, share and recover</h2>
+<table>
+<tr><th>File</th><th>What it is for</th><th>How to make it</th></tr>
+<tr><td><code>.lum</code></td><td>Your editable project, with music. Keep this one safe.</td><td><kbd>Ctrl S</kbd></td></tr>
+<tr><td><code>show.bin</code></td><td>What the props and the remote play</td><td>Export → Export show.bin</td></tr>
+<tr><td>Rehearsal ZIP</td><td>The project, the matching <code>show.bin</code> and a run sheet to print</td><td>Export → Preview rehearsal ZIP</td></tr>
+<tr><td><code>.lumeffects</code></td><td>Effects for another computer</td><td>Effects → Save to file</td></tr>
+</table>
+<h3 id="move-show">Move a show to another computer</h3>
+<p>Copy the <code>.lum</code> file. The music, props, formations and effects used in the show are inside it. Only <strong>My effects</strong> and Prop designer’s <strong>My profiles</strong> stay behind on the first computer.</p>
+<h3 id="recover">Get work back</h3>
+<p>Choose <strong>Project menu → Recent &amp; recovery</strong>. Studio keeps copies of your last five editing sessions, including unsaved work, and the previous save of up to five projects. <strong>Restore</strong> opens a separate copy, so nothing is overwritten. Save it under a new name.</p>
+<h3 id="show-player">Show someone who does not have Studio</h3>
+<p>Give them <code>player.html</code> from the Studio download and your rehearsal ZIP or <code>.lum</code> file. It opens in a web browser, works without internet and can loop a section or play it slower. It cannot change the show.</p>
+<h3 id="version-warning">Older versions of Studio</h3>
+<p>A show with custom effects, layers, plans or light positions will not open in an earlier Studio. Update the other computer instead. Older projects open in this version. Save them under a new name and keep the original.</p>
+</section>
+
+<section id="receivers">
+<h2><small>11</small>Load the props</h2>
+<p>You need the Studio app for Windows, a USB cable that carries data, and each prop’s <strong>CONFIG</strong> button. The pictures in this chapter use practice receivers.</p>
+<aside><strong>Start with one prop.</strong> Get one right from start to finish before you load the rest. It saves a lot of time.</aside>
+<h3 id="prop-number">Step 1. Set the prop number</h3>
+<p>Each prop needs its own number, matching the roster. Do this with the prop running normally, not plugged in for upload.</p>
+<ol>
+<li>Hold CONFIG for 3 seconds. The display says <strong>Setup Mode</strong>.</li>
+<li>Press briefly to go up by one. After 20 it goes back to 1.</li>
+<li>Hold CONFIG for 3 seconds to save. The strip blinks green and the prop restarts.</li>
+</ol>
+<h3 id="firmware">Step 2. Update the receiver, once</h3>
+<p>All receivers should have firmware <strong>0.4.0</strong>. It plays every show, old and new.</p>
+<ol>
+<li>Hold CONFIG while you plug the prop into the computer. It appears as a USB drive.</li>
+<li>Click <strong>Receivers</strong> at the bottom of Studio and open <strong>Firmware</strong>. If it says <strong>Up to date</strong>, go to step 3.</li>
+<li>To update, eject the drive in Windows and unplug the prop. Hold the <strong>BOOTSEL</strong> button on its Pico board while you plug it back in. Connect only one.</li>
+<li>Choose <strong>Review installation</strong>. Check that this board is a prop, then choose the install button.</li>
+<li>Unplug it. Hold CONFIG while you plug it in again and check that it now shows 0.4.0.</li>
+</ol>
+<figure class="small"><img src="manual/receivers-firmware.webp" alt="The Firmware tab asking to confirm an installation"></figure>
+<aside class="care"><strong>Never install receiver firmware on the remote.</strong> In BOOTSEL mode Studio cannot tell them apart, and the remote would lose its program.</aside>
+<h3 id="check">Step 3. Test the lights</h3>
+<p>With the prop still in CONFIG mode, open <strong>Light test</strong>. Choose the prop, the whole strip or a part, and a pattern. Then choose <strong>Run 5-second test</strong>.</p>
+<figure class="small"><img src="manual/receivers-test.webp" alt="The Light test tab for prop 1"></figure>
+<ul>
+<li><strong>Chase</strong> lights the strip in order from the data end. It should follow the same path as your drawing.</li>
+<li><strong>First and last</strong> checks the LED count. If the light at the far end stays off, the count in the profile is wrong. When it is too low, a light before the end comes on instead.</li>
+<li><strong>Wrong color?</strong> Change <strong>Color order</strong> in Prop designer. If red shows as green, switch between GRB and RGB. Save the profile and test again until red, green and blue are all right.</li>
+</ul>
+<h3 id="upload">Step 4. Upload the show</h3>
+<ol>
+<li>Hold CONFIG on each prop as you plug it in. You can use a USB hub to do several.</li>
+<li>In <strong>Receivers</strong>, open <strong>Show</strong>. Check that every connected prop has the right number.</li>
+<li>Choose <strong>Review upload</strong>, read the list, then choose <strong>Replace and upload</strong>.</li>
+<li>If Studio says a drive is still connected, eject it in Windows. Then plug the prop in again without holding CONFIG.</li>
+</ol>
+<div class="pair">
+<figure><img src="manual/receivers.webp" alt="The Receivers window with three props connected"><figcaption><ol class="key"><li>Shows what will be replaced before anything happens.</li><li>How many props have this exact show.</li><li>Each prop, its firmware and the show it holds.</li></ol></figcaption></figure>
+<figure><img src="manual/receivers-review.webp" alt="The upload review listing three receivers"><figcaption>The code after <strong>Lighting file</strong> is also on the run sheet, so you can tell which version is loaded.</figcaption></figure>
+</div>
+<p>Studio reads each file back to check it. Still, watch every prop play once before a performance.</p>
+<h4>Without the Windows app</h4>
+<p>Choose <strong>Export show.bin</strong>. Hold CONFIG while you plug in the prop, copy <code>show.bin</code> onto its drive, then eject it. Keep the file’s name exactly <code>show.bin</code>.</p>
+<h3 id="display">What the prop’s display says</h3>
+<table>
+<tr><td>MODE: READY</td><td>It hears the remote and is waiting for the show to start.</td></tr>
+<tr><td>MODE: NO SIGNAL</td><td>It does not hear the remote.</td></tr>
+<tr><td>MODE: NO SHOW</td><td>There is no <code>show.bin</code> on it.</td></tr>
+<tr><td>MODE: TEST</td><td>The rainbow test is on. Press CONFIG briefly to turn it on or off.</td></tr>
+<tr><td>ID</td><td>The prop’s number.</td></tr>
+</table>
+<h3 id="light-check">Check a whole set of 18</h3>
+<p>Choose <strong>Project menu → 18-prop light check</strong>. First set its LED count and type under <strong>Roster &amp; hardware</strong> to match your props. Load it and run it from the remote:</p>
+<ul>
+<li><strong>Cue A:</strong> all props show red, green and blue for a second each, then go dark.</li>
+<li><strong>Cues B, C and D:</strong> props 1–6, 7–12 and 13–18 light white one at a time, in order.</li>
+</ul>
+<p>Two props lighting together have the same number. Load your real show again afterward.</p>
+</section>
+
+<section id="remote">
+<h2><small>12</small>The remote and rehearsal</h2>
+<h3 id="remote-load">Load the remote</h3>
+<p>The remote needs the <strong>same <code>show.bin</code></strong> as the props. It reads the cue times from it.</p>
+<ol>
+<li>Hold <strong>Config/Stop</strong> while you power it on. On a one-button remote, hold that button. The display says <strong>USB Mode</strong>.</li>
+<li>Plug it into the computer and copy <code>show.bin</code> onto its drive.</li>
+<li>Eject and unplug it. When it starts, the display shows how many cues it found, such as <strong>Cues: 3/4</strong>.</li>
+</ol>
+<aside class="care">Load the remote again whenever you move a cue. Old cue times would jump the lights to the wrong place.</aside>
+<h3 id="six">A remote with six buttons</h3>
+<table>
+<tr><td>Play/Pause</td><td>Starts, pauses and continues.</td></tr>
+<tr><td>A, B, C, D</td><td>Jumps to that cue and plays.</td></tr>
+<tr><td>Config/Stop</td><td>Stops and goes back to the beginning.</td></tr>
+</table>
+<h3 id="one">A remote with one button</h3>
+<p>Hold the button while you power on once, and the remote remembers that it has only one.</p>
+<table>
+<tr><td>Press while stopped</td><td>Plays from the start.</td></tr>
+<tr><td>Press near a cue</td><td>Moves the show to that cue. It works within 10 seconds of the cue, once for each cue. The display says <code>press B</code> when it will work.</td></tr>
+<tr><td>Press at any other time</td><td>Does nothing, so a bump cannot upset the show.</td></tr>
+<tr><td>Two quick presses</td><td>Jumps to the next cue from anywhere.</td></tr>
+<tr><td>Hold for 1.5 seconds</td><td>Stops and goes back to the beginning.</td></tr>
+</table>
+<h3 id="practice">Practice before the field</h3>
+<figure><img src="manual/rehearse.webp" alt="The Rehearse workspace with four large cue buttons"><figcaption>In <strong>Rehearse</strong>, click a cue to play from there. <strong>Loop on cue</strong> repeats that section.</figcaption></figure>
+<p><strong>Practice the remote</strong> answers the question every remote holder has: what if I press it late? Pick a mistake and read what the props would do. Choose <strong>Try the buttons</strong> to press along with the music. It uses no radio and changes nothing.</p>
+<figure><img src="manual/remote.webp" alt="Practice the remote, showing what happens when cue C is pressed late"></figure>
+<h3 id="review">Look for mistakes first</h3>
+<p><strong>Project menu → Show review</strong> goes through the show one passage at a time. It points out props with no light, clips hidden under other clips and crowded formations.</p>
+<figure><img src="manual/review.webp" alt="Show review listing each passage and what every prop shows"></figure>
+<h3 id="pack">On rehearsal day</h3>
+<ol>
+<li>Choose <strong>Export → Preview rehearsal ZIP</strong> and save it. Open the run sheet inside and print it.</li>
+<li>Check that the code at the top of the run sheet matches the one Studio showed when you uploaded.</li>
+<li>Try one prop with the remote, then a few, then everyone. Test at the real distance, in the dark.</li>
+<li>Afterward, choose <strong>Project menu → Handoff</strong> and write down what you saw while you remember it. You can also compare with an earlier version there.</li>
+<li>Keep the last <code>show.bin</code> that worked, and a charged spare prop.</li>
+</ol>
+</section>
+
+<section id="jobs">
+<h2><small>13</small>Common jobs</h2>
+<h3 id="job-hit">Flash everyone on one big hit</h3>
+<ol>
+<li>Add a track above the others for <strong>All props</strong>.</li>
+<li>Stop the playhead on the hit. If it falls between beats, set the magnet above the timeline to <strong>Free</strong> first.</li>
+<li>Click <strong>Solid</strong>, choose white and press <kbd>Enter</kbd> or drag it in. Set <strong>Duration</strong> to 1 beat.</li>
+<li>For a softer end, choose <strong>Add keyframes → Fade out</strong>.</li>
+</ol>
+<h3 id="job-black">Black out one group</h3>
+<p>Add a track for that group above the others. Put <strong>Solid</strong> on it and set the color to <code>#000000</code>. Black on a higher track covers everything below.</p>
+<h3 id="job-section">Give every section its own look</h3>
+<p>In <strong>New show</strong>, set <strong>Sections</strong> to the number you have. Studio makes a track for each one. In a show you already have, make groups and add a track for each.</p>
+<h3 id="job-repeat">Repeat a passage</h3>
+<p><kbd>Shift</kbd> + click its clips and press <kbd>Ctrl C</kbd>. Move the playhead and press <kbd>Ctrl V</kbd>. If it comes back often, make it a <a href="#sequence">sequence</a>.</p>
+<h3 id="job-recolor">Change the colors for a whole passage</h3>
+<p><kbd>Shift</kbd> + click the clips and choose <strong>Recolor selection</strong> in the Inspector. Custom effects keep their own colors.</p>
+<h3 id="job-split">Change an effect halfway through</h3>
+<p>Put the playhead inside the clip and press <kbd>S</kbd>. Change the second half. Set its <strong>Starts with</strong> to <strong>Crossfade</strong> to hide the join.</p>
+<p>For a prop with parts, <strong>Part timing</strong> in the Inspector lets one part move on while the others continue.</p>
+<h3 id="job-tempo">Correct the tempo after the show is built</h3>
+<p>Change it in <strong>Show settings</strong>. Clips and formations stay on their counts, so they move with it. Marked hits stay at their time. Studio shows you the effect first if you have marked any.</p>
+<h3 id="job-spare">Swap in a spare prop</h3>
+<ol>
+<li>Set the spare to the same number as the broken one. See <a href="#prop-number">Set the prop number</a>.</li>
+<li>Load the current show on it.</li>
+<li>Turn the broken prop off, so two props do not answer to one number.</li>
+</ol>
+<p>A spare with a different LED count needs its own profile first. Assign it to that person, then export again.</p>
+<h3 id="job-compare">Find out if a file is the current show</h3>
+<p>Choose <strong>Export → Check show.bin</strong> and pick the file. Studio says whether it matches, or what is different.</p>
+<h3 id="job-finale">Get a quick finale</h3>
+<p>Choose <strong>Project menu → Rehearsal briefing</strong>, select a cue and choose <strong>Draft a finale</strong>. Pick a group and colors, compare it with the original, then apply or discard it. One undo removes it.</p>
+</section>
+
+<section id="trouble">
+<h2><small>14</small>When something is wrong</h2>
+<h3 id="t-studio">In Studio</h3>
+<table>
+<tr><th>What you see</th><th>What to try</th></tr>
+<tr><td>A clip is there but the props stay dark</td><td>Check that the track’s eye is on and that no other track is soloed (<strong>S</strong>). Look for a clip on a higher track. Check the track’s <strong>Target group</strong>.</td></tr>
+<tr><td>An effect will not go on the track</td><td>The track is locked. Click its lock.</td></tr>
+<tr><td>The lights are half as fast, or twice as fast, as the music</td><td>The tempo is half or double. Open Soundtrack and use the other suggestion.</td></tr>
+<tr><td>The lights start right but drift later</td><td>The tempo is slightly off, or the band changes tempo. See <a href="#tempo-change">When the tempo changes</a>.</td></tr>
+<tr><td><strong>Export show.bin</strong> is gray</td><td>Look at the red items in the Export window. <strong>View</strong> and <strong>Roster</strong> take you to the problem.</td></tr>
+<tr><td>“Require … LEDs on every targeted prop”</td><td>A clip with parts was made for a prop with another number of lights. Give each kind of prop its own track.</td></tr>
+<tr><td>I closed Studio without saving</td><td><strong>Project menu → Recent &amp; recovery</strong></td></tr>
+<tr><td>My effect is not on the other computer</td><td>My effects stay on one computer. <a href="#share-effects">Send them in a file</a>.</td></tr>
+</table>
+<h3 id="t-upload">Loading props</h3>
+<table>
+<tr><th>What you see</th><th>What to try</th></tr>
+<tr><td>Studio does not see the prop</td><td>Hold CONFIG <em>before</em> plugging in, and for a couple of seconds after. Try another cable. Many only charge.</td></tr>
+<tr><td>Upload paused for all receivers</td><td>One connected prop cannot take this show. The message says which. Update it or unplug it.</td></tr>
+<tr><td>Duplicate prop IDs</td><td>Two connected props have the same number. Change one.</td></tr>
+<tr><td>“This build has no validated receiver image”</td><td>Your copy of Studio was built without receiver firmware. You can still upload shows. Use the packaged download to install firmware.</td></tr>
+<tr><td>The drive does not go away</td><td>Eject it in Windows, then plug the prop in without CONFIG.</td></tr>
+</table>
+<h3 id="t-field">On the field</h3>
+<table>
+<tr><th>What you see</th><th>What to try</th></tr>
+<tr><td>One prop is dark</td><td>Read its display. NO SHOW: load it again. NO SIGNAL: move closer to the remote and check its antenna. READY: check the prop number, the LED wiring and the battery. Press CONFIG briefly for the rainbow test. If that works, the strip is fine.</td></tr>
+<tr><td>Every prop is dark</td><td>Check the remote’s display. <strong>STOPPED</strong> means that it has not started. On a one-button remote, press once.</td></tr>
+<tr><td>The remote says <strong>no cues</strong></td><td>It has no show, or the show has no cues. Assign markers in Show settings, export, and load the remote.</td></tr>
+<tr><td>A press does nothing on a one-button remote</td><td>The next cue is more than 10 seconds away, or was already used. Press twice quickly to jump to the next one.</td></tr>
+<tr><td>Colors are wrong on every prop</td><td>Change <strong>Color order</strong> in Prop designer and load the show again.</td></tr>
+<tr><td>Only part of the strip lights</td><td>The <strong>LED count</strong> is too low, or those lights are listed under <strong>Lights kept dark</strong>.</td></tr>
+<tr><td>A chase runs the wrong way</td><td>Turn on <strong>Reverse</strong> for the clip. If Studio shows it one way and the prop does the other, the drawing is backward. Choose <strong>Reverse path</strong> in Prop designer, then check the named parts.</td></tr>
+<tr><td>One prop plays something different</td><td>It has an older show. The Receivers window shows which props have the current one.</td></tr>
+<tr><td>Lights flicker or restart when bright</td><td>That often means that the battery is low or cannot keep up. Charge it, or lower the <strong>Brightness cap</strong>.</td></tr>
+</table>
+</section>
+
+<section id="assistant">
+<h2><small>15</small>AI help</h2>
+<p>AI is optional and off until you set it up. It needs the Windows app. There are two ways to use it.</p>
+<h3 id="ai-studio">Inside Studio</h3>
+<ol>
+<li>Choose <strong>AI</strong> near the undo button and pick a provider.</li>
+<li>Copy a model’s ID from the provider’s own list. For Ollama, which runs on your computer, use the name of a model you installed. It needs no key.</li>
+<li>Choose <strong>Save key</strong>, <strong>Test connection</strong>, then <strong>Enable AI</strong>.</li>
+<li>Ask for something, such as “Make the move into Line last four seconds and end with a gold accent.”</li>
+<li>Play the draft. Then choose <strong>Apply changes</strong> or <strong>Discard</strong>. One undo takes it all back.</li>
+</ol>
+<p>Your provider receives your message and the show details you choose to include, which can cost money. Your music file stays on your computer. Your key is stored by Windows, and <strong>Remove key</strong> deletes it.</p>
+<h3 id="ai-other">From another AI app</h3>
+<p>Choose <strong>Project menu → Connect an AI app</strong> and follow the setup there. Turn it on, ask in the other app, then choose <strong>Allow</strong> when Studio asks. Names and positions stay private unless you include them.</p>
+<p>Turn on <strong>Suggest changes</strong> if the app may draft edits. You see each draft first, and nothing changes until you choose <strong>Apply changes</strong>. The app cannot save, export or upload.</p>
+</section>
+
+<section id="reference">
+<h2><small>16</small>Quick reference</h2>
+<h3 id="shortcuts">Keyboard shortcuts</h3>
+<table>
+<tr><td>Play or pause</td><td><kbd>Space</kbd></td></tr>
+<tr><td>Jump to the start</td><td><kbd>Home</kbd></td></tr>
+<tr><td>Previous or next marker</td><td><kbd>[</kbd> <kbd>]</kbd></td></tr>
+<tr><td>Add a marker</td><td><kbd>M</kbd></td></tr>
+<tr><td>Loop a section</td><td><kbd>Ctrl L</kbd></td></tr>
+<tr><td>Show only the field</td><td><kbd>F</kbd>, then <kbd>Esc</kbd> to return</td></tr>
+<tr><td>Add the effect you are previewing</td><td><kbd>Enter</kbd></td></tr>
+<tr><td>Select several clips</td><td><kbd>Shift</kbd> + click</td></tr>
+<tr><td>Drag without the grid</td><td><kbd>Alt</kbd> + drag</td></tr>
+<tr><td>Nudge the selection</td><td><kbd>←</kbd> <kbd>→</kbd></td></tr>
+<tr><td>Split at the playhead</td><td><kbd>S</kbd></td></tr>
+<tr><td>Duplicate, remove</td><td><kbd>Ctrl D</kbd> <kbd>Delete</kbd></td></tr>
+<tr><td>Cut, copy, paste</td><td><kbd>Ctrl X</kbd> <kbd>Ctrl C</kbd> <kbd>Ctrl V</kbd></td></tr>
+<tr><td>Undo, redo</td><td><kbd>Ctrl Z</kbd> <kbd>Ctrl Y</kbd></td></tr>
+<tr><td>Open, save, export</td><td><kbd>Ctrl O</kbd> <kbd>Ctrl S</kbd> <kbd>Ctrl E</kbd></td></tr>
+</table>
+<h3 id="effect-list">Built-in effects</h3>
+<table>
+<tr><td>Solid</td><td>One steady color</td></tr>
+<tr><td>Flash</td><td>A white camera flash every half second</td></tr>
+<tr><td>Strobe</td><td>Very fast on and off</td></tr>
+<tr><td>Breathe</td><td>A slow swell in and out</td></tr>
+<tr><td>Heartbeat</td><td>A double pulse</td></tr>
+<tr><td>Alternate</td><td>Two colors, every other light</td></tr>
+<tr><td>Chase</td><td>A band of light travels along the prop</td></tr>
+<tr><td>Wipe</td><td>Fills the prop over the length of the clip</td></tr>
+<tr><td>Scanner</td><td>A light bounces end to end</td></tr>
+<tr><td>Meteor</td><td>A bright head with a fading tail</td></tr>
+<tr><td>Rainbow, Rainbow Hold</td><td>A moving rainbow, or a still one</td></tr>
+<tr><td>Energy</td><td>Two colors flow together</td></tr>
+<tr><td>Sparkle</td><td>Random glints</td></tr>
+<tr><td>Glitch</td><td>Digital interference</td></tr>
+<tr><td>Fire</td><td>Flickering embers</td></tr>
+<tr><td>Prism</td><td>Paints a blend of colors across the field</td></tr>
+<tr><td>Field Wipe</td><td>A color sweeps across the field</td></tr>
+<tr><td>Beat Pulse</td><td>Flashes on every count, strongest on count 1</td></tr>
+</table>
+<aside class="care"><strong>Take care with Strobe and Flash.</strong> Fast flashing can trigger seizures in some people. Keep it short, and warn your audience and performers.</aside>
+<h3 id="limits">Limits</h3>
+<table>
+<tr><td>Props</td><td>Standard receivers can be numbered 1 to 20. The show file has room for 224.</td></tr>
+<tr><td>Events in a show</td><td>512, or 2,048 when it has custom effects, layers or blends. The count is at the bottom of the window. Each clip uses at least one, and each part of a split clip uses its own.</td></tr>
+<tr><td>Keyframes</td><td>16 on one effect and 1,024 in a show</td></tr>
+<tr><td>Remote cues</td><td>Four, A to D</td></tr>
+</table>
+<p>Studio warns you before you reach a limit that matters.</p>
+</section>
+<dialog id="big" aria-label="Enlarged picture"><img alt=""></dialog>
+<script>
+const big=document.getElementById('big'),find=document.getElementById('find'),found=document.getElementById('found');
+document.querySelectorAll('figure img').forEach(i=>{i.tabIndex=0;i.setAttribute('role','button');i.title='Enlarge';
+const open=()=>{const b=big.firstChild;b.src=i.src;b.alt=i.alt;big.showModal()};
+i.onclick=open;i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();open()}}});
+big.onclick=()=>big.close();
+// Each heading owns the text up to the next one.
+const parts=[];
+document.querySelectorAll('section').forEach(s=>{if(s.id==='contents')return;let p;
+const start=(id,title,sub)=>{p={id,title,sub,text:''};parts.push(p)};
+const chapter=s.querySelector('h2').lastChild.textContent;start(s.id,chapter,'');
+const walk=n=>{for(const c of n.children){if(c.tagName==='H3')start(c.id,c.textContent,chapter);else if(c.tagName!=='H2')p.text+=' '+c.textContent}};walk(s)});
+find.oninput=()=>{const words=find.value.toLowerCase().split(/\s+/).filter(Boolean);found.replaceChildren();found.hidden=!words.length;if(!words.length)return;
+const hits=parts.map(p=>{const t=p.title.toLowerCase(),all=(t+' '+p.sub+' '+p.text).toLowerCase();
+return{p,score:words.every(w=>all.includes(w))?1+words.filter(w=>t.includes(w)).length*3:0}}).filter(h=>h.score).sort((a,b)=>b.score-a.score).slice(0,12);
+for(const{p}of hits){const a=document.createElement('a');a.href='#'+p.id;a.textContent=p.title;if(p.sub){const s=document.createElement('span');s.textContent=p.sub;a.append(s)}a.onclick=()=>{found.hidden=true};found.append(a)}
+if(!hits.length){const n=document.createElement('p');n.textContent='Nothing found. Try one word, such as “tempo” or “firmware”.';found.append(n)}};
+find.onkeydown=e=>{if(e.key==='Enter')found.querySelector('a')?.click();if(e.key==='Escape'&&find.value){e.stopPropagation();find.value='';find.oninput()}};
+document.addEventListener('click',e=>{if(!e.target.closest('.bar'))found.hidden=true});
+</script>
 </body>
 </html>

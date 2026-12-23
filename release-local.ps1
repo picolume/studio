@@ -34,7 +34,7 @@ try {
         }
     } finally { $archive.Dispose() }
 
-    $files = @("build/bin/$name-windows-x64.zip", 'docs/BETA.md', 'frontend/public/manual.html', 'frontend/dist/player.html','LICENSE.txt','THIRD-PARTY.txt')
+    $files = @("build/bin/$name-windows-x64.zip", 'docs/BETA.md', 'frontend/dist/manual.html', 'frontend/dist/player.html','LICENSE.txt','THIRD-PARTY.txt')
     foreach ($demo in @('Field Lights','18-prop light check')) {
         $files += @("build/bin/rehearsal/$demo - Rehearsal.zip","build/bin/rehearsal/$demo - Run sheet.html")
     }

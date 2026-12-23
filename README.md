@@ -220,3 +220,5 @@ Use `./build-windows.ps1 -Package` to create a portable ZIP and SHA-256 checksum
 For browser development, run `npm ci` and `npm run dev` in `frontend`. The web build supports project files, soundtrack playback and binary downloads. USB access requires desktop. Append `?simulate-receivers` to the development URL for a simulated receiver fleet.
 
 Run `npm run test:run` and `npm run build` in `frontend`, then `go test ./...` here. After intentional changes to any demo or compilation, regenerate the cross-language fixture with `npm run fixture` in `frontend`. Tests compare the exact SHA-256 of the browser and Go outputs. `npm run score` and `npm run icon` reproduce the bundled score and app artwork.
+
+The user guide is `frontend/public/manual.html`, with its pictures in `frontend/public/manual`. `npm run build` packs both into one `dist/manual.html`. When a screen changes, run `npm run manual:shots` to walk through the guide in Microsoft Edge and take the pictures again. Add a scene name, such as `npm run manual:shots -- effect`, to retake only part of it.

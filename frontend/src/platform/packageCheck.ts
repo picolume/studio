@@ -181,7 +181,8 @@ export async function checkPackage(probe: Probe) {
       (await backend.openProject({ startup: true }))
     )
       throw Error('Could not reopen a rehearsal copy');
-    if (!(await (await fetch('./manual.html')).text()).includes('From first beat to field'))
+    const guide = await (await fetch('./manual.html')).text();
+    if (!guide.includes('From first beat to field') || !guide.includes('data:image/webp'))
       throw Error('Guide missing');
     const path = await probe.ProjectPath();
     const json = serializeShow(show);
