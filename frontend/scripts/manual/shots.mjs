@@ -6,7 +6,7 @@ import { open, wait } from './driver.mjs';
 /**
  * Takes the guide's pictures: npm run manual:shots [scene ...]
  * Each scene follows one walkthrough in public/manual.html step by step, so a step that no
- * longer works in Studio fails here. Receivers are simulated. Nothing is saved or sent.
+ * longer works in Studio fails here. Receivers and AI are simulated. Nothing is saved or sent.
  */
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const out = root + 'public/manual/';
@@ -68,6 +68,7 @@ const scenes = {
         ['Effects', panel, [0.9, 0.2]],
         ['Export', {}, [0, 0]],
         ['.ready', {}, [1, 0.2]],
+        ['AI help', {}, [0, 0.2]],
       ],
     });
   },
@@ -556,6 +557,68 @@ const scenes = {
     await p.shot(out + 'receivers-firmware.webp', { of: 'window' });
   },
 
+  async ai(p) {
+    await p.click('AI help');
+    await wait(500);
+    await p.shot(out + 'ai-choice.webp', { of: 'window' });
+    await p.click('Connect an app');
+    await wait(500);
+    await p.shot(out + 'ai-app.webp', {
+      of: 'window',
+      marks: [
+        ['Use your own AI app', {}, [1, 0]],
+        ['Another app', {}, [1, 0]],
+        ['Copy', {}, [1, 0]],
+        ['.accessChoice', {}, [1, 0]],
+        ['Turn on', {}, [1, 0]],
+      ],
+    });
+    await p.click('Turn on');
+    await p.run(`ai.ask('Claude Code')`);
+    await wait(400);
+    await p.shot(out + 'ai-allow.webp', { of: 'window' });
+    await p.click('Allow');
+    await p.run(`(async () => {
+      const { document, revision } = await ai.call('studio_overview');
+      return ai.call('studio_propose', {
+        document, revision, request: 'gold-finish',
+        explanation: 'Ends the show in gold, with a four-count chase that builds into it.',
+        actions: [{ op: 'lighting', track: 'track1', start: 56, steps: [
+          { length: 4, effect: 'chase', color: '#FFD700' },
+          { length: 4, effect: 'solid', color: '#FFD700' },
+        ] }],
+      });
+    })()`);
+    await wait(900);
+    await p.fill('From (s)', 30);
+    await wait(400);
+    await p.shot(out + 'ai-draft.webp', { of: 'window' });
+    await p.click('Apply changes');
+  },
+
+  async chat(p) {
+    await p.run(`(() => {
+      localStorage.setItem('PicoLume.ai.active', 'ollama');
+      localStorage.setItem('PicoLume.ai.ollama', JSON.stringify({ provider: 'ollama', model: 'my-model' }));
+      const s = ai.show(), line = s.drill.find((x) => x.label === 'Line');
+      ai.answer = {
+        message: 'The move into Line now takes four seconds, and a gold accent lands when it arrives.',
+        actions: [
+          { op: 'move', beat: line.beat, seconds: 4 },
+          { op: 'lighting', track: s.tracks[0].id, start: line.beat, steps: [{ length: 4, effect: 'solid', color: '#FFD700' }] },
+        ],
+      };
+    })()`);
+    await p.click('AI help');
+    await wait(700);
+    await p.fill('Ask the assistant', 'Make the move into Line last four seconds and end with a gold accent.');
+    await p.click('Send');
+    await wait(900);
+    await p.fill('From (s)', 8);
+    await wait(400);
+    await p.shot(out + 'ai-chat.webp', { of: 'window' });
+  },
+
   async rehearse(p) {
     await p.click('Rehearse');
     await seekTo(p, 0, 64).catch(() => {});
@@ -572,6 +635,13 @@ await mkdir(root + 'node_modules/.cache', { recursive: true });
 const server = await createServer({
   root,
   server: { port: 5190, strictPort: true, hmr: false },
+  plugins: [
+    {
+      name: 'guide-ai',
+      transform: (code, id) =>
+        id.endsWith('/src/main.tsx') ? "import '/scripts/manual/ai.js';\n" + code : undefined,
+    },
+  ],
   logLevel: 'error',
 });
 await server.listen();

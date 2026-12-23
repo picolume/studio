@@ -106,6 +106,7 @@ figure img{max-height:120mm;width:auto;max-width:100%}kbd,code{background:#eee;c
 <li><strong>Inspector and Effects.</strong> Inspector changes what you selected. Effects is where new ones come from.</li>
 <li><strong>Export.</strong> Checks the show and makes the file the props play.</li>
 <li><strong>Show check.</strong> Says Export ready, or how many issues to look at. Click it to see them.</li>
+<li><strong>AI.</strong> Optional <a href="#assistant">help from an AI</a>, in the Windows app.</li>
 </ol></figcaption>
 </figure>
 <p>You cannot break the example. Click things, drag them and press <kbd>Ctrl Z</kbd> to undo. <strong>Project menu → 18-prop starter</strong> opens a fresh copy.</p>
@@ -688,7 +689,8 @@ figure img{max-height:120mm;width:auto;max-width:100%}kbd,code{background:#eee;c
 
 <section id="assistant">
 <h2><small>15</small>AI help</h2>
-<p>AI is optional and off until you set it up. It needs the Windows app. Choose <strong>AI</strong> near the undo button and pick one of two ways to use it. You can switch at the top of the window.</p>
+<p>AI is optional and off until you set it up. It needs the Windows app. Choose <strong>AI</strong> beside the undo button, which is only a sparkle in a smaller window, and pick one of two ways to use it. You can switch at the top of the window. During a chat, choose <strong>Clear</strong> first to see the switch again.</p>
+<figure><img src="manual/ai-choice.webp" alt="The first AI window, with Chat in Studio above Use your own AI app, and what each one needs and costs"></figure>
 <table>
 <tr><th></th><th>Chat in Studio</th><th>Use your own AI app</th></tr>
 <tr><td>Where you ask</td><td>In Studio</td><td>In Claude Code, Codex or another app that supports local MCP servers</td></tr>
@@ -703,6 +705,7 @@ figure img{max-height:120mm;width:auto;max-width:100%}kbd,code{background:#eee;c
 <li>Ask for something, such as “Make the move into Line last four seconds and end with a gold accent.”</li>
 <li>Play the draft. Then choose <strong>Apply changes</strong> or <strong>Discard</strong>. One undo takes it all back.</li>
 </ol>
+<figure><img src="manual/ai-chat.webp" alt="The chat with a request, its answer and a draft waiting to be applied"></figure>
 <p>The chat can draft the same changes as an AI app. See <a href="#ai-can">What AI can help with</a>. To let it reuse your own effects, tick <strong>Saved effects</strong> above <strong>Send</strong>. That sends their names and settings to your provider. If your model can see pictures, tick <strong>Picture</strong> too. It sends the field at the playhead, or your last draft, and your props. Opening a new show closes the one you have and cannot be undone, so save first if Studio says it has unsaved changes.</p>
 <p>Your provider receives your message and the show details you choose to include, which can cost money. Your music file stays on your computer. Your key is stored by Windows, and <strong>Remove key</strong> deletes it.</p>
 <h3 id="ai-other">Use your own AI app</h3>
@@ -714,8 +717,18 @@ figure img{max-height:120mm;width:auto;max-width:100%}kbd,code{background:#eee;c
 <li>In your AI app, ask about the open show, such as “Tell me about my show in PicoLume Studio.”</li>
 <li>Choose <strong>Allow</strong> when Studio asks.</li>
 </ol>
+<figure><img src="manual/ai-app.webp" alt="The Use your own AI app window before it is turned on">
+<figcaption><ol class="key">
+<li>Switches between the two ways.</li>
+<li>The app you use.</li>
+<li>Copies the text to paste, once for each app.</li>
+<li>What the app may use. Everything starts on.</li>
+<li>Lets the app ask to connect.</li>
+</ol></figcaption></figure>
+<figure><img src="manual/ai-allow.webp" alt="Studio asking whether to let an AI app read the show and suggest changes"><figcaption>Studio asks each time an app wants in.</figcaption></figure>
 <p>Your app may send what it reads to its own provider, including people’s names. It can also read how your props are made, how loud the music is, and the settings of effects in My effects. Open <strong>What is shared?</strong> in that window for the full list. Access ends when you open another show or close Studio.</p>
 <p>With <strong>Suggest changes</strong> on, the app can draft edits. You see each draft first, and nothing changes until you choose <strong>Apply changes</strong>. The app cannot save, export or upload.</p>
+<figure><img src="manual/ai-draft.webp" alt="A draft from an AI app with a preview, a list of what would change and Apply changes"><figcaption>Compare <strong>Original</strong> and <strong>Draft</strong>, and read <strong>What would change</strong> before you apply.</figcaption></figure>
 <h3 id="ai-can">What AI can help with</h3>
 <table>
 <tr><td>Props</td><td>Describe a prop, draw its shape, name its parts, plan one from measurements and say who carries it</td></tr>
