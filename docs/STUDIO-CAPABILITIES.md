@@ -40,6 +40,7 @@ Sources include [project menu](../frontend/src/main.tsx), [dialogs](../frontend/
 | T05 · Assign or clear remote slots A–D | `marker`, `cue` | Read all four slots, including empty ones. Draft changes showing the former and new mark. No remote commands. |
 | T06 · Mark moments and phrases, answer suggestions and check a replaced recording | `phrase`, `deletePhrase`, `moment`, `deleteMoment`. Checking by ear is manual | Read what each moment keeps and whether it was checked with this recording. Draft moments for a listener to confirm. |
 | T07 · Review a tempo or first-beat change against the music map | `tempo` keeps fixed hits and lists it | Read old and new times and conflicts before drafting. |
+| T08 · Insert or remove time, moving clips, marks, cues, drill, tempo and the music map together and cutting the recording to match | Manual | Manual. It can cut the recording, and only a person can hear whether the join works. |
 
 Sources include [project settings](../frontend/src/ui/Dialogs.tsx), [the soundtrack window](../frontend/src/ui/MusicMap.tsx), [the music map](../frontend/src/core/music.ts), [suggestions](../frontend/src/core/landmarks.ts), [pulse analysis](../frontend/src/core/pulse.ts), [tempo map](../frontend/src/core/tempo.ts) and [audio state](../frontend/src/state/audio.ts).
 

@@ -1,6 +1,6 @@
 import { lightingDifferences, showBinary } from './binary';
 import { compileShow, exportReadiness, type WireShow } from './compile';
-import { CUE_SLOTS, type Observation, type Show } from './model';
+import { CUE_SLOTS, type AudioRef, type Observation, type Show } from './model';
 import { exactTime } from './music';
 import { tempoMapOf } from './tempo';
 
@@ -127,8 +127,8 @@ export function compareVersions(nowRaw: Show, thenRaw: Show, nowMusic: MusicFile
   if (!now.audio || !then.audio)
     add('Recording', !!(now.audio || then.audio) && (now.audio ? 'Added since' : 'Not attached now'));
   else if (!nowMusic || !thenMusic) add('Recording', 'Not checked. Studio could not read both recordings.', null);
-  else if (!equal(nowMusic, thenMusic) || !equal(sound(now), sound(then)))
-    add('Recording', 'A different recording');
+  else if (!equal(nowMusic, thenMusic)) add('Recording', 'A different recording');
+  else if (!equal(sound(now), sound(then))) add('Recording', 'Same file, cut differently');
   else {
     const by = now.audio.offsetMs - then.audio.offsetMs;
     add(
@@ -170,6 +170,9 @@ export function compareVersions(nowRaw: Show, thenRaw: Show, nowMusic: MusicFile
   return rows;
 }
 
+/** Each file of the soundtrack once, in the order it is first heard. */
+export const musicFilesOf = (audio: AudioRef) => [...new Set(audio.segments?.map((p) => p.file) ?? [audio.file])];
+
 /**
  * Makes the draft the earlier version again. What people saw is kept, because it was
  * seen whichever version is open. The recording itself is never replaced here.
@@ -183,7 +186,19 @@ export function putBack(draft: Show, then: Show, sameMusic: boolean) {
   for (const key of Object.keys(draft) as (keyof Show)[]) delete draft[key];
   Object.assign(draft, structuredClone(then));
   // The files are the same, but this session stores them under its own names.
-  draft.audio = then.audio && audio ? { ...audio, offsetMs: then.audio.offsetMs } : null;
+  draft.audio = null;
+  if (then.audio && audio) {
+    const names = musicFilesOf(audio),
+      old = musicFilesOf(then.audio);
+    const { segments: _, ...rest } = audio;
+    draft.audio = {
+      ...rest,
+      offsetMs: then.audio.offsetMs,
+      ...(then.audio.segments && {
+        segments: then.audio.segments.map((p) => ({ ...p, file: names[old.indexOf(p.file)] ?? audio.file })),
+      }),
+    };
+  }
   if (seen.length) draft.observations = seen.slice(-MAX_OBSERVATIONS);
   else delete draft.observations;
 }

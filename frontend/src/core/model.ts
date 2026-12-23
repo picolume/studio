@@ -431,8 +431,18 @@ export interface Clip extends SequenceStep {
 }
 
 export interface AudioRef {
-  /** Imported clips relative to the start of a single soundtrack. Originals remain in the archive. */
-  segments?: { file: string; startMs: number; durationMs: number; volume: number }[];
+  /**
+   * The pieces that make up the soundtrack, relative to its start: an imported mix, or a recording
+   * with cuts or silences. Originals remain in the archive.
+   */
+  segments?: {
+    file: string;
+    startMs: number;
+    durationMs: number;
+    volume: number;
+    /** Where in the file the piece begins. 0 when missing. */
+    fromMs?: number;
+  }[];
   /** Archive entry name, e.g. "audio/mix-v3.wav". */
   file: string;
   name: string;

@@ -60,6 +60,12 @@ The finale and assistant previews start with your selected camera and active tim
 
 Use **Adjust finale** to change the group, colors, names or counts. **Discard draft** returns to the briefing with the show unchanged. **Apply changes** adds the reviewed top track, its clips and a reusable project sequence in one edit. It pauses playback at the cue. Press **Ctrl+Z** to undo the entire finale. Save the project separately to keep it. This workflow works without an AI account.
 
+## Add or cut measures
+
+Right-click the timeline and choose **Insert time here** or **Remove time from here**, or open **Project → Insert or remove time**. Clips, markers with their remote cues, drill sets, tempo changes and the music map after that point move together. Studio lists every marker, cue and set that is lost, and every move with fewer counts, before anything changes. One undo restores it all.
+
+The recording can be cut or paused in the same place. Studio stores where the pieces go and leaves the music file whole, so the cut can be undone and older versions stay intact. It works for recordings of up to 20 minutes. A show with a cut recording is saved as format 3. Format 3 development builds from before this feature ignore the cut and play the wrong part of the music, so do not use them with such a show.
+
 ## Pack for rehearsal
 
 Open **player.html** in a modern browser for a standalone, offline rehearsal view. Use Open show for a rehearsal ZIP or a current .lum, then select a mark and press Play. The player follows the audio clock and includes half and three-quarter speed, section looping, labels, three camera views and the Field Lights example. Switching away pauses playback. Music changes pitch at reduced speed. The player previews all tracks as exported and does not edit projects or connect to receivers.

@@ -26,6 +26,7 @@ import {
   LockOpen,
   Music2,
   Flag,
+  FoldHorizontal,
   Timer,
   ChevronLast,
   ChevronsRight,
@@ -51,6 +52,7 @@ import {
   ArrowUp,
   ArrowDown,
   Pencil,
+  UnfoldHorizontal,
 } from 'lucide-react';
 import { useEditor, beginGesture, toast } from '../state/store';
 import * as cmd from '../state/commands';
@@ -66,6 +68,7 @@ import { peakRange } from '../core/audio';
 import { useAudio, toggleMute, setVolume } from '../state/audio';
 import { exactTime, momentBeat, momentShowMs } from '../core/music';
 import { Btn, Menu, drag, tint } from './kit';
+import { openTime, openTimeNear } from './ShowTime';
 import { contextMenu, type MenuItem } from './ContextMenu';
 import { usePreferences } from './kept';
 import { boxClips } from '../core/boxClips';
@@ -375,6 +378,8 @@ function hereItems(at: number): MenuItem[] {
       },
     },
     { name: 'Add marker here', icon: <Flag />, run: () => markAt(at) },
+    { name: 'Insert time here', icon: <UnfoldHorizontal />, run: () => openTimeNear('insert', at) },
+    { name: 'Remove time from here', icon: <FoldHorizontal />, run: () => openTimeNear('remove', at) },
   ];
 }
 function clipMenu(e: MouseEvent<HTMLElement>, clip: Clip) {
@@ -507,6 +512,9 @@ function markMenu(e: MouseEvent<HTMLElement>, mark: RehearsalMark) {
       },
     },
     { name: 'Loop this section', icon: <Repeat />, run: () => cmd.loopMark(mark.id) },
+    null,
+    { name: 'Insert time before it', icon: <UnfoldHorizontal />, run: () => openTime('insert', mark.beat) },
+    { name: 'Remove this section', icon: <FoldHorizontal />, run: () => openTime('remove', mark.beat) },
     null,
     { name: 'Edit markers', icon: <Pencil />, run: () => dialog('project') },
     { name: 'Delete marker', icon: <Trash2 />, danger: true, run: () => cmd.removeMark(mark.id) },

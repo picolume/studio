@@ -6,6 +6,7 @@ import { lightingDifferences, maxLightingBytes } from '../core/binary';
 import { exportReadiness, type WireShow } from '../core/compile';
 import { RehearsalBriefing } from './RehearsalBriefing';
 import { ShowReview } from './ShowReview';
+import { ShowTime } from './ShowTime';
 import { PracticeRemote } from './PracticeRemote';
 import { Handoff } from './Handoff';
 import { AIChoice } from './AIHelp';
@@ -645,6 +646,7 @@ const titles = {
   about: 'About Studio',
   preferences: 'Preferences',
   video: 'Export video',
+  time: 'Insert or remove time',
 };
 export function Dialogs() {
   const notes = useEditor((s) => s.importNotes);
@@ -682,7 +684,7 @@ export function Dialogs() {
     >
       <dialog
         style={
-          d === 'rehearsal' || d === 'handoff' || d === 'appDraft' || d === 'video'
+          d === 'rehearsal' || d === 'handoff' || d === 'appDraft' || d === 'video' || d === 'time'
             ? { width: 'min(940px,95vw)' }
             : d === 'manual' || d === 'music' || d === 'review' || d === 'remote'
               ? { width: 'min(1140px,96vw)' }
@@ -710,6 +712,8 @@ export function Dialogs() {
             <ShowReview />
           ) : d === 'remote' ? (
             <PracticeRemote />
+          ) : d === 'time' ? (
+            <ShowTime />
           ) : d === 'video' ? (
             <Suspense fallback={null}>
               <VideoExport />

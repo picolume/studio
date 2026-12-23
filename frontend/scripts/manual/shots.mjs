@@ -437,6 +437,44 @@ const scenes = {
     await p.shot(out + 'review.webp', { of: 'window' });
   },
 
+  async 'insert-time'(p) {
+    const lengths = () => p.run(`document.querySelector('.ruler .scale').querySelectorAll('.marker').length`);
+    const markers = await lengths();
+    const said = () => p.run(`document.querySelector('.showTime').innerText`);
+    const ready = `!document.querySelector('.showTime .primary').disabled`;
+    await wait(1200);
+    await p.click('Sweep · Double-click to edit', {}, { right: true });
+    await p.click('Remove this section');
+    await wait(400);
+    for (let i = 0; i < 100 && !(await p.run(ready)); i++) await wait(100);
+    expect(/16 counts/.test(await said()), 'the whole section to be chosen, not ' + (await said()));
+    await p.shot(out + 'insert-time.webp', {
+      of: 'window',
+      marks: [
+        ['.showTime .tabs button.active', {}, [0.3, 0.5]],
+        ['.timeWhere output', {}, [1.15, 0.5]],
+        ['.timeStrip', {}, [0.5, 0.5]],
+        ['.timeChoice legend', {}, [1.3, 0.5]],
+        ['.timeList h4', {}, [0.25, 0.5]],
+      ],
+    });
+    await p.click('.showTime .primary');
+    await wait(1500);
+    expect((await lengths()) === markers - 1, 'one marker fewer');
+    await p.key('Ctrl+z');
+    await wait(1500);
+    expect((await lengths()) === markers, 'every marker back');
+    await menu(p, 'Insert or remove time');
+    for (let i = 0; i < 100 && !(await p.run(ready)); i++) await wait(100);
+    expect(
+      /The show ends at 0:40.000 instead of 0:32.000/.test(await said()),
+      'four new measures, not ' + (await said()),
+    );
+    await p.click('.showTime .primary');
+    await wait(500);
+    expect(!(await p.run(`document.querySelector('.showTime')`)), 'the window to close');
+  },
+
   async video(p) {
     // Saves inside the hidden browser instead of asking where.
     await p.run(`window.showSaveFilePicker = async (o) =>
@@ -444,6 +482,8 @@ const scenes = {
     await seekTo(p, 22, 64);
     await menu(p, 'Export video');
     await wait(1500);
+    const ready = `!document.querySelector('.videoExport .primary').disabled`;
+    for (let i = 0; i < 100 && !(await p.run(ready)); i++) await wait(100);
     await p.click('Section and count');
     await p.shot(out + 'video.webp', {
       of: 'window',
@@ -456,7 +496,6 @@ const scenes = {
     });
     await p.choose('Part of the show', 'Sweep');
     await p.choose('Size', '720p');
-    const ready = `!document.querySelector('.videoExport .primary').disabled`;
     for (let i = 0; i < 100 && !(await p.run(ready)); i++) await wait(100);
     await p.click('Save video');
     const said = `document.querySelector('.videoExport .ready, .videoExport [role=alert]')?.textContent`;

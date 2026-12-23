@@ -36,6 +36,7 @@ This is the 5C record for every row of the feature map. It covers an outside AI 
 | T05 | Supported | The overview has all four slots, including empty ones. A draft can point a slot at a mark or clear it. |
 | T06 | Supported | Topic timing has phrases and moments, what each moment keeps and whether it was checked with the recording. A draft can add, change or delete them. Descriptions of phrases are private, and checking a moment by ear stays with a person. |
 | T07 | Partial | A draft that changes tempo lists cue times before and after. What stops lining up is only in Studio. |
+| T08 | Person | Adding or cutting time inside a show can cut the recording. Only a person can hear whether the join works. |
 
 ## People, props and lighting
 

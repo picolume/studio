@@ -103,6 +103,12 @@ describe('comparing with an earlier version', () => {
       then = structuredClone(now);
     expect(changes(now, then, ['new'], ['old'])).toEqual({ Recording: 'A different recording' });
     expect(changes(now, then, null, ['old']).Recording).toMatch(/^Not checked/);
+    // A cut is part of the project, so going back needs no other file.
+    const cut = structuredClone(then);
+    cut.audio!.segments = [{ file: cut.audio!.file, startMs: 0, durationMs: 9000, volume: 1, fromMs: 500 }];
+    expect(changes(cut, then)).toEqual({ Recording: 'Same file, cut differently' });
+    putBack(cut, then, true);
+    expect(cut.audio).toEqual(then.audio);
     now.audio!.offsetMs += 250;
     expect(changes(now, then)).toEqual({ Recording: 'Same file, starting 0:00.250 further in' });
   });

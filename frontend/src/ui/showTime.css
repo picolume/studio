@@ -1,0 +1,157 @@
+.showTime {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.showTime.showTime :is(p, h4, ul) {
+  margin: 0;
+}
+.timeWhere {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+}
+.timeWhere output {
+  color: var(--fg-3);
+}
+.timePlace {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.timePlace .numBox {
+  width: auto;
+  margin: 0;
+}
+.timePlace .numBox input {
+  width: 46px;
+  flex: none;
+}
+.timePlace select {
+  width: auto;
+  margin: 0;
+}
+.timeStrips {
+  display: grid;
+  gap: 12px;
+}
+.timeStrip {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+}
+.timeStrip > b {
+  color: var(--fg-3);
+  font-weight: 500;
+}
+.timeStrip > div {
+  position: relative;
+  height: 66px;
+  overflow: hidden;
+}
+.timeStrip :is(canvas, .timeBar, .timePart) {
+  position: absolute;
+  top: 22px;
+  left: 0;
+  height: 44px;
+}
+.timeStrip canvas {
+  width: 100%;
+  opacity: 0.72;
+}
+.timeBar {
+  background: var(--lane);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.timePart.added {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ok) 60%, transparent) 0 5px,
+    #111218cc 5px 10px
+  );
+  border: 1px solid var(--ok);
+}
+.timePart.gone {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--bad) 60%, transparent) 0 5px,
+    #111218cc 5px 10px
+  );
+  border: 1px solid var(--bad);
+}
+.timePart.join {
+  background: var(--fg);
+}
+.timeStrip span {
+  position: absolute;
+  top: 0;
+  height: 66px;
+  padding-left: 5px;
+  border-left: 1px solid var(--line-2);
+  color: var(--fg-2);
+  font-size: 12px;
+  line-height: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.timeChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 18px 28px;
+}
+.timeChoice {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.timeChoice legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.showTime .timeChoice label {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 9px 0 0;
+  color: var(--fg);
+}
+.timeChoice input {
+  width: auto;
+  height: auto;
+  margin: 4px 0 0;
+}
+.timeChoice small {
+  display: block;
+  color: var(--fg-3);
+  font-size: 13px;
+}
+.showTime .timeList {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.timeList ul {
+  padding-left: 18px;
+}
+.timeList li + li {
+  margin-top: 5px;
+}
+.showTime.showTime .timeList ul + h4 {
+  margin-top: 8px;
+}
+.timeLocked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--warn);
+}

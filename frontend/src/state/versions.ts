@@ -1,10 +1,10 @@
 import type { AudioRef, Show } from '../core/model';
-import { compareVersions, putBack, type MusicFiles, type VersionRow } from '../core/handoff';
+import { compareVersions, musicFilesOf, putBack, type MusicFiles, type VersionRow } from '../core/handoff';
 import { readShowFile } from '../core/openFile';
 import { getBackend } from '../platform/backend';
 import { edit, useEditor } from './store';
 
-const filesOf = (audio: AudioRef | null) => (audio ? (audio.segments?.map((s) => s.file) ?? [audio.file]) : []);
+const filesOf = (audio: AudioRef | null) => (audio ? musicFilesOf(audio) : []);
 
 /** Recognizes each music file by its contents. Null when any of them cannot be read. */
 async function contents(

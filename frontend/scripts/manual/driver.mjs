@@ -167,13 +167,14 @@ export async function open(url, { width = 1280, height = 800, scale = 1.5 } = {}
       await wait(900);
     },
     spot: (what, how, at) => run(`guide.spot(${quote(what)}, ${quote(how ?? {})}, ${quote(at ?? [0.5, 0.5])})`),
-    async click(what, how, { at, shift, double } = {}) {
+    async click(what, how, { at, shift, double, right } = {}) {
       const { x, y } = await page.spot(what, how, at);
       const modifiers = shift ? bits.Shift : 0;
       await mouse('mouseMoved', x, y);
+      const button = right ? { button: 'right', buttons: 2 } : {};
       for (let n = 1; n <= (double ? 2 : 1); n++) {
-        await mouse('mousePressed', x, y, { ...press, clickCount: n, modifiers });
-        await mouse('mouseReleased', x, y, { ...press, buttons: 0, clickCount: n, modifiers });
+        await mouse('mousePressed', x, y, { ...press, ...button, clickCount: n, modifiers });
+        await mouse('mouseReleased', x, y, { ...press, ...button, buttons: 0, clickCount: n, modifiers });
       }
       await wait(220);
     },

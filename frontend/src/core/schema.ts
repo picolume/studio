@@ -567,6 +567,7 @@ export const showSchema = z
               startMs: z.number().finite().nonnegative(),
               durationMs: z.number().finite().positive(),
               volume: z.number().min(0).max(1),
+              fromMs: z.number().finite().positive().optional(),
             }),
           )
           .min(1)
@@ -722,7 +723,7 @@ export function parseShow(json: string): Show {
 /**
  * Writes the oldest format that keeps everything. Format 2 builds discard fields
  * they do not know, so any plan, exact light position, dark light, custom effect, later look,
- * layer, blend, saved look, music map or field note requires format 3, which those builds refuse.
+ * layer, blend, saved look, music map, cut recording or field note requires format 3, which those builds refuse.
  */
 export function serializeShow(show: Show): string {
   const steps = [...show.clips, ...(show.sequences ?? []).flatMap((s) => s.steps)];
@@ -735,6 +736,7 @@ export function serializeShow(show: Show): string {
     !mapIsEmpty(show.music) ||
     show.observations?.length ||
     show.plans.length ||
+    show.audio?.segments?.some((p) => p.fromMs) ||
     show.profiles.some((p) => p.design?.lights || p.dark)
   )
     return JSON.stringify(show, null, 2);

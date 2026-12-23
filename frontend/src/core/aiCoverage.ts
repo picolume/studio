@@ -7,6 +7,9 @@
 export type Decision = readonly string[] | { person: string };
 
 const listens = { person: 'Nobody but a person can hear the music, so matching it by ear stays with them.' };
+const joins = {
+  person: 'It can cut the recording too. Only a person can hear whether the join works.',
+};
 const saw = { person: 'Field notes and checks say what somebody saw. AI has seen nothing.' };
 const file = { person: 'Files on the computer are chosen, opened and saved by a person.' };
 
@@ -101,6 +104,8 @@ export const edits: Record<string, Decision> = {
   'Delete tempo': ['deleteTempo'],
   'Set length': ['extend', 'shorten'],
   'Fit show to music': ['extend', 'shorten'],
+  'Insert time': joins,
+  'Remove time': joins,
   'Rename show': ['rename'],
   'Align music': listens,
   'Fit tempo': listens,

@@ -1,5 +1,6 @@
 import { soundtrack } from '../core/soundtrack';
 import { create } from 'zustand';
+import { piecesEnd } from '../core/recordingCuts';
 import { audioStartFor, computePeaks, type Peaks } from '../core/audio';
 import { getBackend } from '../platform/backend';
 import { useEditor } from './store';
@@ -101,14 +102,33 @@ async function fingerprint(bytes: ArrayBuffer) {
     ? hex(await crypto.subtle.digest('SHA-256', bytes))
     : 'size-' + bytes.byteLength;
 }
-async function decode(file: string, found: string[]) {
+async function decode(file: string, found: Map<string, string>) {
   const url = getBackend().audioUrl(file);
   if (!url) throw new Error('Audio unavailable. Re-import the music file.');
   const res = await fetch(url);
   if (!res.ok) throw new Error('Could not read ' + file + '. Check your music files.');
   const bytes = await res.arrayBuffer();
-  found.push(await fingerprint(bytes));
+  found.set(file, await fingerprint(bytes));
   return context().decodeAudioData(bytes);
+}
+
+/** What each music file of the open show contains, by its name in the project. */
+let prints = new Map<string, string>();
+/** Recognizes the soundtrack. A mix or a cut recording needs its files and where each piece goes. */
+async function recordingId(ref: AudioRef): Promise<string> {
+  const files = [...new Set(ref.segments?.map((s) => s.file) ?? [ref.file])].map((f) => prints.get(f) ?? f);
+  if (!ref.segments) return files[0]!;
+  const pieces = ref.segments.map((s) => [s.startMs, s.durationMs, s.volume, ...(s.fromMs ? [s.fromMs] : [])]);
+  return fingerprint(new TextEncoder().encode(JSON.stringify([files, pieces])).buffer as ArrayBuffer);
+}
+/** How the open recording will be recognized once it is cut like this, before it is loaded again. */
+export async function recordingWith(ref: AudioRef): Promise<Recording | null> {
+  if (!useAudio.getState().recording || !ref.segments) return null;
+  return {
+    id: await recordingId(ref),
+    name: ref.name,
+    durationMs: piecesEnd(ref.segments),
+  };
 }
 
 async function load(ref: AudioRef | null) {
@@ -122,7 +142,7 @@ async function load(ref: AudioRef | null) {
   const file = ref.file;
   useAudio.setState({ status: 'loading', file, peaks: null, error: null, recording: null });
   try {
-    const found: string[] = [];
+    const found = new Map<string, string>();
     const decoded = await soundtrack(
       ref,
       (file) => decode(file, found),
@@ -134,15 +154,8 @@ async function load(ref: AudioRef | null) {
       decoded.getChannelData(i),
     );
     const peaks = computePeaks(channels, decoded.sampleRate);
-    // An imported mix is several files at set places, so it needs all of them.
-    const id =
-      found.length === 1 && !ref.segments
-        ? found[0]!
-        : await fingerprint(
-            new TextEncoder().encode(
-              JSON.stringify([found, ref.segments?.map((s) => [s.startMs, s.durationMs, s.volume])]),
-            ).buffer as ArrayBuffer,
-          );
+    prints = found;
+    const id = await recordingId(ref);
     if (seq !== loadSeq) return;
     useAudio.setState({
       status: 'ready',
@@ -252,8 +265,10 @@ export function startClock(showMs: number, range?: PlaybackRange, silent = false
 export function startAudioWatch(): () => void {
   void load(useEditor.getState().show.audio);
   const unsub = useEditor.subscribe((s, prev) => {
-    const file = s.show.audio?.file ?? null;
-    if (file !== (prev.show.audio?.file ?? null) || s.sessionId !== prev.sessionId) void load(s.show.audio);
+    const now = s.show.audio,
+      was = prev.show.audio;
+    if (now?.file !== was?.file || now?.segments !== was?.segments || s.sessionId !== prev.sessionId)
+      void load(now);
   });
   return () => {
     unsub();

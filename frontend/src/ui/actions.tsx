@@ -44,6 +44,7 @@ import {
   Tags,
   Trash2,
   Undo2,
+  UnfoldHorizontal,
   Usb,
   Users,
   Video,
@@ -57,6 +58,7 @@ import { aiWindow } from './AIHelp';
 import { openDrillImport } from './DrillImport';
 import { openDesigner } from './PropDesigner';
 import { openRoster } from './RosterEditor';
+import { openTime } from './ShowTime';
 import {
   canPaste,
   copy,
@@ -145,6 +147,12 @@ export const projectMenu: { group: string; actions: Omit<Action, 'group'>[] }[][
           icon: <Users />,
           run: () => openRoster(),
           words: 'performers groups sections props led brightness and',
+        },
+        {
+          name: 'Insert or remove time',
+          icon: <UnfoldHorizontal />,
+          run: () => openTime(),
+          words: 'measures counts add delete cut shorten longer pause ripple gap',
         },
         { name: 'Prop designer', icon: <Shapes />, run: () => openDesigner(), words: 'strip shape plan' },
         { name: 'Import drill', icon: <FileInput />, run: openDrillImport, words: 'coordinates sheets' },

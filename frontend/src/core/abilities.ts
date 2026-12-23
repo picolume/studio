@@ -94,7 +94,7 @@ const everyday: Told[] = [
   {
     op: 'shorten',
     about:
-      '{"op":"shorten","length":48} makes a show shorter. Nothing is deleted. Clips stop at the new end, and clips, markers and formations after it stay in the project but never play.',
+      '{"op":"shorten","length":48} makes a show shorter. Nothing is deleted. Clips stop at the new end, and clips, markers and formations after it stay in the project but never play. You cannot add or cut time in the middle of a show, because that can cut the music too. A person does it with Insert or remove time in the project menu.',
   },
   {
     op: 'layout',

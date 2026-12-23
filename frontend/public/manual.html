@@ -454,6 +454,29 @@ figure img{max-height:120mm;width:auto;max-width:100%}kbd,code{background:#eee;c
 <li>Type the new BPM. Set the counts per measure there too if the meter changes.</li>
 </ol>
 <p>To match by ear, open <strong>Soundtrack</strong>, stop exactly on a downbeat you know, type its <strong>Measure</strong> and <strong>Count</strong>, and choose <strong>Lands here</strong>. Studio works out the tempo. Check another spot later in the song afterward.</p>
+<h3 id="insert-time">Add or take out measures</h3>
+<p>Use this when the arrangement changes: a longer pause, a repeat that was cut, or an introduction. Everything after that point moves together, and the recording can be cut to match.</p>
+<figure>
+<img src="manual/insert-time.webp" alt="The Insert or remove time window with four measures marked for removal, the show before and after, and a list of what happens">
+<figcaption><ol class="key">
+<li><strong>Insert time</strong> or <strong>Remove time.</strong></li>
+<li><strong>Where.</strong> The part goes up to the start of the second measure, so 9 to 13 is four measures.</li>
+<li><strong>Now</strong> and <strong>After.</strong> The striped part is what goes away, or what is new.</li>
+<li><strong>Recording.</strong> Cut or paused in the same place, or left as it is.</li>
+<li><strong>Check these.</strong> Markers, cues and formations that somebody should look at.</li>
+</ol></figcaption>
+</figure>
+<ol>
+<li>Right-click the timeline where the change is and choose <strong>Insert time here</strong> or <strong>Remove time from here</strong>. To cut a whole section, right-click its marker and choose <strong>Remove this section</strong>.</li>
+<li>Set the measures. Read <strong>Check these</strong> and <strong>What happens</strong>.</li>
+<li>Press the blue button, such as <strong>Remove 16 counts</strong>. Then play across the join. One <kbd>Ctrl Z</kbd> puts everything back.</li>
+</ol>
+<ul>
+<li><strong>Lights.</strong> A clip that plays across new time gets longer, or stops and goes on afterward. You choose. Clips inside a removed part are deleted.</li>
+<li><strong>Formations.</strong> People wait in their set during new time. Every move keeps its counts while there is room. When a set is removed, people go straight to the next one, so check the distance.</li>
+<li><strong>Music.</strong> Studio cuts what it plays, never your music file. New time is silent. When your band has a real recording of the new version, choose <strong>Replace</strong> in Soundtrack.</li>
+<li><strong>Locked tracks.</strong> Studio asks you to unlock them first, because everything has to move together.</li>
+</ul>
 <h3 id="hits">Mark the moments that must be right</h3>
 <p>In <strong>Soundtrack</strong>, play the music and choose <strong>Mark a hit here</strong> on each big hit.</p>
 <ul>
@@ -543,7 +566,7 @@ figure img{max-height:120mm;width:auto;max-width:100%}kbd,code{background:#eee;c
 <h3 id="show-player">Show someone who does not have Studio</h3>
 <p>To let them watch it, <a href="#video">make a video</a>. To let them look around, give them <code>player.html</code> from the Studio download and your rehearsal ZIP or <code>.lum</code> file. It opens in a web browser, works without internet and can loop a section or play it slower. It cannot change the show.</p>
 <h3 id="version-warning">Older versions of Studio</h3>
-<p>A show with custom effects, layers, plans or light positions will not open in an earlier Studio. Update the other computer instead. Older projects open in this version. Save them under a new name and keep the original.</p>
+<p>A show with custom effects, layers, plans, light positions or a cut recording will not open in an earlier Studio. Update the other computer instead. Older projects open in this version. Save them under a new name and keep the original.</p>
 </section>
 
 <section id="receivers">
@@ -671,6 +694,8 @@ figure img{max-height:120mm;width:auto;max-width:100%}kbd,code{background:#eee;c
 <p>For a prop with parts, <strong>Part timing</strong> in the Inspector lets one part move on while the others continue.</p>
 <h3 id="job-tempo">Correct the tempo after the show is built</h3>
 <p>Change it in <strong>Show settings</strong>. Clips and formations stay on their counts, so they move with it. Marked hits stay at their time. Studio shows you the effect first if you have marked any.</p>
+<h3 id="job-cut">Follow a cut in the music</h3>
+<p>Right-click the marker of the section that is gone and choose <strong>Remove this section</strong>. See <a href="#insert-time">Add or take out measures</a>.</p>
 <h3 id="job-spare">Swap in a spare prop</h3>
 <ol>
 <li>Set the spare to the same number as the broken one. See <a href="#prop-number">Set the prop number</a>.</li>
