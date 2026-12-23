@@ -19,7 +19,7 @@ import { useAudio } from './audio';
 import { loadMyEffects, useMyEffects } from './myEffects';
 import { compiled, toast, useEditor } from './store';
 
-/** What an outside AI app may read and suggest right now. Nothing here is saved, so every start of Studio begins off. */
+/** What an outside AI app may read and suggest right now. Access is never saved, so every start of Studio begins off. */
 interface AccessState {
   phase: 'off' | 'waiting' | 'asking' | 'connected';
   app: { connection: number; name: string; version: string } | null;
@@ -29,9 +29,19 @@ interface AccessState {
   last: string;
 }
 const closed = { phase: 'off', app: null, reads: 0, last: '' } as const;
-/** Choices cover one connection to one show. They never carry over to the next. */
-const unshared = (): Sharing => ({ names: false, positions: false, drafts: false, playback: false });
-export const useAccess = create<AccessState>(() => ({ ...closed, sharing: unshared() }));
+const saved = 'PicoLume.ai.share';
+/** Everything is on until somebody turns it off. What they turned off stays off, in this and every later show. */
+export function sharingChoices(): Sharing {
+  let kept: Partial<Record<keyof Sharing, unknown>> | null = null;
+  try {
+    kept = JSON.parse(localStorage.getItem(saved) ?? '{}');
+  } catch {
+    // Nothing was kept.
+  }
+  const on = (kind: keyof Sharing) => kept?.[kind] !== false;
+  return { names: on('names'), positions: on('positions'), drafts: on('drafts'), playback: on('playback') };
+}
+export const useAccess = create<AccessState>(() => ({ ...closed, sharing: sharingChoices() }));
 const get = useAccess.getState;
 const set = useAccess.setState;
 
@@ -83,7 +93,7 @@ export function closeAccess(why?: string) {
   if (get().phase === 'off') return;
   grant = null;
   clearDrafts();
-  set({ ...closed, sharing: unshared() });
+  set(closed);
   void api?.stop().catch(() => {});
   if (why) toast(why);
 }
@@ -106,12 +116,15 @@ export async function decideAccess(yes: boolean) {
   }
 }
 let declined = 0;
-export const share = (change: Partial<Sharing>) =>
-  set((s) => {
-    const sharing = { ...s.sharing, ...change };
-    // A preview only ever plays a suggestion.
-    return { sharing: { ...sharing, playback: sharing.playback && sharing.drafts } };
-  });
+export function share(change: Partial<Sharing>) {
+  const sharing = { ...get().sharing, ...change };
+  set({ sharing });
+  try {
+    localStorage.setItem(saved, JSON.stringify(sharing));
+  } catch {
+    // The choice still holds until Studio closes.
+  }
+}
 
 function answer(tool: string, args: string) {
   const s = useEditor.getState();
@@ -205,10 +218,7 @@ export function startAccessWatch(access: Access | undefined, show: typeof bring)
         return closeAccess();
       }
       if (get().app?.connection !== connection) return;
-      if (get().phase === 'connected') {
-        toast(get().app!.name + ' disconnected');
-        set({ sharing: unshared() });
-      }
+      if (get().phase === 'connected') toast(get().app!.name + ' disconnected');
       if (useDrafts.getState().waiting) toast('Its draft is still waiting for you');
       forgetRecords();
       set({ phase: 'waiting', app: null, reads: 0, last: '' });
@@ -225,7 +235,6 @@ export function startAccessWatch(access: Access | undefined, show: typeof bring)
       }
       clearDrafts();
       if (grant) closeAccess('Another show opened. AI apps can no longer read it.');
-      else set({ sharing: unshared() });
     }),
   ];
   return () => {

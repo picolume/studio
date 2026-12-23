@@ -147,6 +147,28 @@ it('shows only what this build can do', async () => {
   expect(button('Chat in Studio')).toBeUndefined();
 });
 
+it('starts with every choice on and keeps what somebody turns off', async () => {
+  render();
+  act(() => dialog('access'));
+  await act(async () => {});
+  const boxes = () => [...document.querySelectorAll<HTMLInputElement>('.accessChoice input')];
+  const on = () => boxes().map((b) => b.checked);
+  expect(on()).toEqual([true, true, true, true]);
+  expect(document.body.textContent).toContain('including people’s names');
+  act(() => boxes()[0]!.click());
+  expect(document.body.textContent).not.toContain('including people’s names');
+  // Previews play a suggestion, so they wait for suggestions to come back.
+  act(() => boxes()[2]!.click());
+  expect(on()).toEqual([false, true, false, false]);
+  expect(boxes()[3]!.disabled).toBe(true);
+  act(() => boxes()[2]!.click());
+  expect(on()).toEqual([false, true, true, true]);
+  await click('Turn on');
+  await click('Turn off');
+  expect(on()).toEqual([false, true, true, true]);
+  act(() => boxes()[0]!.click());
+});
+
 it('gives each app its own setup', async () => {
   render();
   act(() => dialog('access'));

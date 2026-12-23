@@ -1,64 +1,164 @@
 .connectApp {
   display: grid;
   gap: 16px;
-  justify-items: start;
 }
-.connectApp :is(p, h3, h4) {
+.connectApp :is(p, h3, h4, dl, dd) {
   margin: 0;
 }
-.connectApp section,
-.accessAsk {
+.connectApp small,
+.connectApp .accessNote {
+  color: var(--fg-3);
+  font-size: 12px;
+}
+.connectApp section > h4:first-child {
+  margin: 0;
+}
+.connectApp section {
   display: grid;
   gap: 10px;
   padding: 0;
   border: 0;
 }
-.accessAsk h3 {
+.accessStatus {
+  display: grid;
+  gap: 10px;
+}
+.accessStatus:empty {
+  display: none;
+}
+.accessCard {
+  min-width: 0;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--lane);
+}
+div.accessCard:not(.between) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.accessCard h3 {
   overflow-wrap: anywhere;
+}
+.accessCard.waiting {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.accessCard.asking {
+  border-color: color-mix(in srgb, var(--warn) 55%, var(--line));
+}
+.accessCard.connected {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+}
+.accessCard p {
+  color: var(--fg-2);
+}
+.connectApp summary {
+  cursor: pointer;
+}
+.accessSetup summary small {
+  margin-left: 8px;
+}
+.connectApp .accessSetup > * + * {
+  margin-top: 11px;
+}
+.copyBox {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.copyBox pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--base);
+  font-size: 12px;
+  line-height: 1.5;
+  user-select: text;
+}
+.copyBox button {
+  flex: none;
+}
+.accessChoices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 .connectApp label.accessChoice {
   display: flex;
-  flex-direction: row;
   align-items: flex-start;
   gap: 10px;
   margin: 0;
-}
-.accessChoice input {
-  width: auto;
-  margin: 3px 0 0;
-}
-.accessChoice :is(b, small) {
-  display: block;
-}
-.accessChoice small {
-  color: var(--fg-3);
-  font-size: 12px;
-}
-.accessSetup {
-  width: 100%;
-  min-width: 0;
-}
-.accessSetup summary {
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--lane);
   cursor: pointer;
 }
-.connectApp .accessSetup > * + * {
-  margin-top: 10px;
+.accessChoice:has(input:checked) {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--accent-soft);
 }
-.accessSetup pre {
-  margin-bottom: 0;
-  padding: 12px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+.accessChoice:has(input:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+.accessChoice input {
+  flex: none;
+  width: auto;
+  margin: 2px 0 0;
+}
+.accessChoice b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg);
+  font-size: 13px;
+}
+.accessChoice b svg {
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+.accessChoice small {
+  display: block;
+  margin-top: 3px;
+}
+.accessMore summary {
+  color: var(--fg-2);
+}
+.accessMore dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 14px;
+  margin-top: 11px;
   font-size: 12px;
-  user-select: text;
+  line-height: 1.5;
+}
+.accessMore dt {
+  color: var(--fg);
+  font-weight: 600;
+}
+.accessMore dd {
+  color: var(--fg-2);
+}
+@media (max-width: 480px) {
+  .accessChoices {
+    grid-template-columns: 1fr;
+  }
 }
 /* Turning access on or off stays in reach however far somebody has read. */
 .accessActions {
   position: sticky;
   bottom: -24px;
-  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding: 12px 0;
   background: var(--panel);
 }
@@ -73,9 +173,6 @@
   .accessChip span {
     display: none;
   }
-}
-.accessChoice:has(input:disabled) {
-  opacity: 0.55;
 }
 .appDraft {
   display: grid;

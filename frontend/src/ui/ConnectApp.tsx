@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, MapPin, PenLine, Play, Users, type LucideIcon } from 'lucide-react';
 import type { Sharing } from '../core/access';
 import { getBackend } from '../platform/backend';
 import { closeAccess, decideAccess, openAccess, share, useAccess } from '../state/access';
@@ -13,11 +13,13 @@ function Choice({
   kind,
   title,
   about,
+  icon: Icon,
   disabled,
 }: {
   kind: keyof Sharing;
   title: string;
   about: string;
+  icon: LucideIcon;
   disabled?: boolean;
 }) {
   const on = useAccess((s) => s.sharing[kind]);
@@ -25,12 +27,15 @@ function Choice({
     <label className="accessChoice">
       <input
         type="checkbox"
-        checked={on}
+        checked={on && !disabled}
         disabled={disabled}
         onChange={(e) => share({ [kind]: e.target.checked })}
       />
       <span>
-        <b>{title}</b>
+        <b>
+          <Icon />
+          {title}
+        </b>
         <small>{about}</small>
       </span>
     </label>
@@ -48,7 +53,24 @@ export function setupText(app: AIApp, [program = '', ...args]: string[]) {
   return [add, 'picolume-studio', '--', '"' + program + '"', ...args].join(' ');
 }
 
-function Setup() {
+const copy = (text: string) =>
+  void navigator.clipboard.writeText(text).then(
+    () => toast('Copied'),
+    () => toast('Select the text and copy it.', 'error'),
+  );
+function CopyBox({ text }: { text: string }) {
+  return (
+    <div className="copyBox">
+      <pre title={text}>{text}</pre>
+      <button className="soft" onClick={() => copy(text)}>
+        <Copy />
+        Copy
+      </button>
+    </div>
+  );
+}
+
+function Setup({ open }: { open: boolean }) {
   const [command, setCommand] = useState<string[]>([]);
   const [app, pick] = useState<AIApp>('Claude Code');
   const [first] = useState(() => !usedApp());
@@ -59,10 +81,13 @@ function Setup() {
       .catch(() => {});
   }, []);
   if (!command.length) return null;
-  const text = setupText(app, command);
+  const other = app === 'Another app';
   return (
-    <details className="accessSetup" open={first}>
-      <summary>First time? Add Studio to your AI app</summary>
+    <details className="accessCard accessSetup" open={first && open}>
+      <summary>
+        <b>Add Studio to your AI app</b>
+        <small>Once per app</small>
+      </summary>
       <div className="seg" role="group" aria-label="Your AI app">
         {apps.map((name) => (
           <button
@@ -75,31 +100,17 @@ function Setup() {
           </button>
         ))}
       </div>
+      <CopyBox text={setupText(app, command)} />
       <p>
-        {app === 'Another app'
-          ? 'The app must support local MCP servers. Add this to its MCP settings.'
-          : 'Open PowerShell from the Start menu, paste this line and press Enter.'}
-      </p>
-      <pre>{text}</pre>
-      <button
-        className="soft"
-        onClick={() =>
-          void navigator.clipboard.writeText(text).then(
-            () => toast('Copied'),
-            () => toast('Select the text and copy it.', 'error'),
-          )
-        }
-      >
-        <Copy />
-        Copy
-      </button>
-      <p>
-        Then restart {app === 'Another app' ? 'the app' : app}. You only do this once, unless you move Studio to
-        another folder.
+        {other
+          ? 'Add this to the app’s MCP settings, then restart the app.'
+          : `Paste this into PowerShell, press Enter, then restart ${app}.`}
       </p>
     </details>
   );
 }
+
+const ask = 'Tell me about my show in PicoLume Studio.';
 
 export function ConnectApp() {
   const { phase, app, reads, last, sharing } = useAccess();
@@ -114,101 +125,100 @@ export function ConnectApp() {
   return (
     <div className="connectApp">
       <AIWays now="app" />
-      <div aria-live="polite" ref={status}>
-        {phase === 'off' ? (
-          <p>
-            The app can answer questions about the open show, including unsaved edits. If you choose, it can also
-            suggest changes for you to review. It cannot change, save or export anything, or reach receivers.
-          </p>
-        ) : phase === 'waiting' ? (
-          <p>
-            <b>Waiting for an app.</b> Ask your AI app something like “Use PicoLume Studio to tell me about the
-            open show.” Then come back here and choose <b>Allow</b>.
-          </p>
+      <div className="accessStatus" aria-live="polite" ref={status}>
+        {phase === 'waiting' ? (
+          <div className="accessCard waiting">
+            <h3>Waiting for your AI app</h3>
+            <p>Ask it something like this. Studio then asks you to allow it.</p>
+            <CopyBox text={ask} />
+          </div>
         ) : phase === 'asking' ? (
-          <div className="accessAsk">
+          <div className="accessCard asking">
             <h3>
               Let “{app!.name}” read this show{sharing.drafts ? ' and suggest changes' : ''}?
             </h3>
+            <p>The app chose that name itself. Allow it only if you just asked it about “{name || 'Untitled'}”.</p>
+          </div>
+        ) : phase === 'connected' ? (
+          <div className="accessCard connected">
+            <h3>“{app!.name}” is connected</h3>
             <p>
-              The app chose that name itself. Allow it only if you just asked it about “{name || 'Untitled'}”. It
-              keeps access until you disconnect it, open another show or close Studio. A new show that it suggests
-              and you open stays connected.
+              {reads
+                ? `It has read this show ${reads} ${reads === 1 ? 'time' : 'times'}. Last was ${last}.`
+                : 'It has not read this show yet.'}
             </p>
           </div>
-        ) : (
-          <p>
-            <b>
-              “{app!.name}” can read this show{sharing.drafts ? ' and suggest changes' : ''}.
-            </b>{' '}
-            {reads
-              ? `It has read ${reads} ${reads === 1 ? 'time' : 'times'}. Last was ${last}.`
-              : 'It has not read yet.'}
-          </p>
-        )}
+        ) : null}
         {draft && (
-          <p>
-            A change from “{draft.app}” is waiting for you.{' '}
+          <div className="accessCard asking between">
+            <b>“{draft.app}” suggested a change</b>
             <button className="soft" onClick={() => dialog('appDraft')}>
               Review draft
             </button>
-          </p>
+          </div>
         )}
       </div>
-      {(phase === 'off' || phase === 'waiting') && <Setup />}
+      {(phase === 'off' || phase === 'waiting') && <Setup open={phase === 'off'} />}
       <section>
-        <h4>What it can read</h4>
-        <p>
-          Lengths, cue times, effects and colors, who is in which group by number, prop IDs, how props are made,
-          how loud the music is and the show check. Also the settings of effects in My effects, so it can reuse
-          them. It can look at pictures of props and of the show, which follow the choices below.
-        </p>
-        <Choice
-          kind="names"
-          title="Names"
-          about="The show, performers, sections, groups, tracks, props, marks, phrases and saved effects."
-        />
-        <Choice kind="positions" title="Positions" about="Where each performer stands and how far they move." />
-        <p>
-          Never shared: notes and field notes, the recording, file locations, other projects and AI keys. Your AI
-          app may send what it reads to its own provider{sharing.names ? ', including people’s names' : ''}.
+        <h4>What your AI app can use</h4>
+        <div className="accessChoices">
+          <Choice kind="names" icon={Users} title="Names" about="People, props and groups" />
+          <Choice kind="positions" icon={MapPin} title="Positions" about="Where people stand and move" />
+          <Choice kind="drafts" icon={PenLine} title="Suggest changes" about="You approve every one" />
+          <Choice
+            kind="playback"
+            icon={Play}
+            title="Play previews"
+            about="Plays its draft here, with sound"
+            disabled={!sharing.drafts}
+          />
+        </div>
+        <p className="accessNote">
+          Your AI app may send what it reads to its provider{sharing.names ? ', including people’s names' : ''}.
         </p>
       </section>
-      <section>
-        <h4>What it can suggest</h4>
-        <Choice
-          kind="drafts"
-          title="Suggest changes"
-          about="Props, lighting, people, drill, music marks and whole new shows. You see each change before anything happens, and only you can apply it. One Undo takes back a change to this show."
-        />
-        <Choice
-          kind="playback"
-          title="Play previews"
-          about="It can play its waiting draft on this screen, with sound."
-          disabled={!sharing.drafts}
-        />
-      </section>
+      <details className="accessMore">
+        <summary>What is shared?</summary>
+        <dl>
+          <dt>Always</dt>
+          <dd>
+            Timing, lighting, group members by number, prop IDs and designs, music loudness, the show check, the
+            settings of effects in My effects, and pictures that follow your choices above.
+          </dd>
+          <dt>Never</dt>
+          <dd>Notes, the recording, file locations, other projects and AI keys.</dd>
+          <dt>Only you</dt>
+          <dd>Apply changes, save, export and send shows to props.</dd>
+          <dt>Until</dt>
+          <dd>
+            You disconnect, open another show or close Studio. A new show that the app suggests stays connected.
+          </dd>
+        </dl>
+      </details>
       <div className="accessActions">
         {phase === 'off' ? (
-          <button
-            className="primary"
-            onClick={() => {
-              usedAI('app');
-              void openAccess();
-            }}
-          >
-            Turn on
-          </button>
+          <>
+            <button
+              className="primary"
+              onClick={() => {
+                usedAI('app');
+                void openAccess();
+              }}
+            >
+              Turn on
+            </button>
+            <small>Studio asks you before an app gets in.</small>
+          </>
         ) : phase === 'asking' ? (
-          <div className="inline">
+          <>
             <button className="primary" onClick={() => void decideAccess(true)}>
               <Check />
               Allow
             </button>
             <button onClick={() => void decideAccess(false)}>Do not allow</button>
-          </div>
+          </>
         ) : (
-          <button className="soft" onClick={() => closeAccess()}>
+          <button key="off" className="soft" onClick={() => closeAccess()}>
             {phase === 'connected' ? 'Disconnect' : 'Turn off'}
           </button>
         )}

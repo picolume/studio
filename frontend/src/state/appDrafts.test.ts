@@ -74,6 +74,7 @@ describe('suggestions from an AI app', () => {
     vi.clearAllMocks();
     show.mockReturnValue(true);
     loadDocument(openingShow(), null, 'sample');
+    share({ names: false, positions: false, drafts: false, playback: false });
     stop = startAccessWatch(api, show);
   });
   afterEach(() => {
@@ -81,7 +82,7 @@ describe('suggestions from an AI app', () => {
     vi.useRealTimers();
   });
 
-  it('needs its own permission, which ends with the connection', async () => {
+  it('needs its own permission', async () => {
     await connect(false);
     expect(propose().error).toMatchObject({
       code: 'not_allowed',
@@ -93,12 +94,12 @@ describe('suggestions from an AI app', () => {
     share({ playback: true });
     expect(use('studio_preview', { draft }).playing).toBe(true);
     share({ drafts: false });
-    expect(useAccess.getState().sharing.playback).toBe(false);
+    expect(use('studio_preview', { draft }).error.code).toBe('not_allowed');
     expect(propose('two').error.code).toBe('not_allowed');
     // Somebody can still decide about the one that was already waiting.
     expect(status(draft)).toBe('pending');
     gone({ connection });
-    expect(useAccess.getState().sharing).toMatchObject({ drafts: false, playback: false });
+    expect(useAccess.getState().sharing.drafts).toBe(false);
   });
 
   it('changes nothing until a person applies it, then is one undo', async () => {

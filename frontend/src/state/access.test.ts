@@ -1,7 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { afterglow, openingShow } from '../core/studio';
 import type { Access } from '../platform/backend';
-import { closeAccess, decideAccess, openAccess, share, startAccessWatch, useAccess } from './access';
+import {
+  closeAccess,
+  decideAccess,
+  openAccess,
+  share,
+  sharingChoices,
+  startAccessWatch,
+  useAccess,
+} from './access';
 import { beginGesture, edit, loadDocument, undo, useEditor } from './store';
 
 type Cb<K extends 'onAsking' | 'onCall' | 'onGone'> = Parameters<Access[K]>[0];
@@ -111,35 +119,40 @@ describe('permission for an AI app', () => {
     expect(useAccess.getState().phase).toBe('off');
   });
 
-  it('forgets the sharing choices when the access they were made for ends', async () => {
-    const none = { names: false, positions: false, drafts: false, playback: false };
-    const all = { names: true, positions: true, drafts: true, playback: true };
-    const sharing = () => useAccess.getState().sharing;
-    // Chosen before turning on, for this show.
-    share(all);
-    await connect();
-    expect(sharing()).toEqual(all);
-    loadDocument(afterglow(), null, 'sample');
-    expect(sharing()).toEqual(none);
-    await connect();
-    expect(read()!.name).toBeUndefined();
+  it('shares everything until somebody turns it off, and then never turns it back on', async () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+    });
+    try {
+      const all = { names: true, positions: true, drafts: true, playback: true };
+      const chosen = { ...all, names: false };
+      const sharing = () => useAccess.getState().sharing;
+      expect(sharingChoices()).toEqual(all);
+      share(all);
+      await connect();
+      expect(read()!.name).toBeTruthy();
+      share({ names: false });
 
-    share(all);
-    closeAccess();
-    expect(sharing()).toEqual(none);
+      gone({ connection: 1 });
+      expect(sharing()).toEqual(chosen);
+      closeAccess();
+      expect(sharing()).toEqual(chosen);
+      await connect();
+      expect(read()!.name).toBeUndefined();
+      loadDocument(afterglow(), null, 'sample');
+      expect(sharing()).toEqual(chosen);
+      // The next start of Studio.
+      expect(sharingChoices()).toEqual(chosen);
 
-    await connect();
-    share(all);
-    gone({ connection: 1 });
-    expect(sharing()).toEqual(none);
-    closeAccess();
-
-    // Chosen, but never turned on before another show opened.
-    share(all);
-    edit('Rename', (d) => void (d.name = 'Same show'));
-    expect(sharing()).toEqual(all);
-    loadDocument(openingShow(), null, 'sample');
-    expect(sharing()).toEqual(none);
+      for (const broken of ['{', 'null', '[]', '3']) {
+        kept.set('PicoLume.ai.share', broken);
+        expect(sharingChoices()).toEqual(all);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('stays off when Studio cannot listen', async () => {

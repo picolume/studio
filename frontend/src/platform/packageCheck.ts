@@ -2,7 +2,7 @@ import { getBackend } from './backend';
 import { serializeShow, parseShow } from '../core/schema';
 import { useAudio } from '../state/audio';
 import { compiled, edit, loadDocument, undo, useEditor } from '../state/store';
-import { openAccess, share } from '../state/access';
+import { openAccess, share, useAccess } from '../state/access';
 import { rehearsal, projectArchive, rehearsalArchive, type Rehearsal } from '../core/rehearsal';
 import { lightCheck } from '../core/studio';
 import { startCustom } from '../core/customEffect';
@@ -238,6 +238,9 @@ async function checkAccess(probe: Probe) {
     clientInfo: { name: 'Package check' },
   });
   if ((await read('studio_overview')).error?.code !== 'access_off') throw Error('AI access was not off');
+  if (Object.values(useAccess.getState().sharing).includes(false)) throw Error('AI choices did not start on');
+  // Each one is turned on again below, once an app was refused without it.
+  share({ names: false, positions: false, drafts: false, playback: false });
   await openAccess();
   const first = read('studio_overview');
   const button = (name: string) =>
