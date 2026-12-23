@@ -9,7 +9,7 @@ import { customEffectSchema } from './schema';
  * left out start where a new effect starts in the editor.
  */
 const start = startCustom();
-const given = z.record(z.unknown());
+const given = z.record(z.string(), z.unknown());
 export const effectDesign = z
   .object(
     {
@@ -19,7 +19,10 @@ export const effectDesign = z
       motion: given.nullable().default(null),
       brightness: given.default({}),
     },
-    { required_error: 'A custom effect needs its design' },
+    {
+      error: (i) =>
+        i.code === 'invalid_type' && i.input === undefined ? 'A custom effect needs its design' : undefined,
+    },
   )
   .strict()
   .transform(({ name, follows, color, motion, brightness }) => ({

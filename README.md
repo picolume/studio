@@ -4,6 +4,10 @@ Open **PicoLumeStudio.exe** from the extracted package or the local build/bin fo
 
 See **Studio guide** in the project menu for the complete first-show walkthrough. When you open an original Studio file, the import report lists conversion details. Reopen it from the project menu while that document is open.
 
+Closing the window with unsaved changes asks whether to save first. If the window cannot be drawn, Studio shows what happened, makes a recovery copy and offers to restart.
+
+**Project → About Studio** shows the version, the problem log and updates. The log stays in `%AppData%/PicoLumeStudio/Logs` on this computer. Once a day Studio asks GitHub for the list of versions and says when a newer one is available. Turn that off in the same window. Studio never downloads or installs an update by itself.
+
 ## Build a drill
 
 Choose **Formation → + New Drill Set**. Start from the previous set, copy any set, choose a preset or use the current positions. Drag dots in the preview and enter an arrival beat and duration in counts or seconds. Studio flags occupied beats and warns if it will shorten the following move or extend the show. On Windows, **Generate with AI** opens a proposal for this set with your chosen timing.

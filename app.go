@@ -50,6 +50,8 @@ type App struct {
 	launchFile  string
 	current     fileRevision
 	dirty       atomic.Bool
+	closing     closeRequest
+	log         *errorLog
 	// reloadTimeout overrides how long uploads wait for receivers to reload (tests).
 	reloadTimeout time.Duration
 }
@@ -67,7 +69,7 @@ func newAppAt(config string) *App {
 	if config != "" {
 		ledgerPath = filepath.Join(config, "receivers.json")
 	}
-	app := &App{devices: device.NewManager(), ledger: device.OpenLedger(ledgerPath), audio: audiostore.New()}
+	app := &App{devices: device.NewManager(), ledger: device.OpenLedger(ledgerPath), audio: audiostore.New(), log: newErrorLog(config)}
 	if ledgerPath != "" {
 		app.recoveryDir = filepath.Join(filepath.Dir(ledgerPath), "Recovery")
 		app.recentPath = filepath.Join(filepath.Dir(ledgerPath), "recent.json")
@@ -125,16 +127,6 @@ func (a *App) startup(ctx context.Context) {
 
 // SetDirty tracks the editor's last save point for the desktop close guard.
 func (a *App) SetDirty(dirty bool) { a.dirty.Store(dirty) }
-
-func (a *App) beforeClose(ctx context.Context) bool {
-	if !a.dirty.Load() {
-		return false
-	}
-	answer, err := runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
-		Type: runtime.QuestionDialog, Title: "Unsaved changes", Message: "Close PicoLume Studio and discard unsaved changes?", Buttons: []string{"Yes", "No"}, DefaultButton: "No", CancelButton: "No",
-	})
-	return err != nil || answer != "Yes"
-}
 
 // OpenResult is a project read from disk.
 type OpenResult struct {

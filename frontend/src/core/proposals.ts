@@ -135,23 +135,20 @@ const first = z.discriminatedUnion('op', [
 const abilities = new Map([...propAbilities, ...lightAbilities, ...showAbilities].map((a) => [a.op, a]));
 const more = z.discriminatedUnion(
   'op',
-  [...abilities.values()].map((a) => a.input) as unknown as [
-    z.ZodDiscriminatedUnionOption<'op'>,
-    ...z.ZodDiscriminatedUnionOption<'op'>[],
-  ],
+  [...abilities.values()].map((a) => a.input) as [z.ZodObject, ...z.ZodObject[]],
 );
 export const abilityOf = (op: unknown) => (typeof op === 'string' ? abilities.get(op) : undefined);
 /** Every action the planner takes, apart from newShow. */
-export const plannedOps = [...first.optionsMap.keys(), ...abilities.keys()] as string[];
+export const plannedOps = [...first.options.map((o) => o.shape.op.value), ...abilities.keys()] as string[];
 const isMore = (v: unknown): boolean => has(v, 'op') && abilities.has((v as { op: string }).op);
 const action = oneOf((v): z.ZodTypeAny => {
   if (isMore(v)) return more;
   if (has(v, 'op') && !plannedOps.includes((v as { op: string }).op))
     return z.never({
-      invalid_type_error: 'Studio has no action called “' + String((v as { op: unknown }).op).slice(0, 40) + '”',
+      error: 'Studio has no action called “' + String((v as { op: unknown }).op).slice(0, 40) + '”',
     });
   return first;
-}) as z.ZodType<z.output<typeof first>, z.ZodTypeDef, unknown>;
+}) as z.ZodType<z.output<typeof first>, unknown>;
 
 export const MAX_PROPOSAL_ACTIONS = 96;
 export type ProposalAction = z.input<typeof first>;

@@ -36,10 +36,12 @@ func main() {
 		return
 	}
 	app := NewApp()
+	app.log.catchCrashes()
 	if len(os.Args) == 2 {
 		app.launchFile = os.Args[1]
 	}
 	if err := wails.Run(studioOptions(app)); err != nil {
+		app.log.write("Studio could not start: " + err.Error())
 		log.Fatal(err)
 	}
 }
@@ -53,6 +55,7 @@ func studioOptions(app *App) *options.App {
 		MinHeight:        windowMinHeight,
 		AssetServer:      &assetserver.Options{Assets: assets, Middleware: app.audio.Middleware},
 		BackgroundColour: &options.RGBA{R: 18, G: 23, B: 32, A: 1},
+		Logger:           app.log,
 		OnBeforeClose:    app.beforeClose,
 		OnStartup:        app.startup,
 		Bind:             []any{app},

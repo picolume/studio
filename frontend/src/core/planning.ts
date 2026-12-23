@@ -56,9 +56,9 @@ export function oneOf<T extends z.ZodTypeAny>(choose: (value: unknown) => T) {
   return z.unknown().transform((value, ctx): z.output<T> => {
     const r = choose(value).safeParse(value);
     if (r.success) return r.data as z.output<T>;
-    r.error.issues.forEach((issue) => ctx.addIssue(issue));
+    r.error.issues.forEach((issue) => ctx.addIssue(issue as z.core.$ZodRawIssue));
     return z.NEVER;
-  }) as z.ZodType<z.output<T>, z.ZodTypeDef, z.input<T>>;
+  }) as z.ZodType<z.output<T>, z.input<T>>;
 }
 export const part = z.object({ name: label.max(32), leds: z.number().int().min(1).max(4096) });
 export const length = beat.min(0.125);
@@ -256,7 +256,7 @@ export interface Draft {
 }
 export interface Ability {
   op: string;
-  input: z.AnyZodObject;
+  input: z.ZodObject;
   /** The fields that point at something in the show, or a list of them. A dot reaches into a list of objects. */
   refs: Record<string, Kind>;
   /** What the name field names. */

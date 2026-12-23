@@ -11,6 +11,7 @@ import { getBackend } from '../platform/backend';
 import { clickAhead, resetClicks, startClock, useAudio, type Clock } from './audio';
 import { hitBeats, mapIsEmpty } from '../core/music';
 import { changeTiming } from './timing';
+import { keepProblem } from './problems';
 import {
   compiled,
   edit,
@@ -256,6 +257,7 @@ export function redo() {
 
 // ---------- files ----------
 function reportError(action: string, e: unknown) {
+  keepProblem(action + ' failed', e);
   toast(`${action} failed. ${e instanceof Error ? e.message : String(e)}`, 'error');
 }
 

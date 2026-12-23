@@ -38,8 +38,8 @@ const legacySchema = z.object({
           }),
         )
         .catch([]),
-      patch: z.record(z.string()).catch({}),
-      fieldLayout: z.record(z.object({ x: z.number().finite(), y: z.number().finite() })).catch({}),
+      patch: z.record(z.string(), z.string()).catch({}),
+      fieldLayout: z.record(z.string(), z.object({ x: z.number().finite(), y: z.number().finite() })).catch({}),
     })
     .catch({ profiles: [], patch: {}, fieldLayout: {} }),
   propGroups: z
@@ -60,7 +60,7 @@ const legacySchema = z.object({
               startTime: num,
               duration: num,
               bufferId: z.string().optional(),
-              props: z.record(z.unknown()).catch({}),
+              props: z.record(z.string(), z.unknown()).catch({}),
             }),
           )
           .default([]),

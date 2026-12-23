@@ -25,6 +25,7 @@ import { openRoster } from './RosterEditor';
 import { dialog, mode, useSpace, select, get, beat, newMark, seek, time, space } from './session';
 import { Btn, Num } from './kit';
 import { MusicMap } from './MusicMap';
+import { About } from './About';
 import { changeTiming } from '../state/timing';
 
 const AssistantDialog = lazy(() => import('./Assistant').then((m) => ({ default: m.AssistantDialog })));
@@ -635,6 +636,7 @@ const titles = {
   discard: 'Unsaved changes',
   export: 'Export show',
   shortcuts: 'Keyboard shortcuts',
+  about: 'About Studio',
 };
 export function Dialogs() {
   const notes = useEditor((s) => s.importNotes);
@@ -723,6 +725,8 @@ export function Dialogs() {
               style={{ display: 'block', border: 0, width: '100%', height: 'calc(90vh - 70px)' }}
               src="./manual.html"
             />
+          ) : d === 'about' ? (
+            <About />
           ) : d === 'recovery' ? (
             <Recovery />
           ) : d === 'project' ? (

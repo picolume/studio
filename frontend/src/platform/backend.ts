@@ -65,7 +65,24 @@ export interface EffectStore {
   /** The saved path, or null when cancelled. */
   save(name: string, json: string): Promise<string | null>;
 }
+/** What only the desktop window can do. */
+export interface Host {
+  /** Somebody closed the window with unsaved changes. */
+  onClosing(cb: () => void): () => void;
+  /** The question is on screen. Without this, Windows asks after a few seconds. */
+  closeAsked(): Promise<void>;
+  /** Closes the window without asking again. */
+  close(): Promise<void>;
+  /** Adds to the log file on this computer. */
+  logError(message: string): Promise<void>;
+  /** The recent part of that log. */
+  errorReport(): Promise<string>;
+  /** The versions that can be downloaded, in any order. */
+  versions(): Promise<string[]>;
+  openDownloads(): Promise<void>;
+}
 export interface Backend {
+  readonly host?: Host;
   readonly effects: EffectStore;
   readonly access?: Access;
   readonly assistant?: Assistant;
@@ -159,6 +176,12 @@ interface WailsApp extends Assistant {
   AccessAllow(connection: number, yes: boolean): Promise<void>;
   AccessReply(call: number, result: string, failure: string): Promise<void>;
   AccessCommand(): Promise<string[]>;
+  CloseAsked(): Promise<void>;
+  CloseNow(): Promise<void>;
+  LogError(message: string): Promise<void>;
+  ErrorReport(): Promise<string>;
+  PublishedVersions(): Promise<string[]>;
+  OpenDownloads(): Promise<void>;
 }
 
 interface WailsRuntime {
@@ -194,6 +217,15 @@ const listen =
 
 const desktop = (app: WailsApp): Backend => ({
   kind: 'desktop',
+  host: {
+    onClosing: listen('app:closing'),
+    closeAsked: () => call(app.CloseAsked()),
+    close: () => call(app.CloseNow()),
+    logError: (message) => call(app.LogError(message)),
+    errorReport: () => call(app.ErrorReport()),
+    versions: () => call(app.PublishedVersions()),
+    openDownloads: () => call(app.OpenDownloads()),
+  },
   access:
     typeof app.AccessStart === 'function'
       ? {

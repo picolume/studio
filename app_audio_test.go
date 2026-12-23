@@ -60,7 +60,7 @@ func TestImportedMixKeepsEveryReferencedRecording(t *testing.T) {
 }
 
 func TestBundledScoreRoundTrip(t *testing.T) {
-	app := NewApp()
+	app := newAppAt(t.TempDir())
 	for name, seconds := range map[string]int{"Afterglow": 48, "FieldLights": 32} {
 		t.Run(name, func(t *testing.T) {
 			p := filepath.Join(t.TempDir(), name+".lum")

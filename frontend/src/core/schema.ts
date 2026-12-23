@@ -544,7 +544,7 @@ export const showSchema = z
           effect: z.string().min(1),
           start: beat,
           length: z.number().finite().positive(),
-          params: z.record(z.union([z.string(), z.number(), z.boolean()])),
+          params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
           segments: segments.optional(),
           keys: animationKeys.optional(),
           custom: customEffectSchema.optional(),
@@ -624,12 +624,12 @@ export const showSchema = z
     }
   });
 
-const looseSection = z.object({ id: z.undefined() }).passthrough();
+const looseSection = z.object({ id: z.undefined().optional() }).passthrough();
 /** Plans drawn before milestone 2C have no strips and no lasting section names. */
 function installable(plan: unknown) {
   const old = z
     .object({
-      installation: z.undefined(),
+      installation: z.undefined().optional(),
       drawing: z
         .object({
           pieces: z.array(
@@ -660,7 +660,7 @@ function installable(plan: unknown) {
 }
 /** Plans saved before milestone 2D have no named selections. */
 function selectable(plan: unknown) {
-  const old = z.object({ selections: z.undefined() }).passthrough().safeParse(plan);
+  const old = z.object({ selections: z.undefined().optional() }).passthrough().safeParse(plan);
   return old.success ? { ...old.data, selections: [] } : plan;
 }
 /** Development builds of format 3 kept a plan's canvas points. Later ones measure the drawing. */
@@ -670,7 +670,7 @@ function measurePlans(data: { plans?: unknown }) {
     ...data,
     plans: data.plans.map((plan: unknown) => {
       const old = z
-        .object({ points: z.array(routePoint.strict()).max(128), drawing: z.undefined() })
+        .object({ points: z.array(routePoint.strict()).max(128), drawing: z.undefined().optional() })
         .passthrough()
         .safeParse(plan);
       if (!old.success) return selectable(installable(plan));
@@ -708,7 +708,8 @@ export function parseShow(json: string): Show {
     if (
       r.error.issues.some(
         (i) =>
-          (i.code === 'unrecognized_keys' || i.code === 'invalid_union_discriminator') && i.path[0] === 'plans',
+          (i.code === 'unrecognized_keys' || (i.code === 'invalid_union' && 'discriminator' in i)) &&
+          i.path[0] === 'plans',
       )
     )
       throw new Error('This show has prop plan details from a newer Studio. Update Studio to open it.');

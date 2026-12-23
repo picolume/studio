@@ -76,17 +76,16 @@ it('has a decision about AI for everything a person can edit', () => {
 
 type Any = any;
 function inner(s: Any): Any {
-  const { typeName, innerType, schema } = s._def;
-  if (['ZodOptional', 'ZodNullable', 'ZodDefault'].includes(typeName)) return inner(innerType);
-  return typeName === 'ZodEffects' ? inner(schema) : s;
+  const { type, innerType, in: from } = s.def;
+  if (['optional', 'nullable', 'default'].includes(type)) return inner(innerType);
+  return type === 'pipe' ? inner(from) : s;
 }
 function paths(s: Any, at: string[], depth: number, out: Set<string>) {
-  const { typeName, type, options } = inner(s)._def;
-  if (typeName === 'ZodArray') paths(type, at, depth, out);
-  else if (typeName === 'ZodObject' && at.length < depth)
+  const { type, element, options } = inner(s).def;
+  if (type === 'array') paths(element, at, depth, out);
+  else if (type === 'object' && at.length < depth)
     for (const [k, v] of Object.entries(inner(s).shape)) paths(v, [...at, k], depth, out);
-  else if (/Union/.test(typeName) && at.length < depth)
-    for (const o of [...options.values()]) paths(o, at, depth, out);
+  else if (type === 'union' && at.length < depth) for (const o of options) paths(o, at, depth, out);
   else out.add(at.join('.'));
   return out;
 }

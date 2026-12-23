@@ -33,10 +33,12 @@ import {
   Handshake,
   Cable,
   Sparkles,
+  Info,
 } from 'lucide-react';
 import '@fontsource/jetbrains-mono/latin-400.css';
 import './ui/utility.css';
 import './ui/studio.css';
+import './ui/host.css';
 import { addPicked } from './ui/effectShelf';
 import { loadMyEffects } from './state/myEffects';
 import { compiled, toast, useEditor } from './state/store';
@@ -77,6 +79,10 @@ import {
 import { RosterEditor, openRoster } from './ui/RosterEditor';
 import { DrillImport, openDrillImport } from './ui/DrillImport';
 import { PropsPanel } from './ui/PropsPanel';
+import { CloseGuard } from './ui/CloseGuard';
+import { CrashScreen, takeRestart } from './ui/CrashScreen';
+import { watchProblems } from './state/problems';
+import { newerVersion, startUpdateCheck, useUpdates } from './state/updates';
 import { tempoMapOf } from './core/tempo';
 import { exportReadiness } from './core/compile';
 
@@ -209,6 +215,10 @@ function Header() {
             <Keyboard />
             Shortcuts<kbd>?</kbd>
           </button>
+          <button onClick={() => dialog('about')}>
+            <Info />
+            About Studio
+          </button>
         </Menu>
       </div>
       <nav>
@@ -274,6 +284,7 @@ function Header() {
 }
 function Footer() {
   const recovery = useRecovery();
+  const newer = useUpdates(newerVersion);
   const show = useEditor((s) => s.committedShow);
   const scan = useDevices((s) => s.scan);
   const r = exportReadiness(compiled(show)),
@@ -303,6 +314,12 @@ function Footer() {
         {r.events} / {r.maxEvents} events
       </button>
       <div className="grow" />
+      {newer && (
+        <button title={'Studio ' + newer + ' is available'} onClick={() => dialog('about')}>
+          <Download />
+          Update available
+        </button>
+      )}
       {recovery.phase !== 'idle' && (
         <button
           className={recovery.phase === 'failed' ? 'warning' : ''}
@@ -513,9 +530,20 @@ function App() {
   );
 }
 async function start() {
+  const { host } = getBackend();
+  watchProblems(host);
+  if (host && !packageProbe) startUpdateCheck(host);
   // Load Explorer's selection before the starter show can receive edits.
   if (!packageProbe && cmd.backendKind === 'desktop' && (await cmd.openProject({ startup: true })))
     dialog('importReport');
-  createRoot(document.getElementById('root')!).render(<App />);
+  if (takeRestart()) dialog('recovery');
+  createRoot(document.getElementById('root')!).render(
+    <>
+      <CrashScreen>
+        <App />
+      </CrashScreen>
+      <CloseGuard host={packageProbe ? undefined : host} />
+    </>,
+  );
 }
 void start();

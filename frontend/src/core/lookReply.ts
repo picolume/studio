@@ -106,7 +106,7 @@ const reply = z
             name: z.string().trim().min(1).max(80),
             note: z.string().trim().max(240).default(''),
             light: light.optional(),
-            custom: z.record(z.unknown()).optional(),
+            custom: z.record(z.string(), z.unknown()).optional(),
           })
           .strict()
           .refine((l) => !l.light !== !l.custom, 'needs either light or custom'),
@@ -130,7 +130,7 @@ export function interpretLooks(text: string): { message: string; looks: DraftLoo
   } catch {
     throw Error('The reply was incomplete. Ask for one look at a time.');
   }
-  const fail = (path: (string | number)[], message: string) =>
+  const fail = (path: PropertyKey[], message: string) =>
     Error('Invalid look at ' + path.join('.') + ' — ' + message);
   const parsed = reply.safeParse(raw);
   if (!parsed.success) throw fail(parsed.error.issues[0]!.path, parsed.error.issues[0]!.message);

@@ -32,6 +32,7 @@ export type Dialog =
   | 'assistant'
   | 'access'
   | 'appDraft'
+  | 'about'
   | null;
 interface Workspace {
   mode: Mode;

@@ -121,7 +121,7 @@ const strokes = z
   .max(32);
 const names = Object.keys(routes) as [keyof typeof routes, ...(keyof typeof routes)[]];
 const route = z.enum(names);
-const shape = oneOf((v): z.ZodType<z.output<typeof route> | z.output<typeof strokes>, z.ZodTypeDef, unknown> =>
+const shape = oneOf((v): z.ZodType<z.output<typeof route> | z.output<typeof strokes>, unknown> =>
   Array.isArray(v) ? strokes : route,
 );
 type Shape = z.output<typeof shape>;
