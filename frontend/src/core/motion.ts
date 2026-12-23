@@ -5,7 +5,7 @@ import type { PlanDrawing, PlanSelection, PlanStroke, RoutePoint } from './model
 /**
  * Previews how light would travel over one prop. A sweep uses where lights are.
  * A path uses the order somebody chose. Neither changes wiring or addresses, and
- * current receivers cannot play a sweep, so nothing here reaches an export.
+ * nothing here is saved or reaches an export.
  */
 export type MotionLight = Pick<Light, 'address' | 'run' | 'dark' | 'distance' | 'point'>;
 

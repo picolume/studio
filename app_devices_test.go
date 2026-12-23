@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -254,6 +255,43 @@ func TestMixedFormatsBlockTheEntireUpload(t *testing.T) {
 				t.Fatal("unexpected reset")
 			}
 		})
+	}
+}
+
+// A show with custom looks goes to updated receivers. One older receiver stops the upload for all.
+func TestLayeredShowNeedsUpdatedReceivers(t *testing.T) {
+	data, err := os.ReadFile("internal/showbin/testdata/looks_wire.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fixture struct{ Show showbin.Show }
+	if err := json.Unmarshal(data, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	for _, updated := range []int{1, 2} {
+		rig := newRig(t, 2)
+		app := testApp(t, rig)
+		for i := range updated {
+			info := fmt.Sprintf("source=device\nfirmware=0.4.0\nprop=%d\nboard=%016X\nformat=5\nformats=5,7\n", i+1, i+1)
+			if err := os.WriteFile(filepath.Join(rig.drives[i], device.InfoFile), []byte(info), 0644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		res, err := app.UploadShow(fixture.Show, app.ScanReceivers().Receivers)
+		if updated == 1 {
+			if err == nil || !strings.Contains(err.Error(), "firmware update") || len(rig.captured) != 0 {
+				t.Fatal("wrote to a receiver that cannot play it", err)
+			}
+			continue
+		}
+		if err != nil || len(rig.captured) != 2 {
+			t.Fatal(res, err)
+		}
+		for _, file := range rig.captured {
+			if file[4] != showbin.LayeredVersion || device.ShowHash(file) != res.Hash {
+				t.Fatal("wrong file")
+			}
+		}
 	}
 }
 

@@ -6,7 +6,7 @@ import { compileShow } from '../../src/core/compile';
 import { CUE_SLOTS } from '../../src/core/model';
 import { productionShow } from '../../src/core/production.fixture';
 import { follow, isLit, lightingEnd, remoteDisplay, scenarios, type Run } from '../../src/core/remote';
-import { here, remoteSketch, receiverSketch } from './host';
+import { here, receiverDir, remoteSketch, receiverSketch } from './host';
 
 const pins = { A: 6, B: 7, C: 8, D: 9, play: 15, stop: 3 } as const;
 
@@ -38,8 +38,11 @@ export function checkRemote(dir: string) {
     ].join('\n'),
   );
   copyFileSync(join(here, 'remote.cpp'), join(dir, 'remote.cpp'));
+  copyFileSync(join(receiverDir, '../picolume_remote/OneButton.h'), join(dir, 'OneButton.h'));
   const exe = join(dir, process.platform === 'win32' ? 'remote.exe' : 'remote');
   execFileSync('g++', ['-std=c++17', '-O2', '-I', dir, join(dir, 'remote.cpp'), '-o', exe], { cwd: dir });
+
+  console.log(execFileSync(exe, ['one-button'], { encoding: 'utf8' }).trim());
 
   const result = compileShow(productionShow({ playable: true }));
   const all = result.wire.cues,

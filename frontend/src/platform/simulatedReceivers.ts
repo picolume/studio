@@ -91,7 +91,7 @@ export function withSimulatedReceivers(base: Backend): Backend {
     async scanReceivers(): Promise<ReceiverScan> {
       observe();
       return {
-        bundle: { version: '0.3.0', sha256: 'simulated' },
+        bundle: { version: '0.4.0', sha256: 'simulated' },
         receivers: receivers.map((r) => ({ ...r })),
         serialPorts: receivers.filter((r) => r.mode === 'upload').map((_, i) => ({ name: `COM${5 + i}` })),
         known: [...known.values()],

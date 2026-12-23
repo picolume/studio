@@ -401,8 +401,7 @@ function Export() {
     <>
       <h3>{s.name}</h3>
       <p>
-        Receiver format v{check.format} · {check.bytes.toLocaleString()} bytes · {check.events} of{' '}
-        {check.maxEvents} events
+        Receiver file · {check.bytes.toLocaleString()} bytes · {check.events} of {check.maxEvents} events
       </p>
       <progress max={check.maxEvents} value={check.events} />
       {!check.issues.length && (

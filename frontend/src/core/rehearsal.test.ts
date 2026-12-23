@@ -97,7 +97,7 @@ describe('Lighting comparisons', () => {
     for (const entries of [
       { 'Project.lum': pack['Project.lum'] },
       { ...pack, '../show.bin': lights },
-      { ...pack, 'show.bin': new Uint8Array(40000) },
+      { ...pack, 'show.bin': new Uint8Array(200000) },
     ]) {
       expect(() => unpackRehearsal(zipSync(entries))).toThrow();
     }

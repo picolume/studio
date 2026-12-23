@@ -99,10 +99,9 @@ export function excerpt(show: Show, clip: Clip, tm: TempoMap) {
 // ------------------------------------------------------------ playback support
 
 export interface LookSupport {
-  /** Preview is an illustration no receiver can play. */
-  state: 'fits' | 'preview' | 'blocked';
+  state: 'fits' | 'blocked';
   reasons: string[];
-  /** Whole show. A look no receiver can play is not in these totals. */
+  /** Whole show. */
   events: number;
   maxEvents: number;
   keys: number;
@@ -118,11 +117,9 @@ export function lookSupport(show: Show, clipId: Id): LookSupport {
   const errors = issues.filter((d) => d.severity === 'error');
   const totals = ['event-limit', 'key-limit', 'no-events'];
   const here = errors.filter((d) => d.clipIds?.includes(clipId) || totals.includes(d.code));
-  const preview = here.some((d) => d.code === 'preview-only');
-  // Without this clip there may be nothing left to count. That is not a second problem.
-  const reasons = here.filter((d) => !preview || d.code !== 'no-events').map((d) => d.message);
+  const reasons = here.map((d) => d.message);
   return {
-    state: preview ? 'preview' : reasons.length ? 'blocked' : 'fits',
+    state: reasons.length ? 'blocked' : 'fits',
     reasons,
     events,
     maxEvents,

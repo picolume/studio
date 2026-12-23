@@ -1,8 +1,14 @@
 import { useMemo, useState } from 'react';
-import { buildFleet, receiverIssue, type PropRow, type PropStatus, type ReceiverInfo } from '../core/fleet';
-import { RECEIVER_FORMAT } from '../core/compile';
+import {
+  buildFleet,
+  needsOf,
+  receiverIssue,
+  type PropRow,
+  type PropStatus,
+  type ReceiverInfo,
+} from '../core/fleet';
 import { ReceiverTools } from './ReceiverTools';
-import { useEditor } from '../state/store';
+import { compiled, useEditor } from '../state/store';
 import { openPropsPanel, uploadToReceivers, useDevices } from '../state/devices';
 import { Icon } from './icons';
 import { openRoster } from './RosterEditor';
@@ -43,9 +49,11 @@ function ReceiverDrawer() {
   const [filter, setFilter] = useState<Filter>('all');
   const fleet = useMemo(() => buildFleet(show, scan, hash), [show, scan, hash]);
 
+  const wire = useMemo(() => compiled(show).wire, [show]);
+  const showNeeds = needsOf(wire);
   const targets = scan?.receivers.filter((r) => r.mode === 'upload') ?? [];
   const blocked = targets.flatMap((r) => {
-    const issue = receiverIssue(r);
+    const issue = receiverIssue(r, showNeeds);
     return issue ? [{ receiver: r, issue }] : [];
   });
   const changed = review && (review.hash !== hash || JSON.stringify(targets) !== JSON.stringify(review.targets));
@@ -99,7 +107,6 @@ function ReceiverDrawer() {
                     </button>
                   ))}
                 </div>
-                <b style={{ marginLeft: 'auto' }}>Show format v{RECEIVER_FORMAT}</b>
               </div>
               {scanError && <div className="note-box">Scan failed. {scanError}</div>}
               {mode !== 'Show' ? (
@@ -165,7 +172,7 @@ function ReceiverDrawer() {
                       </p>
                       <p>{review.targets.map((t) => t.drive + ' ' + '#' + t.propId).join(' · ')}</p>
 
-                      <p>All reviewed receivers reported support for v{RECEIVER_FORMAT}.</p>
+                      <p>All reviewed receivers can play this show.</p>
                       {scan?.serialPorts.length !== targets.length && (
                         <p>After upload, eject the drives in Windows and reconnect without CONFIG.</p>
                       )}

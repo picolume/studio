@@ -6,7 +6,7 @@ import type { Hex, ParamValue } from './model';
  * "native" effects map one-to-one to a receiver firmware effect code and
  * compile to a single event. "compiled" effects do not exist in firmware; the
  * compiler expands them into several native events (see compile.ts). "design"
- * effects only preview in Studio. No receiver plays them, so they block export.
+ * effects are drawn from their own controls and need receiver firmware 0.4.0.
  */
 
 export type ParamKey = 'color' | 'color2' | 'speed' | 'width' | 'reverse' | 'direction';
@@ -223,7 +223,7 @@ export const EFFECTS: Record<string, EffectDef> = Object.fromEntries(
     def({
       id: 'custom',
       name: 'Custom effect',
-      description: 'Your own colors, trail and brightness. Preview only: receivers cannot play it yet',
+      description: 'Your own colors, trail and brightness',
       category: 'Custom',
       kind: 'design',
       params: [],
@@ -239,7 +239,7 @@ export const CATEGORIES: { id: EffectCategory; label: string }[] = [
   { id: 'Texture', label: 'Texture' },
   { id: 'Field', label: 'Field-aware' },
   { id: 'Tempo', label: 'Tempo-aware' },
-  { id: 'Custom', label: 'Your own · preview only' },
+  { id: 'Custom', label: 'Your own' },
 ];
 
 export function effectDef(id: string): EffectDef {

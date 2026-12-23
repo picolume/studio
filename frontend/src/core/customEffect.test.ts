@@ -267,26 +267,28 @@ describe('in a show', () => {
     ])
       expect(open(change)).toThrow(/damaged/);
   });
-  it('blocks export by name and leaves every other event alone', () => {
+  it('exports in the newer format and names the firmware it needs', () => {
     const show = structuredClone(designerShow());
     const plain = compileShow(show);
     const first = show.clips[0]!;
     show.clips.push(clip(ribbon(), { trackId: first.trackId, start: first.start, length: 1 }));
     const result = compileShow(show);
-    expect(result.wire).toEqual(plain.wire);
+    expect(plain.wire.layered).toBeUndefined();
+    expect(result.wire.layered).toBeTruthy();
     const check = exportReadiness(result);
-    expect(check.canExport).toBe(false);
-    const issue = check.issues.find((d) => d.code === 'preview-only')!;
-    expect(issue.clipIds).toEqual(['look']);
-    expect(issue.message).toMatch(/“Soft ribbon” on .* only plays in Studio/);
+    expect(check).toMatchObject({ canExport: true, format: 7, maxEvents: 2048 });
+    expect(result.eventsPerClip.look).toBe(5);
+    const issue = check.issues.find((d) => d.code === 'new-receivers')!;
+    expect(issue).toMatchObject({ severity: 'info', clipIds: ['look'] });
+    expect(issue.message).toMatch(/custom effects\. Receivers need firmware 0\.4\.0 or later/);
     expect(result.wire.profiles).toEqual(plain.wire.profiles);
   });
-  it('places as a preview and survives splitting, merging and part edits', () => {
+  it('goes on the timeline and survives splitting, merging and part edits', () => {
     const show = structuredClone(designerShow());
     const steps = [{ effect: 'custom', length: 2, params: {}, custom: ribbon() }];
     const plan = planSequence(show, steps, show.tracks[0]!.id, 0, 2);
     expect(plan.error).toBeUndefined();
-    expect(plan.previewOnly).toBe(true);
+    expect(plan.maxEvents).toBe(2048);
     expect(plan.clips!.filter((c) => c.custom).length).toBe(2);
     const split = splitSegment(steps, 0, 164);
     expect(split[0]!.custom).toBeUndefined();
@@ -311,14 +313,13 @@ describe('in a show', () => {
     const show = showWith(ribbon());
     const marker = planProposal(show, [{ op: 'marker', beat: 4, name: 'Turn' }]);
     expect(marker.show.clips).toEqual(show.clips);
-    expect(marker.readiness.canExport).toBe(false);
-    expect(marker.warnings.join()).toContain('Soft ribbon');
+    expect(marker.readiness).toMatchObject({ canExport: true, format: 7 });
     const relit = planProposal(show, [
       { op: 'relight', clip: 'look', part: 'Shield', light: { effect: 'meteor', color: '#ffffff' } },
     ]);
     expect(relit.changes[0]).toContain('remove custom effect “Soft ribbon”');
     expect(relit.show.clips[0]!.segments![2]!.custom).toBeUndefined();
-    expect(relit.readiness.canExport).toBe(true);
+    expect(relit.readiness).toMatchObject({ canExport: true, format: 5 });
     expect(() =>
       planProposal(show, [{ op: 'relight', clip: 'look', part: 'Leg', light: { effect: 'custom' } }]),
     ).toThrow(/by hand/);

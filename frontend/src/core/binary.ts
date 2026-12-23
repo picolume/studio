@@ -1,10 +1,21 @@
 import type { WireShow } from './compile';
 import { MAX_KEYS, KEY_BYTES, keySpeed, keyWidth } from './animation';
 import { curves } from './model';
-import { RECEIVER_MAX_EVENTS, HEADER_BYTES, EVENT_BYTES, CUE_BYTES, RECEIVER_FORMAT, keyCount } from './compile';
+import {
+  RECEIVER_MAX_EVENTS,
+  HEADER_BYTES,
+  EVENT_BYTES,
+  CUE_BYTES,
+  RECEIVER_FORMAT,
+  formatOf,
+  keyCount,
+} from './compile';
+import { LAYERED_FORMAT, LAYERED_MAX_BYTES, byte, checksum, effectCodes, fromBase64 } from './layered';
 
-export const maxLightingBytes =
-  HEADER_BYTES + EVENT_BYTES * RECEIVER_MAX_EVENTS + MAX_KEYS * KEY_BYTES + CUE_BYTES;
+export const maxLightingBytes = Math.max(
+  HEADER_BYTES + EVENT_BYTES * RECEIVER_MAX_EVENTS + MAX_KEYS * KEY_BYTES + CUE_BYTES,
+  HEADER_BYTES + LAYERED_MAX_BYTES + CUE_BYTES,
+);
 
 // Compare raw bytes, including padding and profile defaults. A matching event
 // count or a matching duration alone cannot identify a show.
@@ -13,8 +24,10 @@ export function lightingDifferences(wire: WireShow, file: Uint8Array): string[] 
     throw Error('Unexpected lighting file size. Choose a complete Studio show.bin.');
   const data = new DataView(file.buffer, file.byteOffset, file.byteLength);
   const version = data.getUint16(4, true);
-  if (data.getUint32(0, true) !== 0x5049434f || version !== RECEIVER_FORMAT)
-    throw Error('Choose a v5 show.bin. Re-export older shows from their .lum projects.');
+  if (data.getUint32(0, true) !== 0x5049434f || ![RECEIVER_FORMAT, LAYERED_FORMAT].includes(version))
+    throw Error('Choose a v5 or v7 show.bin. Re-export older shows from their .lum projects.');
+  if (version === LAYERED_FORMAT) return layeredDifferences(wire, file);
+  if (formatOf(wire) !== version) return ['show format (v5 in file, v7 in Studio)'];
   const count = data.getUint16(6, true);
   const keys = data.getUint16(8, true);
   if (keys > MAX_KEYS) throw Error('Invalid keyframe count');
@@ -22,7 +35,6 @@ export function lightingDifferences(wire: WireShow, file: Uint8Array): string[] 
   if (count > RECEIVER_MAX_EVENTS || (file.length !== end && file.length !== end + CUE_BYTES))
     throw Error('The lighting file is incomplete or has an invalid event count.');
   const expected = showBinary(wire);
-  const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
   const differences: string[] = [];
 
   if (!same(expected.subarray(8, 16), file.subarray(8, 16))) differences.push('header');
@@ -39,39 +51,51 @@ export function lightingDifferences(wire: WireShow, file: Uint8Array): string[] 
   return differences;
 }
 
+const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
+function layeredDifferences(wire: WireShow, file: Uint8Array): string[] {
+  const size = (f: Uint8Array) => new DataView(f.buffer, f.byteOffset).getUint32(HEADER_BYTES, true);
+  const end = file.length >= HEADER_BYTES + 40 ? HEADER_BYTES + size(file) : 0;
+  if (!end || (file.length !== end && file.length !== end + CUE_BYTES))
+    throw Error('The lighting file is incomplete.');
+  if (layeredCheck(file.subarray(0, HEADER_BYTES), file.subarray(HEADER_BYTES, end)) !== checkAt(file))
+    throw Error('The lighting file is damaged. Copy it again.');
+  if (!wire.layered) return ['show format (v7 in file, v5 in Studio)'];
+  const expected = showBinary(wire);
+  const expectedEnd = HEADER_BYTES + size(expected);
+  const differences: string[] = [];
+  if (!same(expected.subarray(0, 16), file.subarray(0, 16))) differences.push('header');
+  if (!same(expected.subarray(16, HEADER_BYTES), file.subarray(16, HEADER_BYTES)))
+    differences.push('prop settings');
+  // The checksum also covers the prop settings, so it is left out.
+  if (!same(expected.subarray(HEADER_BYTES + 8, expectedEnd), file.subarray(HEADER_BYTES + 8, end)))
+    differences.push('lighting');
+  if (!same(expected.subarray(expectedEnd), file.subarray(end))) differences.push('remote cues');
+  return differences;
+}
+const checkAt = (file: Uint8Array) => new DataView(file.buffer, file.byteOffset).getUint32(HEADER_BYTES + 4, true);
+/** Covers the header, the props and the lighting, but neither itself nor the remote cues. */
+const layeredCheck = (head: Uint8Array, body: Uint8Array) => checksum(head, body.subarray(0, 4), body.subarray(8));
+
 // The last four bytes specify the LED range. Zero means whole strip.
-const codes: Record<string, number> = {
-  off: 0,
-  solid: 1,
-  flash: 2,
-  strobe: 3,
-  rainbow: 4,
-  rainbowHold: 5,
-  chase: 6,
-  wipe: 9,
-  scanner: 10,
-  meteor: 11,
-  fire: 12,
-  heartbeat: 13,
-  glitch: 14,
-  energy: 15,
-  sparkle: 16,
-  breathe: 17,
-  alternate: 18,
-};
-export function showBinary({ events, profiles, cues }: WireShow) {
+export function showBinary({ events, profiles, cues, layered }: WireShow) {
+  const body = layered ? fromBase64(layered) : null;
+  if (body) events = [];
+  if (body && body.length > LAYERED_MAX_BYTES) throw Error('Receiver file limit exceeded');
   if (events.length > RECEIVER_MAX_EVENTS) throw Error('Receiver event limit exceeded');
   const hasCues = cues.some((c) => c != null);
-  const version = RECEIVER_FORMAT;
+  const version = body ? LAYERED_FORMAT : RECEIVER_FORMAT;
   const keys = keyCount(events);
   if (keys > MAX_KEYS) throw Error('Receiver keyframe limit exceeded');
   const data = new Uint8Array(
-    HEADER_BYTES + events.length * EVENT_BYTES + keys * KEY_BYTES + (hasCues ? CUE_BYTES : 0),
+    HEADER_BYTES +
+      events.length * EVENT_BYTES +
+      keys * KEY_BYTES +
+      (body?.length ?? 0) +
+      (hasCues ? CUE_BYTES : 0),
   );
   const dv = new DataView(data.buffer);
   const word = (at: number, value: number) => dv.setUint16(at, value, true);
   const long = (at: number, value: number) => dv.setUint32(at, value, true);
-  const byte = (v: number) => Math.max(0, Math.min(255, v));
   const prop = (n: number) => {
     if (!Number.isInteger(n) || n < 1 || n > 224) throw Error('Invalid prop ID');
     return n - 1;
@@ -98,7 +122,7 @@ export function showBinary({ events, profiles, cues }: WireShow) {
   let remaining = 0;
   let previous = '';
   for (const e of events) {
-    const code = codes[e.effect];
+    const code = effectCodes[e.effect];
     if (typeof code !== 'number' || !e.durationMs || !e.props.length || e.startMs + e.durationMs > 0xffffffff)
       throw Error('Invalid event');
     long(i, e.startMs);
@@ -165,6 +189,11 @@ export function showBinary({ events, profiles, cues }: WireShow) {
       i += KEY_BYTES;
     }
   });
+  if (body) {
+    data.set(body, i);
+    long(i + 4, layeredCheck(data.subarray(0, HEADER_BYTES), body));
+    i += body.length;
+  }
   if (hasCues) {
     data.set([67, 85, 69, 49], i);
     word(i + 4, 1);

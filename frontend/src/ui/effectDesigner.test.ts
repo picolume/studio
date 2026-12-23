@@ -89,7 +89,6 @@ it('shortens only the trail in a saved sequence', () => {
   expect(levels()).toEqual(['255', '206', '156', '107', '57', '12'].map((v) => v + ' of 255'));
   const changes = [...document.querySelectorAll('.effectChanges li')].map((li) => li.textContent);
   expect(changes).toEqual(['Trail: 9 lights behind the head → 4 lights behind the head']);
-  expect(document.body.textContent).toContain('This sequence has a custom effect, layer or blend.');
 
   click('Save sequence');
   const expected = segments();
@@ -102,12 +101,12 @@ it('shortens only the trail in a saved sequence', () => {
   expect(get().show).toEqual(before);
 });
 
-it('edits a placed effect, keeps its color between looks and unblocks export when replaced', () => {
+it('edits a placed effect, keeps its color between looks and needs newer receivers only while it is there', () => {
   addClip('custom', get().show.tracks[0]!.id, 0, 4);
   act(() => root.render(createElement(Inspector)));
   const look = () => get().show.clips.find((c) => c.id === get().selection.clipIds[0])!;
-  const blocked = () => compiled(get().show).diagnostics.filter((d) => d.code === 'preview-only').length;
-  expect(blocked()).toBe(1);
+  const newer = () => compiled(get().show).diagnostics.filter((d) => d.code === 'new-receivers').length;
+  expect(newer()).toBe(1);
 
   type('Hex color', '#112233');
   type('Start over from', 'Slow pulse');
@@ -139,7 +138,7 @@ it('edits a placed effect, keeps its color between looks and unblocks export whe
   type('Effect', 'chase');
   expect(look().custom).toBeUndefined();
   expect(look().params.color).toBe('#38ceff');
-  expect(blocked()).toBe(0);
+  expect(newer()).toBe(0);
 });
 
 it('adds, times, hides and removes a layer without touching the clip under it', () => {
@@ -147,10 +146,10 @@ it('adds, times, hides and removes a layer without touching the clip under it', 
   addClip('solid', get().show.tracks[0]!.id, 40, 8);
   const { layers: _, ...under } = clip();
   act(() => root.render(createElement(Inspector)));
-  const blocked = () => compiled(get().show).diagnostics.filter((d) => d.code === 'preview-only').length;
+  const newer = () => compiled(get().show).diagnostics.filter((d) => d.code === 'new-receivers').length;
   click('Add layer');
   expect(clip().layers).toHaveLength(1);
-  expect(blocked()).toBe(1);
+  expect(newer()).toBe(1);
 
   type('Layer name', 'Gold accent');
   type('Lights', '83-300');
@@ -174,12 +173,12 @@ it('adds, times, hides and removes a layer without touching the clip under it', 
   click('Hide Gold accent in the preview');
   expect(useSpace.getState().layerView).toMatchObject({ clipId: clip().id, hidden: [clip().layers![0]!.id] });
   expect(document.body.textContent).toContain('They are still in the show.');
-  expect(blocked()).toBe(1);
+  expect(newer()).toBe(1);
   click('Show everything');
   expect(useSpace.getState().layerView).toBeNull();
   click('Hide Gold accent in the preview');
   click('Layer in the show');
-  expect(blocked()).toBe(0);
+  expect(newer()).toBe(0);
   click('Layer in the show');
 
   click('Duplicate layer');
@@ -192,7 +191,7 @@ it('adds, times, hides and removes a layer without touching the clip under it', 
   act(() => document.querySelector<HTMLButtonElement>('.layerList button')!.click());
   click('Delete layer');
   expect(clip()).toEqual(under);
-  expect(blocked()).toBe(0);
+  expect(newer()).toBe(0);
 });
 
 it('explains a light in the middle of a blend and clears hidden layers when the clip changes', () => {

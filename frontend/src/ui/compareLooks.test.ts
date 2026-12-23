@@ -132,18 +132,14 @@ it('revises B with one detail of A and changes nothing else until B2 is used', (
     'C · Soft ribbon',
     'D · Meteor',
   ]);
-  // Only a few looks can reach a receiver, and each says so.
-  expect([...document.querySelectorAll('.lookCards .support')].map((e) => e.textContent)).toEqual([
-    'Fits the receiver',
-    'Preview only',
-    'Preview only',
-    'Preview only',
-    'Fits the receiver',
-  ]);
-  expect(text('.lookSupport')).toMatch(/Whole show\d+ of 512 events · 0 of 1,024 keys/);
+  // Receivers play custom looks and built-in effects alike.
+  expect([...document.querySelectorAll('.lookCards .support')].map((e) => e.textContent)).toEqual(
+    Array(5).fill('Fits the receiver'),
+  );
+  expect(text('.lookSupport')).toMatch(/Whole show\d+ of 2048 events · 0 of 1,024 keys/);
 
   click('C · Soft ribbon');
-  expect(text('.lookSupport')).toContain('Not counted. No receiver can play it.');
+  expect(text('.lookSupport')).toMatch(/Whole show\d+ of 2048 events.*This clip\d+ events?/);
   expect(text('.lookDiff')).toContain('The next clip fades from this look');
   const kept = options();
   click('Revise');

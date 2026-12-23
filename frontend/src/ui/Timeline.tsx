@@ -38,8 +38,8 @@ import * as cmd from '../state/commands';
 import { tempoMapOf, formatTime } from '../core/tempo';
 import type { Clip, Show, Track } from '../core/model';
 import type { TempoMap } from '../core/tempo';
-import { CUSTOM, effectName } from '../core/customEffect';
-import { clipSpan, looksIn, partPhases } from '../core/parts';
+import { effectName } from '../core/customEffect';
+import { clipSpan, partPhases } from '../core/parts';
 import { activeLayers, blendNames, clockMs, retimeLayers } from '../core/layers';
 import { EFFECTS } from '../core/effects';
 import { peakRange } from '../core/audio';
@@ -595,7 +595,6 @@ export const Timeline = memo(function Timeline() {
                       const selected = selection.clipIds.includes(c.id);
                       const lead = c.segments?.[0] ?? c;
                       const layers = activeLayers(c).length;
-                      const previewOnly = !!layers || !!c.blend || looksIn(c).some((p) => p.effect === CUSTOM);
                       const name = c.segments ? c.segments.length + ' parts' : effectName(c);
                       const textWidth = name.length * 6.6 + 17;
                       const short = width < textWidth;
@@ -623,15 +622,13 @@ export const Timeline = memo(function Timeline() {
                             c.length +
                             ' beats' +
                             (c.blend ? ' · ' + blendNames[c.blend.kind].toLowerCase() : '') +
-                            (layers ? ' · ' + layers + (layers === 1 ? ' layer' : ' layers') : '') +
-                            (previewOnly ? ' · preview only, blocks export' : '')
+                            (layers ? ' · ' + layers + (layers === 1 ? ' layer' : ' layers') : '')
                           }
                           onPointerDown={(e) => moveClip(e, c, w, ms)}
                           className={
                             'clip ' +
                             (width < textWidth + 22 ? 'compact ' : '') +
                             (selected ? 'selected ' : '') +
-                            (previewOnly ? 'previewOnly ' : '') +
                             c.effect
                           }
                           style={{

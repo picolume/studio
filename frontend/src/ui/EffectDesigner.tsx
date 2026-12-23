@@ -324,9 +324,6 @@ export function EffectDesigner({
   const longest = m ? Math.max(0, leds - m.head) : 0;
   return (
     <div className="effectDesigner">
-      <small>
-        Preview only. Receivers cannot play custom effects yet, so a show that uses one will not export.
-      </small>
       <div className="effectFields">
         <NameInput label="Effect name" value={effect.name} onValue={(name) => change({ ...effect, name })} />
         <label>

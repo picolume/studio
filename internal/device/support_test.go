@@ -15,11 +15,11 @@ func TestDeclaredSupport(t *testing.T) {
 		features []string
 		v5, v6   string // why each is refused
 	}{
-		{"format=5", []int{5}, nil, "", "plays v5, needs v6"},
+		{"format=5", []int{5}, nil, "", "needs a firmware update to play this show"},
 		{"format=5\nformats=5,6\nfeatures=L1", []int{5, 6}, []string{"L1"}, "", ""},
 		{"FORMATS = 5 , 6\nfeatures=\nformat=5", []int{5, 6}, nil, "", "does not play L1"},
-		{"format=6\nformats=6\nfeatures=L1,L2", []int{6}, []string{"L1", "L2"}, "plays v6, needs v5", ""},
-		{"format=5\nfeatures=L1", []int{5}, []string{"L1"}, "", "plays v5, needs v6"},
+		{"format=6\nformats=6\nfeatures=L1,L2", []int{6}, []string{"L1", "L2"}, "needs a firmware update to play this show", ""},
+		{"format=5\nfeatures=L1", []int{5}, []string{"L1"}, "", "needs a firmware update to play this show"},
 		{"", nil, nil, "show format unconfirmed", "show format unconfirmed"},
 		{"formats=5,6", nil, nil, "show format unconfirmed", "show format unconfirmed"},
 		{"format=5\nformats=6", nil, nil, "show format unconfirmed", "show format unconfirmed"},

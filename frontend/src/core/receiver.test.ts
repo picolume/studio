@@ -1,7 +1,6 @@
 import { expect, it } from 'vitest';
 import { boundary, fullBudget, hit, minute } from '../../scripts/receiver/projects';
-import { layeredBinary, layeredBudget, layeredMinute } from '../../scripts/receiver/layers';
-import { lightingDifferences, showBinary } from './binary';
+import { showBinary } from './binary';
 import { compileShow, exportReadiness } from './compile';
 import type { Show } from './model';
 import { buildFrameContext, performerLeds } from './render';
@@ -15,40 +14,6 @@ function compile(show: Show) {
 function pixels(show: Show, ms: number, index = 0) {
   return performerLeds(buildFrameContext(show, tempoMapOf(show.tempo), ms), index)!;
 }
-
-it('keeps experimental playback files separate from v5 project and file checks', () => {
-  const program = layeredMinute();
-  const bytes = layeredBinary(program);
-  const view = new DataView(bytes.buffer);
-  expect(bytes.length).toBe(1824);
-  expect(Array.from(bytes.slice(4, 16))).toEqual([6, 0, 32, 0, 164, 0, 200, 18, 56, 0, 76, 49]);
-  expect([16, 20, 24, 28].map((i) => view.getUint32(i, true))).toEqual([0, 198000, 310000, 474000]);
-  expect(() => parseShow(JSON.stringify(program))).toThrow();
-  expect(() => lightingDifferences(compile(hit()).wire, bytes)).toThrow(/v5/);
-  expect(layeredBinary(layeredMinute('seven')).length).toBe(1880);
-  expect(layeredBinary(layeredBudget()).length).toBe(11288);
-});
-
-it('rejects invalid layer data before writing fixed-width records', () => {
-  const program = layeredMinute();
-  const pulse = program.layers[0]!;
-  for (const invalid of [
-    { count: 21 },
-    { start: pulse.end },
-    { fade: 13001 },
-    { colors: [0x1000000] },
-    { period: 0 },
-    { period: 0.1 },
-    { kind: 'unknown' },
-    { kind: 'protect', colors: [], fade: 1 },
-    { kind: 'climb', heights: 1 },
-    { kind: 'chase', band: 0 },
-  ]) {
-    expect(() => layeredBinary({ ...program, layers: [{ ...pulse, ...invalid }] })).toThrow();
-  }
-  expect(layeredBinary({ ...program, layers: Array(512).fill(pulse) }).length).toBe(28704);
-  expect(() => layeredBinary({ ...program, layers: Array(513).fill(pulse) })).toThrow();
-});
 
 it('covers every address of the 5:10 hit, including the last single green light and both dark runs', () => {
   const show = hit();

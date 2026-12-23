@@ -216,16 +216,15 @@ describe('later looks on a receiver', () => {
       ),
     );
   });
-  it('refuses parts that would need two starts at once, and names them', () => {
+  it('uses the newer format when parts would need two starts at once', () => {
     const made = strip(
       { ...solid('#00ff00'), later: [{ at: second(2), ...meteor(false) }] },
       solid('#123456'),
       breathe,
     );
     const result = compileShow(made);
-    expect(exportReadiness(result).canExport).toBe(false);
-    expect(result.diagnostics[0]).toMatchObject({ code: 'part-clocks', clipIds: ['one'] });
-    expect(result.diagnostics[0]!.message).toContain('“Leg” and “Eye”');
+    expect(exportReadiness(result)).toMatchObject({ canExport: true, format: 7 });
+    expect(result.diagnostics.find((d) => d.code === 'new-receivers')).toMatchObject({ clipIds: ['one'] });
     // Keys are spread over the whole look, so a change elsewhere would cut them short.
     const keyed = { ...solid('#7800dc'), keys: presetKeys({ ...solid('#7800dc'), length: 10 }, 'Swell') };
     const cut = strip(
@@ -233,7 +232,7 @@ describe('later looks on a receiver', () => {
       solid('#123456'),
       keyed,
     );
-    expect(compileShow(cut).diagnostics[0]!.code).toBe('part-clocks');
+    expect(compileShow(cut).wire.layered).toBeTruthy();
     agrees(strip(solid('#00ff00'), solid('#123456'), keyed));
   });
 });

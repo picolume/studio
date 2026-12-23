@@ -334,7 +334,6 @@ export function lookNeeds({ custom, effect, keys }: Look, leds: number): string[
     ...(c.along === 'height' ? ['Colors by height need a drawn prop. Without one they follow the strip.'] : []),
     ...(clocks.some((v) => v.unit === 'counts') ? ['Counts follow the tempo of the show it is in.'] : []),
     ...(follows ? ['It runs from the start of the show, so its place in the show matters.'] : []),
-    'Receivers cannot play it yet. It only previews in Studio.',
   ];
 }
 export function layeredNeeds(step: SequenceStep, leds: number): string[] {
@@ -353,9 +352,6 @@ export function layeredNeeds(step: SequenceStep, leds: number): string[] {
       : []),
     ...(has((e) => e.color.along === 'height') ? ['Colors by height need a drawn prop.'] : []),
     ...(has((e) => !!e.follows) ? ['Part of it runs from the start of the show.'] : []),
-    ...(layers.length || blend || has(() => true)
-      ? ['Receivers cannot play it yet. It only previews in Studio.']
-      : []),
   ];
 }
 export const STAYS_BEHIND =

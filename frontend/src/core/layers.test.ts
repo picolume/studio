@@ -14,7 +14,6 @@ import {
 } from './layers';
 import type { Clip, CustomEffect, LightLayer, Show, StripSegment } from './model';
 import { planProfile } from './plans';
-import { planProposal } from './proposals';
 import { buildFrameContext, performerLeds, propScene, stripScene, type LayerView } from './render';
 import { parseShow, serializeShow } from './schema';
 import { mergeSegment, splitSegment } from './segments';
@@ -437,40 +436,22 @@ describe('editing around layers and blends', () => {
     }
   });
 
-  it('blocks export by name until layers are off and blends are cuts', () => {
-    const issues = (clips: Clip[]) =>
-      compileShow(showWith(clips))
-        .diagnostics.filter((d) => d.severity === 'error')
-        .map((d) => d.message);
+  it('needs newer receivers for layers, blends and lit dark runs, and nothing else', () => {
+    const needs = (clips: Clip[]) => {
+      const result = compileShow(showWith(clips));
+      expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+      const note = result.diagnostics.find((d) => d.code === 'new-receivers');
+      expect(!!note).toBe(!!result.wire.layered);
+      return note && [note.clipIds, /uses (.*?)\. Receivers/.exec(note.message)![1]];
+    };
     const solid = clip('s', 0, 4, { effect: 'solid', params: { color: '#000000' } });
-    expect(issues([solid])).toEqual([]);
-    expect(issues([{ ...solid, layers: [gold()] }])).toEqual([
-      expect.stringMatching(
-        /^A layer over “Solid” on All props only plays in Studio\..*leave them out of that clip/,
-      ),
-    ]);
-    expect(issues([{ ...solid, layers: [gold({ off: true })] }])).toEqual([]);
-    expect(issues([{ ...solid, blend: resume().blend }])).toEqual([
-      expect.stringMatching(/^A crossfade into “Solid” .*Choose Cut for that clip/),
-    ]);
-  });
-
-  it('reports dark lights a receiver would light', () => {
-    const check = (clips: Clip[]) =>
-      compileShow(showWith(clips)).diagnostics.find((d) => d.code === 'dark-lights');
-    expect(check([hit()])).toBeUndefined();
+    expect(needs([solid])).toBeUndefined();
+    expect(needs([{ ...solid, layers: [gold({ off: true })] }])).toBeUndefined();
+    expect(needs([{ ...solid, layers: [gold()] }])).toEqual([['s'], expect.stringContaining('layers')]);
+    expect(needs([{ ...solid, blend: resume().blend }])).toEqual([['s'], 'blends']);
+    expect(needs([hit()])).toBeUndefined();
     const rainbow = clip('r', 0, 4, { effect: 'rainbow', params: { speed: 1 } });
-    expect(check([rainbow, hit()])).toMatchObject({
-      severity: 'error',
-      clipIds: ['r'],
-      message: expect.stringContaining('would light 32 lights that Standard strip keeps dark (51–77, 140–144)'),
-    });
-    const show = showWith([]);
-    expect(() =>
-      planProposal(show, [
-        { op: 'lighting', track: show.tracks[0]!.name, start: 0, steps: [{ length: 4, effect: 'rainbow' }] },
-      ]),
-    ).toThrow(/keeps dark/);
+    expect(needs([rainbow, hit()])).toEqual([['r'], 'lights that stay dark']);
   });
 
   it('carries dark runs from a plan into the profile and its first sequence', () => {
@@ -497,8 +478,7 @@ describe('editing around layers and blends', () => {
     const show = showWith([]);
     show.profiles[0] = { ...profile, id: show.profiles[0]!.id };
     const plan = planSequence(show, steps, show.tracks[0]!.id, 0, 1);
-    expect(plan.dark).toBeUndefined();
-    expect(plan.previewOnly).toBe(false);
+    expect(plan.maxEvents).toBe(512);
   });
 });
 

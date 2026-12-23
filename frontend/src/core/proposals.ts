@@ -399,8 +399,7 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
     throw new PlanError(checked.error.issues[0]!.message, { plain: 'The result would not be a valid show.' });
   const result = compileShow(show);
   // A planning-only show can still have no events. Export readiness reports that separately.
-  // A look still being designed must not stop somebody drafting the rest of the show.
-  const error = result.diagnostics.find((d) => d.severity === 'error' && d.code !== 'preview-only');
+  const error = result.diagnostics.find((d) => d.severity === 'error');
   if (error)
     throw new PlanError(error.message, {
       code: ['event-limit', 'key-limit'].includes(error.code) ? 'budget_exceeded' : 'bad_change',
@@ -412,8 +411,6 @@ export function planProposal(base: Show, input: unknown, newSet?: NewSetTiming):
     changes,
     start: Number.isFinite(start) ? start : 0,
     readiness: exportReadiness(result),
-    warnings: result.diagnostics
-      .filter((d) => d.severity === 'warning' || d.code === 'preview-only')
-      .map((d) => d.message),
+    warnings: result.diagnostics.filter((d) => d.severity === 'warning').map((d) => d.message),
   };
 }

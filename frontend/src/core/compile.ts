@@ -1,9 +1,18 @@
 import type { Clip, Hex, Id, LightRange, Show, LightKey } from './model';
 import { KEY_BYTES, MAX_KEYS } from './animation';
 import { CUE_SLOTS, MAX_PROP_ID } from './model';
-import { CUSTOM, effectName } from './customEffect';
+import { CUSTOM } from './customEffect';
 import { EFFECTS } from './effects';
-import { activeLayers, blendNames, countLights, formatLights, lookName } from './layers';
+import {
+  LAYERED_FIRMWARE,
+  LAYERED_FORMAT,
+  LAYERED_MAX_EVENTS,
+  encodeLayered,
+  layeredLimit,
+  toBase64,
+  type LayeredClip,
+} from './layered';
+import { activeLayers } from './layers';
 import { positionAt } from './drill';
 import { looksIn, stripGroups } from './parts';
 import { isSweepDirection, bandOf, bandColor, FIELD_WIPE_BANDS } from './spatial';
@@ -22,6 +31,9 @@ import { unresolvedPlan } from './plans';
  * lets lower tracks show through.
  *
  * Mute and solo are editing aids and do not affect the export.
+ *
+ * A show with a custom effect, a layer, a blend or anything else that an event
+ * cannot say is written as format 7 instead. See layered.ts.
  */
 
 /** Mirrors ReceiverMaxEvents in internal/showbin and MAX_EVENTS in firmware. */
@@ -36,6 +48,8 @@ export const CUE_BYTES = 32;
 
 export interface WireEvent {
   keys?: LightKey[];
+  /** Stands for everything a format 7 clip draws. Its event only says when and where. */
+  look?: string;
   range?: { offset: number; count: number };
   startMs: number;
   durationMs: number;
@@ -61,6 +75,8 @@ export interface WireShow {
   profiles: WireProfile[];
   events: WireEvent[];
   cues: [number | null, number | null, number | null, number | null];
+  /** Format 7 without its header, props and cues, as base64. Its events are only an outline. */
+  layered?: string;
 }
 
 export type Severity = 'error' | 'warning' | 'info';
@@ -73,8 +89,12 @@ export interface Diagnostic {
   performerIds?: Id[];
 }
 
+export const formatOf = (wire: WireShow) => (wire.layered ? LAYERED_FORMAT : RECEIVER_FORMAT);
+export const maxEventsOf = (wire: WireShow) => (wire.layered ? LAYERED_MAX_EVENTS : RECEIVER_MAX_EVENTS);
+
 export interface CompileResult {
   wire: WireShow;
+  keyCount: number;
   eventCount: number;
   byteSize: number;
   eventsPerClip: Record<Id, number>;
@@ -95,11 +115,11 @@ export function exportReadiness(result: CompileResult) {
     canExport: !issues.some((d) => d.severity === 'error'),
     issues,
     events: result.eventCount,
-    maxEvents: RECEIVER_MAX_EVENTS,
+    maxEvents: maxEventsOf(result.wire),
     bytes: result.byteSize,
-    keys: keyCount(result.wire.events),
+    keys: result.keyCount,
     maxKeys: MAX_KEYS,
-    format: RECEIVER_FORMAT,
+    format: formatOf(result.wire),
   };
 }
 
@@ -152,7 +172,11 @@ export function compileShow(show: Show): CompileResult {
   const tm = tempoMapOf(show.tempo);
   const diagnostics: Diagnostic[] = [];
   const eventsPerClip: Record<Id, number> = {};
-  const events: WireEvent[] = [];
+  let events: WireEvent[] = [];
+  /** Everything that lights a prop, in priority order, and why events are not enough for it. */
+  const played: LayeredClip[] = [];
+  const beyond = new Map<string, Set<Id>>();
+  const need = (what: string, clip: Clip) => beyond.set(what, (beyond.get(what) ?? new Set()).add(clip.id));
   const performers = new Map(show.performers.map((p) => [p.id, p]));
   const profileIds = new Set(show.profiles.map((p) => p.id));
 
@@ -201,15 +225,8 @@ export function compileShow(show: Show): CompileResult {
     });
   };
 
-  for (const track of show.tracks) {
+  for (const [lane, track] of show.tracks.entries()) {
     const targets = propsOfGroup(track.groupId);
-    const previewOnly = new Map<string, { clipIds: Id[]; fix: string }>();
-    const wait = (what: string, clip: Clip, fix: string) => {
-      const entry = previewOnly.get(what);
-      if (entry) entry.clipIds.push(clip.id);
-      else previewOnly.set(what, { clipIds: [clip.id], fix });
-    };
-    const lit = new Map<Id, Id[]>();
     const clips = show.clips
       .filter((c) => c.trackId === track.id)
       .reverse()
@@ -263,28 +280,31 @@ export function compileShow(show: Show): CompileResult {
           continue;
         }
       }
-      // Part of a split strip cannot be left out of a show file, so the whole clip waits.
-      const custom = looksIn(clip).filter((p) => p.effect === CUSTOM);
-      for (const name of new Set(custom.map(effectName)))
-        wait('“' + name + '”', clip, 'Choose a receiver effect for');
+      const dir = isSweepDirection(clip.params.direction) ? clip.params.direction : 'lr';
+      const sweeps = clip.effect === 'fieldWipe' || clip.effect === 'prism';
+      played.push({
+        clip,
+        lane,
+        targets: targets.map((t) => ({
+          prop: t.prop,
+          profile: show.profiles.find((p) => p.id === performers.get(t.id)?.profileId),
+          ...(sweeps && { band: bandOf(dir, positionAt(show, t.id, clip.start)) }),
+        })),
+      });
+      const custom = looksIn(clip).some((p) => p.effect === CUSTOM);
       const layers = activeLayers(clip).length > 0;
-      if (layers) wait('A layer over ' + lookName(clip), clip, 'Remove its layers or leave them out of');
-      if (clip.blend)
-        wait('A ' + blendNames[clip.blend.kind].toLowerCase() + ' into ' + lookName(clip), clip, 'Choose Cut for');
-      if (custom.length || layers || clip.blend) continue;
+      if (custom) need('custom effects', clip);
+      if (layers) need('layers', clip);
+      if (clip.blend) need('blends', clip);
+      if (custom || layers || clip.blend) continue;
       for (const id of new Set(targets.map((t) => performers.get(t.id)?.profileId))) {
         const dark = show.profiles.find((p) => p.id === id)?.dark;
-        if (id && dark?.length && lightsAny(clip, dark)) lit.set(id, [...(lit.get(id) ?? []), clip.id]);
+        if (id && dark?.length && lightsAny(clip, dark)) need('lights that stay dark', clip);
       }
       if (clip.segments) {
         const whole = { startMs: tm.beatToMs(clip.start), endMs: tm.beatToMs(end) };
         const { groups, clash } = stripGroups(clip, whole, tm);
-        if (clash) {
-          const message = `${clash.length > 1 ? `“${clash[0]}” and “${clash[1]}”` : 'Parts'} on ${track.name} change at different times in one clip while both keep moving. Receivers would restart one of them. Line up those changes in Part timing, or make one of the looks steady.`;
-          const same = diagnostics.find((d) => d.message === message);
-          if (same) same.clipIds!.push(clip.id);
-          else diagnostics.push({ severity: 'error', code: 'part-clocks', clipIds: [clip.id], message });
-        }
+        if (clash) need('parts that change at different times', clip);
         for (const { startMs, endMs, looks } of groups) {
           let offset = 0;
           clip.segments.forEach(({ leds }, i) => {
@@ -317,7 +337,6 @@ export function compileShow(show: Show): CompileResult {
           if (dark) events.push({ ...dark, ...baseEvent(clip, props), effect: 'solid', color: '#000000' });
         }
       } else if (clip.effect === 'fieldWipe' || clip.effect === 'prism') {
-        const dir = isSweepDirection(clip.params.direction) ? clip.params.direction : 'lr';
         const bands = new Map<number, number[]>();
         for (const t of targets) {
           const k = bandOf(dir, positionAt(show, t.id, clip.start));
@@ -353,23 +372,6 @@ export function compileShow(show: Show): CompileResult {
       }
       eventsPerClip[clip.id] = events.length - before;
     }
-    for (const [id, clipIds] of lit) {
-      const { name, dark } = show.profiles.find((p) => p.id === id)!;
-      const n = countLights(dark!);
-      diagnostics.push({
-        severity: 'error',
-        code: 'dark-lights',
-        clipIds,
-        message: `${clipIds.length === 1 ? 'A clip' : clipIds.length + ' clips'} on ${track.name} would light ${n === 1 ? 'a light' : n + ' lights'} that ${name} keeps dark (${formatLights(dark!)}). Receivers cannot hold them off. Split the strip there and set those parts to Solid black.`,
-      });
-    }
-    for (const [what, { clipIds, fix }] of previewOnly)
-      diagnostics.push({
-        severity: 'error',
-        code: 'preview-only',
-        clipIds,
-        message: `${what} on ${track.name} ${what.startsWith('“') ? 'is a custom effect that only plays' : 'only plays'} in Studio. Receivers cannot play it yet. ${fix} ${clipIds.length === 1 ? 'that clip' : 'those ' + clipIds.length + ' clips'} before you export.`,
-      });
   }
 
   // --- same-track overlaps
@@ -412,14 +414,6 @@ export function compileShow(show: Show): CompileResult {
       message: 'Muted and soloed tracks only affect the preview. Every track is exported.',
     });
   }
-  if (events.length > RECEIVER_MAX_EVENTS) {
-    diagnostics.push({
-      severity: 'error',
-      code: 'event-limit',
-      message: `The show needs at least ${events.length} events. Receivers play at most ${RECEIVER_MAX_EVENTS}.`,
-    });
-  }
-
   if (show.marks.some((m) => m.beat >= show.lengthBeats))
     diagnostics.push({
       severity: 'warning',
@@ -466,24 +460,62 @@ export function compileShow(show: Show): CompileResult {
     }))
     .filter((p) => p.props.length > 0);
 
-  const keys = keyCount(events);
-  if (keys > MAX_KEYS)
+  const cueBytes = cues.some((c) => c != null) ? CUE_BYTES : 0;
+  let keys = keyCount(events);
+  let eventCount = events.length;
+  let byteSize = HEADER_BYTES + events.length * EVENT_BYTES + keys * KEY_BYTES + cueBytes;
+  let layered: string | undefined;
+  if (beyond.size) {
+    const props = new Map<Id, number[]>();
+    for (const p of show.performers)
+      if (p.propId != null && p.profileId) props.set(p.profileId, [...(props.get(p.profileId) ?? []), p.propId]);
+    const file = encodeLayered(played, show.profiles, props, tm, show.lengthBeats);
+    layered = toBase64(file.body);
+    keys = file.keys;
+    eventCount = file.events;
+    byteSize = HEADER_BYTES + file.body.length + cueBytes;
+    for (const id of Object.keys(eventsPerClip)) delete eventsPerClip[id];
+    Object.assign(eventsPerClip, file.perClip);
+    events = file.outline.map((e) => ({
+      ...e,
+      effect: 'solid',
+      color: '#ffffff',
+      color2: '#000000',
+      speed: 1,
+      width: 0,
+      reverse: false,
+    }));
+    const what = [...beyond.keys()];
     diagnostics.push({
-      severity: 'error',
-      code: 'key-limit',
-      message: `Show uses ${keys} keyframes. Receivers support up to ${MAX_KEYS}.`,
+      severity: 'info',
+      code: 'new-receivers',
+      clipIds: [...new Set([...beyond.values()].flatMap((ids) => [...ids]))],
+      message: `This show uses ${what.length > 1 ? what.slice(0, -1).join(', ') + ' and ' + what.at(-1) : what[0]}. Receivers need firmware ${LAYERED_FIRMWARE} or later. Receivers → Firmware installs it.`,
     });
+    const limit = layeredLimit(file);
+    if (limit) diagnostics.push({ severity: 'error', ...limit });
+  } else {
+    if (events.length > RECEIVER_MAX_EVENTS)
+      diagnostics.push({
+        severity: 'error',
+        code: 'event-limit',
+        message: `The show needs at least ${events.length} events. Receivers play at most ${RECEIVER_MAX_EVENTS}.`,
+      });
+    if (keys > MAX_KEYS)
+      diagnostics.push({
+        severity: 'error',
+        code: 'key-limit',
+        message: `Show uses ${keys} keyframes. Receivers support up to ${MAX_KEYS}.`,
+      });
+  }
   const order: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
   diagnostics.sort((a, b) => order[a.severity] - order[b.severity]);
 
   return {
-    wire: { profiles, events, cues },
-    eventCount: events.length,
-    byteSize:
-      HEADER_BYTES +
-      events.length * EVENT_BYTES +
-      keys * KEY_BYTES +
-      (cues.some((c) => c != null) ? CUE_BYTES : 0),
+    wire: { profiles, events, cues, ...(layered && { layered }) },
+    eventCount,
+    keyCount: keys,
+    byteSize,
     eventsPerClip,
     diagnostics,
   };

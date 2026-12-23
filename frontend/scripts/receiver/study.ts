@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { showBinary } from '../../src/core/binary';
 import { compileShow, exportReadiness, HEADER_BYTES, EVENT_BYTES } from '../../src/core/compile';
 import { KEY_BYTES } from '../../src/core/animation';
 import { parseShow, serializeShow } from '../../src/core/schema';
-import { buildHost } from './host';
-import { checkLayers } from './checkLayers';
+import { buildHost, buildPlayer } from './host';
+import { checkLayered } from './checkLayered';
 import { checkMinute } from './checkMinute';
 import { checkProduction } from './checkProduction';
 import { checkRemote } from './checkRemote';
@@ -98,7 +98,9 @@ function gaps(frame: number[]) {
 }
 
 function study(dir: string) {
-  const run = buildHost(dir);
+  const run = buildHost(dir, 'current');
+  const released = buildPlayer(dir, 'released'),
+    current = buildPlayer(dir, 'current');
   const files = compareEncoders();
   function frames(name: Name, times: number[]) {
     const rows = run(files.get(name)!, times);
@@ -115,7 +117,6 @@ function study(dir: string) {
     assert(accepted && accepted.every((row) => row.actual.every((rgb) => rgb === 0x123456)));
     const oversized = exceed(file, name === 'keys1024');
     assert.equal(run(oversized, []), null);
-    assert.equal(run(oversized, [], true), null);
   }
   const hold = frames('hit', [309999, 310000, 312000, 314999, 315000]);
   for (const row of hold.slice(1, 4)) assert.deepEqual(row.actual, row.reference);
@@ -178,16 +179,7 @@ function study(dir: string) {
   checkMinute(run, files.get('minute')!);
   checkProduction(run);
   checkRemote(dir);
-  checkLayers(
-    run,
-    (sketch) => {
-      const trial = join(dir, 'trial');
-      mkdirSync(trial);
-      return buildHost(trial, sketch);
-    },
-    files,
-    times,
-  );
+  checkLayered(released, current, files);
 }
 
 const dir = mkdtempSync(join(tmpdir(), 'picolume-study-'));

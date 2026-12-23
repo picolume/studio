@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { compatible, declared, receiverIssue, type ReceiverScan, type ReceiverInfo } from '../core/fleet';
+import { LAYERED_FORMAT } from '../core/layered';
 import { profileLights, routes } from '../core/props';
 import { getBackend } from '../platform/backend';
 import { rescan } from '../state/devices';
@@ -13,6 +14,8 @@ type Props = {
   busy: boolean;
   setBusy: (busy: boolean) => void;
 };
+/** What the firmware in this Studio plays. */
+const current = { format: LAYERED_FORMAT };
 export function ReceiverTools({ mode, scan, busy, setBusy }: Props) {
   const all = scan?.receivers ?? [];
   const targets = all.filter((t) => t.mode === 'upload');
@@ -22,7 +25,8 @@ export function ReceiverTools({ mode, scan, busy, setBusy }: Props) {
   const [review, confirm] = useState<string>();
   const [status, report] = useState('');
   const [board, choose] = useState('');
-  const selected = targets.find((t) => t.board === board) ?? (!board ? targets.find(compatible) : undefined);
+  const selected =
+    targets.find((t) => t.board === board) ?? (!board ? targets.find((t) => compatible(t)) : undefined);
   const show = useEditor((s) => s.show);
   const profileId = show.performers.find((p) => p.propId != null && p.propId === selected?.propId)?.profileId;
   const profile = show.profiles.find((p) => p.id === profileId);
@@ -103,7 +107,9 @@ export function ReceiverTools({ mode, scan, busy, setBusy }: Props) {
                 {r.drive} · {r.propId ? 'Prop #' + r.propId : 'Unknown prop'}
               </span>
               <span>{[r.firmware || 'Unreported', declared(r)].filter(Boolean).join(' · ')}</span>
-              <b className={compatible(r) ? 'ready' : 'warning'}>{receiverIssue(r) ?? 'Compatible'}</b>
+              <b className={compatible(r, current) ? 'ready' : 'warning'}>
+                {receiverIssue(r) ?? (compatible(r, current) ? 'Up to date' : 'Update available')}
+              </b>
             </div>
           ))}
           <div className="serviceCard">
@@ -152,9 +158,9 @@ export function ReceiverTools({ mode, scan, busy, setBusy }: Props) {
                             onClick={() =>
                               perform(
                                 () => getBackend().installReceiver(target, bundle.sha256),
-                                'Image sent. After the board restarts, reconnect holding CONFIG and check for ' +
+                                'Image sent. After the board restarts, reconnect holding CONFIG and check that it shows ' +
                                   bundle.version +
-                                  ' · v5 above.',
+                                  ' above.',
                               )
                             }
                           >
@@ -194,17 +200,19 @@ export function ReceiverTools({ mode, scan, busy, setBusy }: Props) {
                 onChange={(e) => choose(e.target.value)}
               >
                 <option value="" disabled>
-                  Select a v5 receiver
+                  Select a receiver
                 </option>
-                {targets.filter(compatible).map((t) => (
-                  <option key={t.drive} value={t.board}>
-                    Prop #{t.propId} · {t.drive} · {t.testPort || 'No serial match'}
-                  </option>
-                ))}
+                {targets
+                  .filter((t) => compatible(t))
+                  .map((t) => (
+                    <option key={t.drive} value={t.board}>
+                      Prop #{t.propId} · {t.drive} · {t.testPort || 'No serial match'}
+                    </option>
+                  ))}
               </select>
             </label>
             {!selected ? (
-              <p>Connect a v5 receiver or check Firmware.</p>
+              <p>Connect a receiver or check Firmware.</p>
             ) : !profile ? (
               <p className="warning">Assign a hardware profile to this prop in Roster &amp; hardware first.</p>
             ) : (

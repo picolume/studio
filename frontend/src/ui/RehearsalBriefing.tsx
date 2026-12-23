@@ -124,8 +124,8 @@ export function RehearsalBriefing() {
         </div>
       </div>
       <p>
-        v{readiness.format} · {readiness.events}/{readiness.maxEvents} events · {readiness.keys}/
-        {readiness.maxKeys.toLocaleString()} keys · {readiness.bytes.toLocaleString()} bytes
+        {readiness.events}/{readiness.maxEvents} events · {readiness.keys}/{readiness.maxKeys.toLocaleString()}{' '}
+        keys · {readiness.bytes.toLocaleString()} bytes
       </p>
       {readiness.issues.slice(0, 3).map(({ severity, message }, i) => (
         <p className={severity} key={i}>

@@ -1,7 +1,6 @@
 package device
 
 import (
-	"fmt"
 	"regexp"
 	"slices"
 	"strconv"
@@ -11,7 +10,7 @@ import (
 // A receiver says what it plays in PICOLUME.TXT.
 //
 //	format=5        the version every Studio looks for
-//	formats=5,6     every show file version it plays, including format
+//	formats=5,7     every show file version it plays, including format
 //	features=L1     named playback features beyond those versions
 //
 // Receiver 0.3.0 writes only format, which means that version and nothing else.
@@ -101,7 +100,7 @@ func (r Receiver) Missing(need Needs) string {
 	case r.Format == 0 || len(r.Formats) == 0:
 		return "show format unconfirmed"
 	case !slices.Contains(r.Formats, need.Format):
-		return fmt.Sprintf("plays %s, needs v%d", versions(r.Formats), need.Format)
+		return "needs a firmware update to play this show"
 	}
 	for _, f := range need.Features {
 		if !slices.Contains(r.Features, f) {
@@ -109,12 +108,4 @@ func (r Receiver) Missing(need Needs) string {
 		}
 	}
 	return ""
-}
-
-func versions(all []int) string {
-	out := make([]string, len(all))
-	for i, n := range all {
-		out[i] = "v" + strconv.Itoa(n)
-	}
-	return strings.Join(out, ", ")
 }

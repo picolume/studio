@@ -62,7 +62,6 @@ interface Shown {
 }
 const supportNames: Record<LookSupport['state'], string> = {
   fits: 'Fits the receiver',
-  preview: 'Preview only',
   blocked: 'Does not fit',
 };
 
@@ -231,7 +230,7 @@ function Comparison({ target, api, close }: { target: LookTarget; api?: Assistan
                   ))}
                 </optgroup>
               )}
-              <optgroup label="Receivers can play">
+              <optgroup label="Built-in effects">
                 {Object.values(EFFECTS)
                   .filter((d) => d.kind === 'native')
                   .map((d) => (
@@ -240,7 +239,7 @@ function Comparison({ target, api, close }: { target: LookTarget; api?: Assistan
                     </option>
                   ))}
               </optgroup>
-              <optgroup label="Preview only">
+              <optgroup label="Your own">
                 {Object.keys(customStarts).map((name) => (
                   <option key={name} value={'custom:' + name}>
                     {name}
@@ -419,16 +418,12 @@ function Support({ support: s }: { support: LookSupport }) {
         </details>
       )}
       <dl>
-        <dt>{s.state === 'preview' ? 'Rest of the show' : 'Whole show'}</dt>
+        <dt>Whole show</dt>
         <dd>
           {s.events} of {s.maxEvents} events · {s.keys} of {s.maxKeys.toLocaleString('en-US')} keys
         </dd>
         <dt>This clip</dt>
-        <dd>
-          {s.state === 'preview'
-            ? 'Not counted. No receiver can play it.'
-            : s.clipEvents + (s.clipEvents === 1 ? ' event' : ' events')}
-        </dd>
+        <dd>{s.clipEvents + (s.clipEvents === 1 ? ' event' : ' events')}</dd>
       </dl>
       {s.elsewhere > 0 && (
         <p>

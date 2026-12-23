@@ -1,5 +1,6 @@
 import type { Clip, LightSequence, SequenceStep, Show, Track } from './model';
-import { compileShow, RECEIVER_MAX_EVENTS, keyCount } from './compile';
+import { compileShow, RECEIVER_MAX_EVENTS, maxEventsOf } from './compile';
+import { LAYERED_MAX_EVENTS } from './layered';
 import { newId } from './ids';
 import { laterPiece } from './layers';
 import { looksIn } from './parts';
@@ -63,9 +64,9 @@ export function planSequence(show: Show, steps: SequenceStep[], trackId: string,
   if (!track || track.lock) return { error: 'Choose an unlocked track.', code: 'locked_track' };
   if (!Number.isInteger(repeats) || repeats < 1 || !steps.length || repeats * steps.length > RECEIVER_MAX_EVENTS)
     return { error: 'Choose fewer repeats to fit the receiver event limit.', code: 'budget_exceeded' };
-  if (steps.reduce((n, s) => n + looksIn(s).length, 0) * repeats > RECEIVER_MAX_EVENTS)
+  if (steps.reduce((n, s) => n + looksIn(s).length, 0) * repeats > LAYERED_MAX_EVENTS)
     return {
-      error: 'Reduce the number of parts, steps or plays to fit the 512-event limit.',
+      error: 'Reduce the number of parts, steps or plays to fit the receiver event limit.',
       code: 'budget_exceeded',
     };
   const end = start + totalBeats(steps) * repeats;
@@ -75,29 +76,24 @@ export function planSequence(show: Show, steps: SequenceStep[], trackId: string,
   const overlaps = show.clips.filter((c) => c.trackId === trackId && c.start < end && c.start + c.length > start);
   const added = sequenceClips(steps, trackId, start, repeats);
   const clips = [...clearSpan(show.clips, [track], start, end, tempoMapOf(show.tempo)), ...added];
-  const { eventCount, eventsPerClip, diagnostics, wire } = compileShow({ ...show, clips });
+  const { eventCount, eventsPerClip, diagnostics, wire, keyCount } = compileShow({ ...show, clips });
   const keyError = diagnostics.find((d) => d.code === 'key-limit');
   if (keyError) return { error: keyError.message, code: 'budget_exceeded', check: keyError.code };
   const mismatch = diagnostics.find((d) => d.code === 'segment-size' && d.clipIds?.includes(added[0]!.id));
   if (mismatch) return { error: mismatch.message, check: mismatch.code };
-  if (eventCount > RECEIVER_MAX_EVENTS)
+  if (diagnostics.some((d) => d.code === 'event-limit'))
     return {
-      error: `This would exceed the ${RECEIVER_MAX_EVENTS}-event limit. Shorten the sequence or free up events.`,
+      error: `This would exceed the ${maxEventsOf(wire).toLocaleString('en-US')}-event limit. Shorten the sequence or free up events.`,
       code: 'budget_exceeded',
     };
-  // A preview-only step has no events, though its track may still have props.
-  const preview = diagnostics.filter((d) => d.code === 'preview-only').flatMap((d) => d.clipIds ?? []);
-  if (!added.some((c) => eventsPerClip[c.id] || preview.includes(c.id)))
-    return { error: 'Choose a track with assigned props.' };
+  if (!added.some((c) => eventsPerClip[c.id])) return { error: 'Choose a track with assigned props.' };
   return {
     clips,
     ids: added.map((c) => c.id),
     overlaps: overlaps.length,
     eventCount,
-    keys: keyCount(wire.events),
-    previewOnly: added.some((c) => preview.includes(c.id)),
-    dark: diagnostics.find((d) => d.code === 'dark-lights' && added.some((c) => d.clipIds?.includes(c.id)))
-      ?.message,
+    maxEvents: maxEventsOf(wire),
+    keys: keyCount,
   };
 }
 

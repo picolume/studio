@@ -11,6 +11,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileShow } from '../src/core/compile';
 import { afterglow, openingShow, lightCheck, staffShow, designerShow } from '../src/core/studio';
+import { productionShow } from '../src/core/production.fixture';
 import { showBinary } from '../src/core/binary';
 import { createHash } from 'node:crypto';
 
@@ -21,6 +22,7 @@ for (const [key, make] of Object.entries({
   check: lightCheck,
   staff: staffShow,
   designer: designerShow,
+  looks: () => productionShow({ playable: false }),
 })) {
   const out = resolve(here, '../../internal/showbin/testdata/' + key + '_wire.json');
   const r = compileShow(make());

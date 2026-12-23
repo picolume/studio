@@ -259,7 +259,7 @@ export interface ColorStop {
 /**
  * A look drawn from its own controls instead of a receiver effect. Color, motion
  * and brightness are separate, so editing one leaves the others alone. Levels run
- * 0-255 and apply before the hardware profile's limit. No receiver plays these yet.
+ * 0-255 and apply before the hardware profile's limit.
  */
 export interface CustomEffect {
   name: string;
@@ -352,7 +352,7 @@ export interface StripSegment {
 
 /** How a layer joins what is below it on the same lights. */
 export type LayerMode = 'replace' | 'mix' | 'scale' | 'add';
-/** Another look over some of a clip's lights. No receiver plays these yet. */
+/** Another look over some of a clip's lights. */
 export interface LightLayer {
   saved?: SavedLink;
   id: Id;
@@ -374,7 +374,7 @@ export interface LightLayer {
   keys?: LightKey[];
   custom?: CustomEffect;
 }
-/** How a clip takes over from what was showing. Without one it cuts. No receiver plays these yet. */
+/** How a clip takes over from what was showing. Without one it cuts. */
 export interface LightBlend {
   kind: 'cross' | 'black';
   length: EffectClock;

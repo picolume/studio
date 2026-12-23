@@ -397,7 +397,6 @@ describe('palettes and files', () => {
   it('names the conditions a look depends on', () => {
     expect(lookNeeds(ribbon, 62)).toEqual([
       'Set up on 62 lights. On another count, you choose what stays the same.',
-      'Receivers cannot play it yet. It only previews in Studio.',
     ]);
     expect(lookNeeds(custom('Rising light'), 62).slice(0, 2)).toEqual([
       'Colors by height need a drawn prop. Without one they follow the strip.',

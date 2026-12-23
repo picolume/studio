@@ -125,13 +125,13 @@ Choose **Add keyframes** on a strip effect in the sequence editor or inspector. 
 
 Choose **Custom effect** in the effect list of a step, part or clip. Color, motion and brightness have separate controls, so shortening a trail leaves its speed and colors alone. Drag color stops along the bar and choose whether they follow the path, height, time or the moving head. Set the lap in seconds or counts, then the head width, trail length and levels. Click a light on the preview strip to see where its color comes from. **Put back** returns to the look you opened.
 
-**Receivers cannot play custom effects yet.** They preview in the editor and on the field, and a show with one on its timeline will not export. Choose a receiver effect for those clips first. Earlier Studio versions refuse to open a show that contains one.
+Receivers with firmware 0.4.0 or later play custom effects as previewed. Studio picks the right file format by itself. Earlier Studio versions refuse to open a show that contains one.
 
 ### Layer and blend looks
 
 Select a clip or sequence step. Under **Layers**, choose **Add layer** and enter its lights, such as 83–89. A layer can replace what is below it, mix with it, scale its brightness or add light, for the whole clip or part of it. Everything underneath keeps running. The eye and isolate buttons change only your preview. Turn off **In the show** to leave a layer out.
 
-Set **Starts with** to **Crossfade** or **Fade through black** to blend in from the look before, which can keep moving or hold its last frame. **Explain a light** shows every look, layer and blend behind one light at the playhead. Like custom effects, layers and blends preview in Studio and block export.
+Set **Starts with** to **Crossfade** or **Fade through black** to blend in from the look before, which can keep moving or hold its last frame. **Explain a light** shows every look, layer and blend behind one light at the playhead. Receivers with firmware 0.4.0 or later play layers and blends too.
 
 ### Compare looks
 
@@ -153,13 +153,13 @@ On a prop with a different number of lights, choose whether to keep the lap time
 
 ### Protect hidden strip
 
-In **Prop designer**, enter **Lights kept dark** for strip that must never show, such as a run behind the frame. Studio keeps those lights black under everything and blocks export if a receiver would light them.
+In **Prop designer**, enter **Lights kept dark** for strip that must never show, such as a run behind the frame. Studio and the receivers keep those lights black under everything.
 
 To try the wing design with music and a matching rehearsal ZIP, run `npm run samples -- --designer` in `frontend` and open **Prism Wings.lum** from `build/bin/rehearsal`.
 
 ### Receiver compatibility
 
-Studio writes **v5** for every show. Receiver 0.3.0 accepts only v5. Open older .lum projects and export them again. Rebuild older rehearsal ZIPs from their Project.lum files. The remote still reads the CUE1 trailer.
+**One receiver firmware plays every show.** Receiver 0.4.0 plays all existing shows and the ones with custom effects, layers and blends. Studio writes the format a show needs, and **View export checks** says when a show needs 0.4.0. Shows with only built-in effects still play on 0.3.0. Open older .lum projects and export them again. Rebuild older rehearsal ZIPs from their Project.lum files. The remote needs no update.
 
 Each effect supports up to 16 keys, with 1,024 keys per show including repeats. Each part uses one event per step per play, with 512 events for the entire show. When a part changes look partway through a clip, every part of that clip uses another event. Saved templates consume no events until placed.
 
@@ -167,7 +167,7 @@ Each effect supports up to 16 keys, with 1,024 keys per show including repeats. 
 
 1. Save your project. In Windows Studio, open **Receivers → Firmware**. The bundled image targets a Raspberry Pi Pico RP2040 with 2 MB flash and a 1 MB filesystem.
 2. Eject the receiver if connected. Hold BOOTSEL while connecting just one receiver. Check the drive letter, choose **Review installation**, then confirm the board. BOOTSEL cannot distinguish a receiver from a remote or another Pico. Installation replaces its program.
-3. After restart, hold CONFIG while reconnecting. Verify the physical prop ID, firmware 0.3.0 and format v5. The board reports these in PICOLUME.TXT. Correct duplicate IDs on the receivers. A drive without confirmed v5 support blocks the whole batch.
+3. After restart, hold CONFIG while reconnecting. Verify the physical prop ID and firmware 0.4.0. The board reports these in PICOLUME.TXT. Correct duplicate IDs on the receivers. A drive that cannot play the show blocks the whole batch.
 4. In **Light test**, choose a receiver with a hardware profile and a matching USB serial connection, then select the whole strip or a named part. Test the endpoints, run a chase, or sample evenly spaced LEDs. The receiver stops after five seconds, lights at most 16 pixels at once and limits brightness to the lower of the profile cap or 24/255. The show stays on the drive.
 5. Switch to **Show** and review all drives before uploading.
 
@@ -180,7 +180,7 @@ PicoLume Studio has a new editor, field renderer, formation tools, custom sequen
 * Legacy Studio archives with `project.json` import at 120 BPM to preserve timestamps. Available music clips play as one mix, preserving their timing and volume. Mixes over 20 minutes require a replacement recording for preview. Original field positions are fitted to the field and may need adjustment. Unsupported clips may be omitted. Check the import notices and save a new file. PicoLume Studio writes schema 2 `show.json` archives. Keep originals separate, especially when using new effects.
 * The field samples strips and approximates brightness, color, and random effects. The inspector ribbon illustrates an effect independently of playback. Confirm physical appearance on a small set of props before deployment.
 * The desktop **Receivers** panel scans attached hardware. Receivers report their physical prop numbers. Review every target before uploading. Studio checks receiver markers, rejects changes and duplicate IDs, and reads back each file. Only identified PicoLume serial ports are eligible for automatic reload. Eject any remaining drives in Windows and reconnect without CONFIG. The receiver ledger lives in the user config directory under `PicoLumeStudio`. No hardware is required for export.
-* The v5 format supports 224 prop IDs and 512 events. The standard receiver firmware selects IDs 1–20. Use **18-prop light check** to test RGB and each numbered prop. See the included manual for the test sequence. Beat Pulse uses a colored solid and a blackout per full count. Prism and Field Wipe split targets into up to eight position bands. Fix blocking diagnostics before uploading.
+* A show can address 224 props. It can use 512 events, or 2,048 with custom looks. The standard receiver firmware selects IDs 1–20. Use **18-prop light check** to test RGB and each numbered prop. See the included manual for the test sequence. Beat Pulse uses a colored solid and a blackout per full count. Prism and Field Wipe split targets into up to eight position bands. Fix blocking diagnostics before uploading.
 * Save explicitly. PicoLume Studio warns when switching documents or closing with unsaved changes. **Recent & recovery** stores five local editing sessions after a short pause, with music. Desktop keeps a previous save for up to five projects in the user configuration directory under PicoLumeStudio/Recovery. Restored copies have no original save path. Browser recovery lives in IndexedDB on this site and device.
 
 On Windows, **Recent & recovery** lists the last eight projects you opened or saved. A normal save checks for external changes before replacing your project. If another editor has saved the same file, use **Save as** and compare the two copies.
@@ -195,7 +195,7 @@ For an independent conversion comparison, run `npm run check:migration -- "path/
 
 The [Milestone 1E receiver study](docs/RECEIVER-FEASIBILITY.md) compares the 2026 lighting reference with v5 playback. Run `npm run check:receiver` in `frontend` with the two source checkouts and toolchain listed there. The experiment uses simulated LEDs and leaves devices untouched.
 
-The same command runs the [Milestone 1F compatibility prototype](docs/RECEIVER-COMPATIBILITY.md). It replays v5 files and checks layered playback against the 2026 reference. Studio still exports and uploads v5 only. `npm run check:board -- <folder>` compiles [a trial receiver image](docs/RECEIVER-COMPATIBILITY.md#time-the-layered-player-on-a-board) and reports its memory use. It does not touch a device.
+The same command checks [the receiver firmware](docs/RECEIVER-COMPATIBILITY.md) against released 0.3.0 for existing shows and against Studio's preview for custom looks. `npm run check:speed` estimates its frame time on a simulated Pico. `npm run check:board -- <folder>` compiles it and saves what a [test on a real prop](docs/RECEIVER-COMPATIBILITY.md#test-on-a-real-prop) needs. None of them touches a device.
 
 From a clean Studio Git checkout, run `./release-local.ps1 -Install` to build and test the Windows package, then collect it alongside the matching source ZIP, revision, guide, field checklist, samples and SHA-256 checksums under `build/bin/release`. This command does not publish anything. To rebuild from the source ZIP, extract it and run `./build-windows.ps1 -Install -Package` followed by `./test-package.ps1` with the tools below.
 

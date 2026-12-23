@@ -113,7 +113,7 @@ func (a *App) UploadShow(show showbin.Show, reviewed []device.Receiver) (*Upload
 		expected[r.Drive] = r
 	}
 	seen := make(map[int]bool)
-	need := device.Needs{Format: showbin.FormatVersion}
+	need := device.Needs{Format: show.Version()}
 	for _, r := range targets {
 		if !reflect.DeepEqual(expected[r.Drive], r) {
 			return nil, changed

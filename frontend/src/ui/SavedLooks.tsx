@@ -926,7 +926,6 @@ function PlaceSaved({ item, version, close }: { item: SavedItem; version: number
       )}
       {!ready && build && <p className="warning">Choose what plays on every part first.</p>}
       {plan?.error && <p className="warning">{plan.error}</p>}
-      {plan?.dark && <p className="warning">{plan.dark}</p>}
       {!!plan?.overlaps && (
         <label className="check warning">
           <input type="checkbox" checked={replace} onChange={(e) => confirm(e.target.checked)} />

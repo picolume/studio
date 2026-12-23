@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,10 +12,15 @@ const historical =
   process.env.PICOLUME_2026_SKETCH ??
   join(picolume, '../Band Show/Updated Show 2026/prop_receiver_show_2026/prop_receiver_show_2026.ino');
 
-// Compile only the known playback sections. Never include board setup, radio or USB.
-function pinned(path: string, digest: string) {
+const digest = (text: string) => createHash('sha256').update(text).digest('hex');
+function pinned(path: string, expected: string) {
   const text = readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
-  assert.equal(createHash('sha256').update(text).digest('hex'), digest, 'Different receiver source: ' + path);
+  // Boards differ in where the button is. It has nothing to do with the lights.
+  assert.equal(
+    digest(text.replace(/(#define CONFIG_BUTTON_PIN) \d+/, '$1 13')),
+    expected,
+    'Different receiver source: ' + path,
+  );
   return text;
 }
 
@@ -29,29 +34,30 @@ function sections(text: string) {
   };
 }
 
+/** Receiver 0.3.0, as released. Newer firmware has to draw its shows the same way. */
+const released = 'fe87c19';
+export function releasedText() {
+  const text = execFileSync('git', ['show', released + ':./picolume_receiver.ino'], {
+    cwd: receiverDir,
+    encoding: 'utf8',
+  });
+  assert.equal(digest(text), 'eea8b14e7c3f518c91cf75700013ca5710fdc0391d2886ebcbc2e38617e23c83');
+  return text;
+}
 export const receiverText = () =>
-  pinned(
-    join(receiverDir, 'picolume_receiver.ino'),
-    'eea8b14e7c3f518c91cf75700013ca5710fdc0391d2886ebcbc2e38617e23c83',
-  );
+  readFileSync(join(receiverDir, 'picolume_receiver.ino'), 'utf8').replace(/\r\n/g, '\n');
 export const receiverSketch = () => sections(receiverText());
 export const remoteSketch = () =>
   sections(
-    pinned(
-      join(receiverDir, '../picolume_remote/picolume_remote.ino'),
-      '018a6b88cd40116103791e3b58b681db1ef9e4fb36147b4d99c6f0b4919a8f44',
-    ),
+    readFileSync(join(receiverDir, '../picolume_remote/picolume_remote.ino'), 'utf8').replace(/\r\n/g, '\n'),
   );
 
-/** Builds the released receiver, or the sketch meant for a timing trial. */
-export function buildHost(dir: string, trial?: string) {
-  const fw = trial ? sections(trial) : receiverSketch();
-  const keys = pinned(
-    join(receiverDir, 'Keyframes.h'),
-    '1b51b80cf97345f40330afa66b5d6fc71427099c095100fe2872f804a3184e5f',
-  );
-  const ref = sections(pinned(historical, '03969bd312a82d18309b5044f8d4a8bfe807275da75bc5f179246302da838c82'));
-  writeFileSync(join(dir, 'Keyframes.h'), keys);
+export type Version = 'released' | 'current';
+/** Selects the loader, scheduler and drawing code. Never board setup, radio or USB. */
+export function selectReceiver(dir: string, version: Version) {
+  const fw = sections(version === 'released' ? releasedText() : receiverText());
+  for (const name of ['Keyframes.h', ...(version === 'current' ? ['LayeredShow.h'] : [])])
+    copyFileSync(join(receiverDir, name), join(dir, name));
   writeFileSync(
     join(dir, 'receiver.inc'),
     [
@@ -65,6 +71,42 @@ export function buildHost(dir: string, trial?: string) {
       fw('void selectEffect(', '// ====================== SETUP '),
     ].join('\n'),
   );
+}
+function compile(dir: string, source: string, version: Version) {
+  const exe = join(dir, source.replace('.cpp', '-' + version) + (process.platform === 'win32' ? '.exe' : ''));
+  const define = version === 'current' ? ['-DCURRENT'] : [];
+  // The folder with the selected sections comes first. Its headers belong to this version.
+  execFileSync('g++', ['-std=c++17', '-O2', ...define, '-I', dir, join(here, source), '-o', exe], { cwd: dir });
+  return exe;
+}
+
+/** Plays any show file for any props. A refused file gives null. */
+export function buildPlayer(dir: string, version: Version) {
+  selectReceiver(dir, version);
+  const exe = compile(dir, 'play.cpp', version);
+  return (bytes: Uint8Array, wanted: { prop: number; times: number[] }[]): (Uint32Array[] | null)[] => {
+    const file = join(dir, 'play-' + version + '.bin');
+    writeFileSync(file, bytes);
+    const out = execFileSync(exe, [file], {
+      input: wanted.map(({ prop, times }) => [prop, ...times].join(' ')).join('\n') + '\n',
+      maxBuffer: 1 << 30,
+    });
+    const words = new Uint32Array(out.buffer.slice(out.byteOffset, out.byteOffset + out.length));
+    let at = 0;
+    const result = wanted.map(({ times }) => {
+      const leds = words[at++]!;
+      if (!leds) return null;
+      return times.map(() => words.subarray(at, (at += leds)));
+    });
+    assert.equal(at, words.length, 'unexpected output');
+    return result;
+  };
+}
+
+/** Compares a show with the 2026 program. */
+export function buildHost(dir: string, version: Version) {
+  selectReceiver(dir, version);
+  const ref = sections(pinned(historical, '03969bd312a82d18309b5044f8d4a8bfe807275da75bc5f179246302da838c82'));
   writeFileSync(
     join(dir, 'historical.inc'),
     [
@@ -74,19 +116,15 @@ export function buildHost(dir: string, trial?: string) {
       ref('// BEGIN Timeline', '// END Effects'),
     ].join('\n'),
   );
-  const exe = join(dir, process.platform === 'win32' ? 'receiver.exe' : 'receiver');
-  const define = trial ? ['-DBOARD_TRIAL'] : [];
-  execFileSync('g++', ['-std=c++17', '-O2', ...define, '-I', dir, join(here, 'host.cpp'), '-o', exe], {
-    cwd: dir,
-  });
-  return (bytes: Uint8Array, times: (number | 'A' | 'B' | 'C' | 'D' | 'sweep')[], candidate = false) => {
+  const exe = compile(dir, 'host.cpp', version);
+  return (bytes: Uint8Array, times: number[]) => {
     writeFileSync(join(dir, 'sample.bin'), bytes);
-    const args = times.map(String);
-    if (candidate) args.unshift('--candidate');
-    const [status, ...rows] = execFileSync(exe, args, { cwd: dir, encoding: 'utf8' }).trim().split(/\r?\n/);
+    const [status, ...rows] = execFileSync(exe, times.map(String), { cwd: dir, encoding: 'utf8' })
+      .trim()
+      .split(/\r?\n/);
     if (status === 'rejected') return null;
     assert.equal(status, 'accepted');
-    assert.equal(rows.length, times.filter((t) => t !== 'sweep').length);
+    assert.equal(rows.length, times.length);
     return rows.map((row) => {
       const [head, ...rgb] = row.trim().split(' ').map(Number);
       assert.equal(rgb.length, 3 * 164);

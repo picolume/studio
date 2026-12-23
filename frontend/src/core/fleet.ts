@@ -9,18 +9,19 @@ import type { Show } from './model';
  * ledger only fills in props that are not plugged in.
  */
 
-import { RECEIVER_FORMAT } from './compile';
+import { RECEIVER_FORMAT, formatOf, type WireShow } from './compile';
 
 /** What a show file asks of a receiver. */
 export interface Needs {
   format: number;
   features?: readonly string[];
 }
-/** Every show Studio exports today. */
+/** A show without custom looks, which every receiver since 0.3.0 plays. */
 const exported: Needs = { format: RECEIVER_FORMAT };
+export const needsOf = (wire: WireShow): Needs => ({ format: formatOf(wire) });
 
 const versions = (r: ReceiverInfo) => r.formats ?? (r.format ? [r.format] : []);
-/** What a receiver declares, such as "v5, v6 · L1". */
+/** What a receiver declares, such as "v5, v7". */
 export const declared = (r: ReceiverInfo) =>
   [
     versions(r)
@@ -38,14 +39,13 @@ export function receiverIssue(r: ReceiverInfo, needs = exported): string | null 
   if (r.idSource !== 'device' || r.propId == null || !r.board) return 'Receiver identity unconfirmed';
   if (!r.firmware) return 'Firmware version missing';
   if (!r.format) return 'Show format unconfirmed';
-  if (!versions(r).includes(needs.format))
-    return `Plays ${declared({ ...r, features: [] })}, needs v${needs.format}`;
+  if (!versions(r).includes(needs.format)) return 'Needs a firmware update to play this show';
   const missing = needs.features?.find((f) => !r.features?.includes(f));
   return missing ? 'Does not play ' + missing : null;
 }
 
-export function compatible(r: ReceiverInfo) {
-  return receiverIssue(r) === null;
+export function compatible(r: ReceiverInfo, needs = exported) {
+  return receiverIssue(r, needs) === null;
 }
 export interface LightRequest {
   pattern: number;

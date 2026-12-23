@@ -6,6 +6,7 @@ import { serializeShow, parseShow } from '../core/schema';
 import { importLegacyProject } from '../core/legacy';
 import { webFiles } from './webFiles';
 import { compileShow } from '../core/compile';
+import { productionShow } from '../core/production.fixture';
 import { showBinary } from '../core/binary';
 import { rehearsal, rehearsalArchive } from '../core/rehearsal';
 import { createHash } from 'node:crypto';
@@ -27,6 +28,7 @@ it.each(
     check: lightCheck,
     staff: staffShow,
     designer: designerShow,
+    looks: () => productionShow({ playable: false }),
   }),
 )('keeps %s output identical to the Go contract fixture', (key, make) => {
   const fx = JSON.parse(readFileSync('../internal/showbin/testdata/' + key + '_wire.json', 'utf8'));

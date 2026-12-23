@@ -372,7 +372,7 @@ function SequenceEditor({
             Beats {count(start)} – {count(start + duration * repeats)}
             {plan.clips && (
               <p>
-                {plan.eventCount} / {RECEIVER_MAX_EVENTS} show events{' '}
+                {plan.eventCount} / {plan.maxEvents} show events{' '}
                 {!!plan.keys && (
                   <>
                     {' '}
@@ -409,13 +409,6 @@ function SequenceEditor({
             )}
           </div>
         )}
-        {plan.previewOnly && (
-          <p className="warning">
-            This sequence has a custom effect, layer or blend. You can place and rehearse it here, but the show
-            will not export while it is on the timeline.
-          </p>
-        )}
-        {plan.dark && <p className="warning">{plan.dark}</p>}
         {plan.error ? (
           <p className="warning">{plan.error}</p>
         ) : (

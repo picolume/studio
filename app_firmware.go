@@ -19,7 +19,7 @@ type FirmwareBundle struct {
 var image, bundle = loadImage()
 
 func loadImage() ([]byte, *FirmwareBundle) {
-	const version = "0.3.0"
+	const version = "0.4.0"
 	b, err := images.ReadFile("receiver/PicoLume-" + version + ".uf2")
 	if err != nil || !device.ValidImage(b) {
 		return nil, nil

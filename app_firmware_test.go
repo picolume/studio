@@ -8,7 +8,7 @@ import (
 )
 
 func TestBundle(t *testing.T) {
-	if _, err := images.ReadFile("receiver/PicoLume-0.3.0.uf2"); err == nil && (bundle == nil || len(bundle.SHA256) != 64) {
+	if _, err := images.ReadFile("receiver/PicoLume-0.4.0.uf2"); err == nil && (bundle == nil || len(bundle.SHA256) != 64) {
 		t.Fatal("invalid embedded image")
 	}
 	rig := newRig(t, 1)

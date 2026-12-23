@@ -139,7 +139,6 @@ The minute has been [authored with Studio's own looks](../frontend/src/core/minu
 | Studio does not round colors during a blend. | At most 3 of 255 levels. |
 | Studio colors drift smoothly and the program's move one light at a time. | None with hard color edges placed on whole lights, as in this version. Evenly spaced color stops shift the bands by half a band. |
 | The still bands at 5:10 need the shield divided into ten parts. | None. It makes ten rows in **Part timing** during the hit. |
-| Receivers cannot play the custom effects or blends. | The minute previews in Studio and blocks export. |
 
 The rest of the show has been [made the same way](../frontend/src/core/production.fixture.ts) and [compared with the program](../frontend/scripts/receiver/checkProduction.ts). Every light is within 4 of 255 levels in all 33 scenes and the ending, except for the climb above and two differences in the finale:
 

@@ -18,7 +18,7 @@ describe('buildFleet', () => {
   it('checks live v5 device identity before offering upload', () => {
     const live = rec({ propId: 1, board: '0123456789ABCDEF', format: 5, firmware: '0.3.0', idSource: 'device' });
     expect(compatible(live)).toBe(true);
-    expect(receiverIssue({ ...live, format: 6 })).toBe('Plays v6, needs v5');
+    expect(receiverIssue({ ...live, format: 6 })).toMatch(/firmware update/);
     expect(receiverIssue({ ...live, format: 0 })).toBe('Show format unconfirmed');
     expect(receiverIssue({ ...live, firmware: '' })).toBe('Firmware version missing');
     expect(receiverIssue({ ...live, idSource: 'studio' })).toBe('Receiver identity unconfirmed');
@@ -35,17 +35,17 @@ describe('buildFleet', () => {
   });
   it('trusts only the versions and features a receiver names', () => {
     const live = rec({ propId: 1, board: '0123456789ABCDEF', format: 5, firmware: '0.4.0', idSource: 'device' });
-    const both = { ...live, formats: [5, 6], features: ['L1'] };
-    const layered = { format: 6, features: ['L1'] };
+    const both = { ...live, formats: [5, 7], features: ['L1'] };
+    const layered = { format: 7, features: ['L1'] };
     expect(receiverIssue(both)).toBeNull();
     expect(receiverIssue(both, layered)).toBeNull();
-    expect(receiverIssue({ ...both, formats: [6], format: 6 })).toBe('Plays v6, needs v5');
+    expect(receiverIssue({ ...both, formats: [7], format: 7 })).toMatch(/firmware update/);
     expect(receiverIssue({ ...both, features: null }, layered)).toBe('Does not play L1');
     expect(receiverIssue({ ...both, features: ['L2'] }, layered)).toBe('Does not play L1');
     // Receiver 0.3.0 names one version and nothing else.
-    expect(receiverIssue(live, layered)).toBe('Plays v5, needs v6');
+    expect(receiverIssue(live, layered)).toBe('Needs a firmware update to play this show');
     expect(receiverIssue({ ...live, formats: null, features: null })).toBeNull();
-    expect([declared(live), declared(both), declared({ ...live, format: 0 })]).toEqual(['v5', 'v5, v6 · L1', '']);
+    expect([declared(live), declared(both), declared({ ...live, format: 0 })]).toEqual(['v5', 'v5, v7 · L1', '']);
   });
   it('lists every prop in the show as unknown when nothing is known', () => {
     const f = buildFleet(show, null, 'h1');

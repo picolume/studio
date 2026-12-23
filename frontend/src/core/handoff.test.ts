@@ -108,6 +108,14 @@ describe('comparing with an earlier version', () => {
   });
   it('says when lighting could not be compared', () => {
     const design = structuredClone(productionShow({ playable: false }));
+    const lighting = (now: Show, then: Show) =>
+      compareVersions(now, then, null, null).find((r) => r.what === 'Receiver lighting')!;
+    // Custom looks compare like any others.
+    const edited = structuredClone(design);
+    expect(lighting(design, edited)).toMatchObject({ same: true });
+    edited.clips.find((c) => c.start === 20)!.blend = undefined;
+    expect(lighting(design, edited).detail).toMatch(/^Differs between 0:20\.000 and 0:45/);
+    design.clips = [];
     const row = compareVersions(design, show(), null, null).find((r) => r.what === 'Receiver lighting')!;
     expect(row).toMatchObject({ same: null, detail: 'Not checked. The open show cannot be exported.' });
   });

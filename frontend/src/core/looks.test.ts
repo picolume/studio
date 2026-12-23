@@ -137,28 +137,22 @@ describe('three looks for the shield at 5:15', () => {
     expect([0, 1.2, 2, 3.2].map(brightest)).toEqual([0, 3, 5, 8]);
   });
 
-  it('reports the clip as preview only and counts the rest of the show', () => {
+  it('counts a custom look like any other', () => {
     const plain = season({
       effect: 'meteor',
       params: { color: '#ffffff', speed: 1, width: 0.25, reverse: false },
     });
     for (const c of plain.clips) delete c.blend;
     plain.clips[1]!.segments![4] = solid('Eye', 20, '#7800dc');
-    const fits = lookSupport(plain, 'drive');
-    expect(fits).toMatchObject({ state: 'fits', reasons: [], maxEvents: 512, maxKeys: 1024, elsewhere: 0 });
-    expect(fits.clipEvents).toBeGreaterThan(0);
-
-    const preview = lookSupport(withLook(plain, shield, looks.B), 'drive');
-    expect(preview).toMatchObject({ state: 'preview', clipEvents: 0, elsewhere: 0 });
-    expect(preview.events).toBe(fits.events - fits.clipEvents);
-    expect(preview.reasons.join()).toContain('Soft ribbon');
-
-    // Another clip that cannot export is not this look's fault, but it is still reported.
-    const other = withLook(plain, { clipId: 'gold', part: 'Shield' }, looks.B);
-    expect(lookSupport(other, 'drive')).toMatchObject({ state: 'fits', elsewhere: 1 });
+    const older = lookSupport(plain, 'drive');
+    expect(older).toMatchObject({ state: 'fits', reasons: [], maxEvents: 512, maxKeys: 1024, elsewhere: 0 });
+    expect(older.clipEvents).toBeGreaterThan(0);
+    const custom = lookSupport(withLook(plain, shield, looks.B), 'drive');
+    expect(custom).toMatchObject({ state: 'fits', reasons: [], maxEvents: 2048, elsewhere: 0 });
+    expect(custom.clipEvents).toBe(older.clipEvents);
   });
 
-  it('refuses a look that lights protected strip', () => {
+  it('keeps protected strip dark under any look', () => {
     const plain = season();
     for (const c of plain.clips) delete c.blend;
     plain.clips[1]!.segments![4] = solid('Eye', 20, '#7800dc');
@@ -167,7 +161,7 @@ describe('three looks for the shield at 5:15', () => {
       { clipId: 'drive', part: 'Back run' },
       solid('', 1, '#ffffff'),
     );
-    expect(lookSupport(back, 'drive')).toMatchObject({ state: 'blocked' });
+    expect(lookSupport(back, 'drive')).toMatchObject({ state: 'fits', maxEvents: 2048 });
   });
 });
 

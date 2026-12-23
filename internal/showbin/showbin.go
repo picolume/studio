@@ -1,4 +1,4 @@
-// Package showbin writes PicoLume v5 show.bin files.
+// Package showbin writes PicoLume show.bin files. V5 is described here and v7 in layered.go.
 //
 // Unlike the original Studio's bingen package, showbin does not know about
 // tracks, groups or effects as the editor models them. The editor compiles a
@@ -93,6 +93,8 @@ type Show struct {
 	Events   []Event   `json:"events"`
 	// Cues holds remote cue times for buttons A-D in milliseconds; nil means unassigned.
 	Cues [4]*uint32 `json:"cues"`
+	// Layered is the compiled lighting of a v7 show. Events is then only an outline of it.
+	Layered []byte `json:"layered,omitempty"`
 }
 
 // Result is a written show.bin.
@@ -105,6 +107,9 @@ type Result struct {
 func Write(s *Show) (*Result, error) {
 	if s == nil {
 		return nil, errors.New("show is nil")
+	}
+	if s.Version() == LayeredVersion {
+		return writeLayered(s)
 	}
 	if len(s.Events) > ReceiverMaxEvents {
 		return nil, fmt.Errorf("show has %d events; receivers play at most %d", len(s.Events), ReceiverMaxEvents)
