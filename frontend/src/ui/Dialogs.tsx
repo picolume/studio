@@ -26,6 +26,8 @@ import { dialog, mode, useSpace, select, get, beat, newMark, seek, time, space }
 import { Btn, Num } from './kit';
 import { MusicMap } from './MusicMap';
 import { About } from './About';
+import { CommandList } from './CommandList';
+import { PreferencesWindow } from './Preferences';
 import { changeTiming } from '../state/timing';
 
 const AssistantDialog = lazy(() => import('./Assistant').then((m) => ({ default: m.AssistantDialog })));
@@ -223,15 +225,7 @@ function Project() {
               })
             }
           />
-          <Btn
-            title="Delete marker"
-            onClick={() =>
-              edit('Delete marker', (d) => {
-                d.marks.splice(i, 1);
-                for (const k of CUE_SLOTS) if (d.cues[k] === m.id) d.cues[k] = null;
-              })
-            }
-          >
+          <Btn title="Delete marker" onClick={() => cmd.removeMark(m.id)}>
             <Trash2 />
           </Btn>
         </div>
@@ -488,7 +482,11 @@ const keys = [
   ['Add marker', 'M'],
   ['Loop section', 'Ctrl L'],
   ['Expand field', 'F'],
+  ['Find a command', 'Ctrl K'],
   ['Select multiple', 'Shift + click'],
+  ['Select with a box', 'Shift + drag'],
+  ['Select all', 'Ctrl A'],
+  ['More choices', 'Right-click'],
   ['Free drag', 'Alt + drag'],
   ['Nudge selection', '← / →'],
   ['Split selection', 'S'],
@@ -499,6 +497,7 @@ const keys = [
   ['Undo / redo', 'Ctrl Z / Y'],
   ['Open / save', 'Ctrl O / S'],
   ['Export', 'Ctrl E'],
+  ['Preferences', 'Ctrl ,'],
 ];
 function Recovery() {
   const [recent, setRecent] = useState<RecentFile[]>([]);
@@ -637,6 +636,7 @@ const titles = {
   export: 'Export show',
   shortcuts: 'Keyboard shortcuts',
   about: 'About Studio',
+  preferences: 'Preferences',
 };
 export function Dialogs() {
   const notes = useEditor((s) => s.importNotes);
@@ -652,6 +652,17 @@ export function Dialogs() {
       </Suspense>
     ) : null;
   }
+  if (d === 'commands')
+    return (
+      <div
+        className="modalWrap"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) close();
+        }}
+      >
+        <CommandList close={close} />
+      </div>
+    );
   return (
     <div
       className="modalWrap"
@@ -727,6 +738,8 @@ export function Dialogs() {
             />
           ) : d === 'about' ? (
             <About />
+          ) : d === 'preferences' ? (
+            <PreferencesWindow />
           ) : d === 'recovery' ? (
             <Recovery />
           ) : d === 'project' ? (

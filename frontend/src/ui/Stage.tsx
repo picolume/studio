@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import {
   Grid3x3,
   Sun,
@@ -13,6 +13,9 @@ import {
   Layers,
   ScanLine,
   Shapes,
+  Users,
+  Group,
+  X,
 } from 'lucide-react';
 import { projection, render, scenery, type Pin, type Lens } from './stadium';
 import { useEditor, beginGesture } from '../state/store';
@@ -22,7 +25,9 @@ import { setPlaying } from '../state/commands';
 import { buildFrameContext, activeClip } from '../core/render';
 import { tempoMapOf } from '../core/tempo';
 import { Btn, drag, Menu } from './kit';
-import { useSpace, space, get, clamp, seek, formationBeat, select, mode } from './session';
+import { useSpace, space, get, clamp, seek, formationBeat, select, selectAll, mode } from './session';
+import { contextMenu } from './ContextMenu';
+import { groupSelection } from './Modes';
 import type { Show } from '../core/model';
 
 const origin = { zoom: 1, dx: 0, dy: 0 };
@@ -83,7 +88,7 @@ export function Stage() {
       cancelAnimationFrame(frame);
     };
   }, [camera, labels, grid, selected, edit, view, propGlow, layerView]);
-  function hit(e: PointerEvent) {
+  function hit(e: MouseEvent | PointerEvent) {
     const x = e.nativeEvent.offsetX,
       y = e.nativeEvent.offsetY;
     let best: Pin | null = null,
@@ -97,7 +102,51 @@ export function Stage() {
     }
     return best;
   }
+  function menu(e: MouseEvent) {
+    const pin = hit(e);
+    tip(null);
+    if (edit && pin && !selected.includes(pin.id)) space({ selected: [pin.id] });
+    const chosen = useSpace.getState().selected;
+    contextMenu(e, edit && chosen.length ? chosen.length + ' selected' : 'Field', [
+      ...(edit
+        ? [
+            { name: 'Select everyone', icon: <Users />, keys: 'Ctrl A', run: selectAll },
+            {
+              name: 'Clear selection',
+              icon: <X />,
+              keys: 'Esc',
+              off: !chosen.length,
+              run: () => space({ selected: [] }),
+            },
+            { name: 'Group selection', icon: <Group />, off: !chosen.length, run: groupSelection },
+            null,
+          ]
+        : []),
+      ...(strips
+        ? []
+        : [
+            {
+              name: grid ? 'Hide field markings' : 'Show field markings',
+              icon: <Grid3x3 />,
+              run: () => space({ grid: !grid }),
+            },
+            {
+              name: labels ? 'Hide performer labels' : 'Show performer labels',
+              icon: <Tags />,
+              run: () => space({ labels: !labels }),
+            },
+            { name: 'Reset camera', icon: <Video />, run: () => pan(origin) },
+          ]),
+      {
+        name: expanded ? 'Exit full view' : 'Full view',
+        icon: expanded ? <Minimize /> : <Maximize />,
+        keys: 'F',
+        run: () => space({ expanded: !expanded }),
+      },
+    ]);
+  }
   function down(e: PointerEvent) {
+    if (e.button === 2) return;
     const pin = hit(e);
     tip(null);
     if (!pin) {
@@ -156,6 +205,7 @@ export function Stage() {
         aria-label="Field simulation"
         style={{ cursor: hover ? 'pointer' : 'grab' }}
         onPointerDown={down}
+        onContextMenu={menu}
         onPointerMove={(e) => {
           if (!e.buttons) tip(hit(e));
         }}

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { useEditor, edit, toast } from '../state/store';
-import { seekBeat, snapBeat, setPlaying } from '../state/commands';
+import { deleteSelection, seekBeat, snapBeat, setPlaying } from '../state/commands';
 import { tempoMapOf } from '../core/tempo';
 import { newId } from '../core/ids';
 import { placeSet, type Shape } from '../core/studio';
@@ -33,6 +33,8 @@ export type Dialog =
   | 'access'
   | 'appDraft'
   | 'about'
+  | 'preferences'
+  | 'commands'
   | null;
 interface Workspace {
   mode: Mode;
@@ -110,8 +112,9 @@ export function seek(b: number) {
   seekBeat(b);
 }
 export const sortedMarks = () => [...get().show.marks].sort((a, b) => a.beat - b.beat);
-export function newMark() {
-  const b = Math.min(get().show.lengthBeats - 0.01, snapBeat(beat()));
+export const newMark = () => markAt(beat());
+export function markAt(at: number) {
+  const b = Math.min(get().show.lengthBeats - 0.01, snapBeat(at));
   if (get().show.marks.some((m) => Math.abs(m.beat - b) < 0.01)) return toast('There is already a marker here');
   edit('Add marker', (d) => {
     d.marks.push({ id: newId('m'), label: 'Mark ' + (d.marks.length + 1), beat: b });
@@ -145,20 +148,40 @@ export function makeSet(shape: Shape | 'Snapshot') {
   });
   seek(b);
 }
+/** Clips somebody can change. A locked track keeps its clips out of a group selection. */
+export function selectClips(trackId?: string) {
+  const { show } = get();
+  const open = new Set(show.tracks.filter((t) => !t.lock && (!trackId || t.id === trackId)).map((t) => t.id));
+  select(
+    show.clips.filter((c) => open.has(c.trackId)).map((c) => c.id),
+    trackId ?? null,
+  );
+}
+export function selectAll() {
+  const { mode } = useSpace.getState();
+  if (mode === 'Formation') space({ selected: get().show.performers.map((p) => p.id) });
+  else if (mode === 'Sequence') selectClips();
+}
 let copied: Clip[] = [];
+export function cut() {
+  copy();
+  deleteSelection();
+}
 export function copy() {
   copied = get().show.clips.filter((c) => get().selection.clipIds.includes(c.id));
   if (copied.length) toast('Copied ' + copied.length + ' clip' + (copied.length === 1 ? '' : 's'));
 }
-export function paste() {
+export const canPaste = () => copied.length > 0;
+export const paste = () => pasteAt(beat(), get().selection.trackId);
+export function pasteAt(at: number, onto: string | null) {
   if (!copied.length) return toast('Copy a clip first');
-  const { show, selection } = get();
-  const offset = snapBeat(beat()) - Math.min(...copied.map((c) => c.start));
+  const { show } = get();
+  const offset = snapBeat(at) - Math.min(...copied.map((c) => c.start));
   const singleTrack = copied.every((c) => c.trackId === copied[0]!.trackId);
   const clips = copied.map((c) => ({
     ...c,
     id: newId('clip'),
-    trackId: (singleTrack && selection.trackId) || c.trackId,
+    trackId: (singleTrack && onto) || c.trackId,
     start: c.start + offset,
     params: { ...c.params },
   }));

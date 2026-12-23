@@ -39,7 +39,12 @@ export const edits: Record<string, Decision> = {
   'Edit track': ['editTrack'],
   'Remove track': ['deleteTrack'],
   'Reorder tracks': ['editTrack'],
-  Toggle: ['editTrack'],
+  'Hide track': ['editTrack'],
+  'Show track': ['editTrack'],
+  'Solo track': ['editTrack'],
+  'Stop solo': ['editTrack'],
+  'Lock track': ['editTrack'],
+  'Unlock track': ['editTrack'],
   // People
   'Add performer': ['performer'],
   'Delete … performer': ['removePerformers'],

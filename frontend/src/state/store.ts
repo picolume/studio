@@ -46,7 +46,7 @@ export interface EditorState {
   toasts: Toast[];
 }
 
-const MAX_HISTORY = 300;
+export const MAX_HISTORY = 300;
 
 const initialShow = openingShow();
 export const useEditor = create<EditorState>()(() => ({
@@ -125,41 +125,32 @@ export function beginGesture() {
   };
 }
 
-export function undo(): string | null {
+/**
+ * Goes to a place in the history in one step: 0 is before the oldest change kept, past.length is now.
+ * Returns the last change it undid or redid.
+ */
+export function travel(to: number): string | null {
   const s = get();
-  const e = s.past[s.past.length - 1];
-  if (!e) return null;
-  const show = applyPatches(s.committedShow, e.inverse);
+  const steps = [...s.past, ...[...s.future].reverse()];
+  const from = s.past.length;
+  to = Math.max(0, Math.min(steps.length, to));
+  if (to === from) return null;
+  const passed = to < from ? steps.slice(to, from).reverse() : steps.slice(from, to);
+  const show = passed.reduce((d, e) => applyPatches(d, to < from ? e.inverse : e.patches), s.committedShow);
   activeGesture = undefined;
   set({
     show,
     committedShow: show,
     revision: s.revision + 1,
-    past: s.past.slice(0, -1),
-    future: [...s.future, e],
+    past: steps.slice(0, to),
+    future: steps.slice(to).reverse(),
     dirty: JSON.stringify(show) !== saved,
   });
   pruneSelection();
-  return e.label;
+  return passed.at(-1)!.label;
 }
-
-export function redo(): string | null {
-  const s = get();
-  const e = s.future[s.future.length - 1];
-  if (!e) return null;
-  const show = applyPatches(s.committedShow, e.patches);
-  activeGesture = undefined;
-  set({
-    show,
-    committedShow: show,
-    revision: s.revision + 1,
-    future: s.future.slice(0, -1),
-    past: [...s.past, e],
-    dirty: JSON.stringify(show) !== saved,
-  });
-  pruneSelection();
-  return e.label;
-}
+export const undo = () => travel(get().past.length - 1);
+export const redo = () => travel(get().past.length + 1);
 
 /** Replaces the whole document (open, new). Clears history. */
 export function loadDocument(show: Show, filePath: string | null, sourceKind: SourceKind, recovered = false) {

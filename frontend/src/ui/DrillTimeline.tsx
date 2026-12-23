@@ -1,12 +1,13 @@
 import type { PointerEvent } from 'react';
-import { MoveRight, Pause, Shapes } from 'lucide-react';
+import { LocateFixed, MoveRight, Pause, Plus, Shapes, Trash2 } from 'lucide-react';
 import { drillStateAt, sortedSets, transitionTiming } from '../core/drill';
 import { retimeSet, separation } from '../core/drillEdit';
 import { tempoMapOf } from '../core/tempo';
 import type { DrillSet, Show } from '../core/model';
 import { snapBeat, setPlaying } from '../state/commands';
-import { beginGesture, useEditor } from '../state/store';
+import { beginGesture, edit, useEditor } from '../state/store';
 import { drag } from './kit';
+import { contextMenu } from './ContextMenu';
 import { clamp, seek, openNewDrillSet } from './session';
 
 const fmt = (beat: number) => +beat.toFixed(3);
@@ -131,6 +132,22 @@ export function DrillTimeline({
                 aria-label={label}
                 title={label + ' · Drag to change arrival'}
                 onPointerDown={(e) => adjust(e, set, i)}
+                onContextMenu={(e) =>
+                  contextMenu(e, name, [
+                    { name: 'Go to this set', icon: <LocateFixed />, run: () => go(set.beat) },
+                    { name: 'Add drill set', icon: <Plus />, run: openNewDrillSet },
+                    null,
+                    {
+                      name: 'Remove set',
+                      icon: <Trash2 />,
+                      danger: true,
+                      run: () =>
+                        edit('Delete set', (d) => {
+                          d.drill = d.drill.filter((s) => s.id !== set.id);
+                        }),
+                    },
+                  ])
+                }
                 onClick={(e) => {
                   if (!e.detail) go(set.beat);
                 }}

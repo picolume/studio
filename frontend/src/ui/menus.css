@@ -1,0 +1,156 @@
+.menuTitle {
+  padding: 7px 10px 5px;
+  overflow: hidden;
+  color: var(--fg-3);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.popup button.danger:not(:disabled) {
+  color: var(--bad);
+}
+.popup.columns {
+  display: grid;
+  grid-template-columns: repeat(2, 225px);
+  gap: 0 6px;
+
+  max-height: calc(100vh - 76px);
+}
+.popup.columns .menuTitle:not(:first-child) {
+  margin-top: 6px;
+  padding-top: 11px;
+  border-top: 1px solid var(--line-2);
+}
+.contextMenu {
+  position: fixed;
+  z-index: 60;
+  min-width: 215px;
+  max-width: 320px;
+  max-height: calc(100vh - 12px);
+  outline: none;
+}
+.contextMenu button:focus-visible,
+.popup button:focus-visible {
+  outline-offset: -2px;
+}
+.selectBox {
+  position: absolute;
+  z-index: 2;
+  border: 1px solid var(--sel);
+  border-radius: 2px;
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+/* The clock says enough, and a narrow header would hide it before the arrow. */
+header .historyMenu .menu > button svg:first-child {
+  display: block;
+}
+header .historyMenu .menu > button svg:last-child {
+  display: none;
+}
+.historyMenu .popup {
+  width: 250px;
+  max-height: min(430px, 65vh);
+}
+.historyMenu .popup button small {
+  margin-left: auto;
+  color: var(--fg-3);
+}
+.historyMenu .popup button.now {
+  background: var(--accent-panel);
+  color: var(--fg);
+}
+.historyMenu .popup button.undone {
+  opacity: 0.5;
+}
+dialog.commandList {
+  width: min(560px, 94vw);
+  margin: 12vh auto auto;
+}
+.commandList .commandSearch {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0;
+  padding: 4px 17px;
+  border-bottom: 1px solid var(--line);
+}
+.commandList .commandSearch svg {
+  flex: none;
+  width: 17px;
+  color: var(--fg-3);
+}
+.commandList .commandSearch input {
+  flex: 1;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  box-shadow: none;
+  font-size: 15px;
+}
+.commandResults {
+  height: min(410px, 60vh);
+  overflow: auto;
+  padding: 6px;
+}
+.commandResults > p {
+  padding: 12px;
+}
+.commandResults [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.commandResults [role='option'] svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--fg-3);
+}
+.commandResults [role='option'] small {
+  color: var(--fg-3);
+}
+.commandResults [aria-selected='true'] {
+  background: var(--accent-panel);
+}
+.commandResults [aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+.preferences section {
+  padding: 0 0 18px;
+  margin: 0 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.preferences h4 {
+  margin: 0 0 11px;
+}
+.preferences label.check.check.check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  margin: 11px 0 0;
+  color: var(--fg);
+}
+.preferences h4 + label.check.check.check {
+  margin-top: 0;
+}
+.preferences label.check.check.check > input {
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+.preferences input[type='range'] {
+  display: block;
+  width: 100%;
+  margin-top: 11px;
+}

@@ -35,6 +35,15 @@ function Diagram({ shape }: { shape: Shape }) {
     </svg>
   );
 }
+export function groupSelection() {
+  const ids = useSpace.getState().selected;
+  if (!ids.length) return;
+  edit('Create group', (d) => {
+    addGroup(d, newId('g'), 'Field selection', ids);
+  });
+  toast('Group added to roster');
+  openRoster('groups');
+}
 export function FormationPanel() {
   const show = useEditor((s) => s.show);
   const b = useEditor((s) => tempoMapOf(s.show.tempo).msToBeat(s.playheadMs));
@@ -127,16 +136,7 @@ export function FormationPanel() {
                   </div>
                 </div>
               )}
-              <button
-                className="soft wide"
-                onClick={() => {
-                  edit('Create group', (d) => {
-                    addGroup(d, newId('g'), 'Field selection', ids);
-                  });
-                  toast('Group added to roster');
-                  openRoster('groups');
-                }}
-              >
+              <button className="soft wide" onClick={groupSelection}>
                 <Group />
                 Group selection
               </button>

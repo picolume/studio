@@ -35,18 +35,42 @@ export function Btn({
     </button>
   );
 }
+/** Moves through the choices of an open menu with the arrow keys. True when it used the key. */
+export function roam(e: { key: string; target: EventTarget }, menu: HTMLElement): boolean {
+  if ((e.target as HTMLElement).closest('input,select,textarea')) return false;
+  const all = [...menu.querySelectorAll<HTMLElement>('button:not(:disabled)')];
+  const at = all.indexOf(document.activeElement as HTMLElement);
+  const to =
+    e.key === 'ArrowDown'
+      ? (at + 1) % all.length
+      : e.key === 'ArrowUp'
+        ? (at <= 0 ? all.length : at) - 1
+        : e.key === 'Home'
+          ? 0
+          : e.key === 'End'
+            ? all.length - 1
+            : -1;
+  if (to < 0 || !all[to]) return false;
+  all[to].focus();
+  return true;
+}
 export function Menu({
   title,
   children,
   label,
   end = false,
   up = false,
+  wide = false,
+  disabled = false,
 }: {
   title: string;
   children: ReactNode;
   label: ReactNode;
   end?: boolean;
   up?: boolean;
+  /** Choices in columns. */
+  wide?: boolean;
+  disabled?: boolean;
 }) {
   const [open, toggle] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -66,14 +90,22 @@ export function Menu({
     };
   }, [open]);
   return (
-    <div className="menu" ref={ref}>
-      <Btn title={title} active={open} onClick={() => toggle(!open)}>
+    <div
+      className="menu"
+      ref={ref}
+      onKeyDown={(e) => {
+        if (!open || !roam(e, ref.current!.querySelector<HTMLElement>('.popup')!)) return;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
+      <Btn title={title} active={open} disabled={disabled} onClick={() => toggle(!open)}>
         {label}
         <ChevronDown size={13} />
       </Btn>
       {open && (
         <div
-          className="popup"
+          className={'popup' + (wide ? ' columns' : '')}
           style={{ [end ? 'right' : 'left']: 0, [up ? 'bottom' : 'top']: 'calc(100% + 7px)' }}
           onClick={() => toggle(false)}
         >

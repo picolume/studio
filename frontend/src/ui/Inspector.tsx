@@ -35,7 +35,7 @@ import { LightInspector } from './LightInspector';
 import { forPart, withPart, stripLength } from '../core/segments';
 import { Keyframes } from './Keyframes';
 import type { Clip, Track, Show, ParamValue, StripSegment } from '../core/model';
-import { duplicateSelection, deleteSelection } from '../state/commands';
+import { duplicateSelection, deleteSelection, moveTrack, removeTrack, toggleTrack } from '../state/commands';
 import { CUSTOM, effectName, lightColor, startCustom } from '../core/customEffect';
 import { EFFECTS, paramsFor } from '../core/effects';
 import { targetProfile } from '../core/sequenceStart';
@@ -485,11 +485,6 @@ function TrackEditor({ track: t }: { track: Track }) {
   const s = useEditor((s) => s.show),
     idx = s.tracks.indexOf(t);
   const change = (fn: (t: Track) => void) => edit('Edit track', (d) => fn(d.tracks[idx]!));
-  function move(by: number) {
-    edit('Reorder tracks', (d) => {
-      d.tracks.splice(idx + by, 0, ...d.tracks.splice(idx, 1));
-    });
-  }
   return (
     <>
       <section>
@@ -531,10 +526,10 @@ function TrackEditor({ track: t }: { track: Track }) {
         <div className="between">
           <h4>Priority {idx + 1}</h4>
           <div className="inline">
-            <Btn title="Raise priority" disabled={!idx} onClick={() => move(-1)}>
+            <Btn title="Raise priority" disabled={!idx} onClick={() => moveTrack(t.id, -1)}>
               <ArrowUp />
             </Btn>
-            <Btn title="Lower priority" disabled={idx === s.tracks.length - 1} onClick={() => move(1)}>
+            <Btn title="Lower priority" disabled={idx === s.tracks.length - 1} onClick={() => moveTrack(t.id, 1)}>
               <ArrowDown />
             </Btn>
           </div>
@@ -544,27 +539,11 @@ function TrackEditor({ track: t }: { track: Track }) {
           <Plus />
           Add an effect
         </button>
-        <button
-          className="soft wide"
-          onClick={() =>
-            change((t) => {
-              t.lock = !t.lock;
-            })
-          }
-        >
+        <button className="soft wide" onClick={() => toggleTrack(t.id, 'lock')}>
           <Lock />
           {t.lock ? 'Unlock' : 'Lock'} track
         </button>
-        <button
-          className="soft wide danger"
-          disabled={t.lock}
-          onClick={() =>
-            edit('Remove track', (d) => {
-              d.tracks.splice(idx, 1);
-              d.clips = d.clips.filter((c) => c.trackId !== t.id);
-            })
-          }
-        >
+        <button className="soft wide danger" disabled={t.lock} onClick={() => removeTrack(t.id)}>
           <Trash2 />
           Remove track and clips
         </button>

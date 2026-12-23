@@ -2,7 +2,7 @@ import { getBackend, notifyDirty } from './platform/backend';
 import { packageProbe, checkPackage } from './platform/packageCheck';
 import { startRecovery, useRecovery } from './state/recovery';
 import { createRoot } from 'react-dom/client';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import {
   AudioLines,
   Shapes,
@@ -10,30 +10,17 @@ import {
   Save,
   Undo2,
   Redo2,
-  FolderOpen,
-  FilePlus,
   Settings2,
   Users,
-  Music,
   Keyboard,
   Usb,
   Download,
   CheckCircle2,
   AlertCircle,
   Folder,
-  FileAudio,
-  FileInput,
-  HardDrive,
   History,
-  BookOpen,
-  Lightbulb,
-  ClipboardList,
-  ListChecks,
-  RadioTower,
-  Handshake,
   Cable,
   Sparkles,
-  Info,
 } from 'lucide-react';
 import '@fontsource/jetbrains-mono/latin-400.css';
 import './ui/utility.css';
@@ -51,7 +38,7 @@ import { useDrafts } from './state/appDrafts';
 import { AIButton } from './ui/AIHelp';
 import { Stage } from './ui/Stage';
 import { Inspector } from './ui/Inspector';
-import { PropDesigner, openDesigner } from './ui/PropDesigner';
+import { PropDesigner } from './ui/PropDesigner';
 import { AssignmentReview } from './ui/AssignmentReview';
 import { TimingReview } from './ui/TimingReview';
 import { CompareLooks } from './ui/CompareLooks';
@@ -68,17 +55,22 @@ import {
   get,
   select,
   dialog,
-  guard,
   seek,
   newMark,
   copy,
+  cut,
   paste,
+  selectAll,
   split,
   clamp,
 } from './ui/session';
 import { RosterEditor, openRoster } from './ui/RosterEditor';
-import { DrillImport, openDrillImport } from './ui/DrillImport';
+import { DrillImport } from './ui/DrillImport';
 import { PropsPanel } from './ui/PropsPanel';
+import { openShow, projectMenu } from './ui/actions';
+import { ContextMenu, closeContextMenu } from './ui/ContextMenu';
+import { HistoryMenu } from './ui/History';
+import { startPreferences, usePreferences } from './ui/kept';
 import { CloseGuard } from './ui/CloseGuard';
 import { CrashScreen, takeRestart } from './ui/CrashScreen';
 import { watchProblems } from './state/problems';
@@ -86,19 +78,10 @@ import { newerVersion, startUpdateCheck, useUpdates } from './state/updates';
 import { tempoMapOf } from './core/tempo';
 import { exportReadiness } from './core/compile';
 
-function open() {
-  guard(() => {
-    mode('Sequence');
-    void cmd.openProject().then((imported) => {
-      if (imported) dialog('importReport');
-    });
-  });
-}
 function Header() {
   const access = useAccess((s) => s.phase);
   const draft = useDrafts((s) => s.waiting);
   const m = useSpace((s) => s.mode);
-  const hasReport = useEditor((s) => s.importNotes.length > 0);
   const name = useEditor((s) => s.show.name),
     dirty = useEditor((s) => s.dirty);
   const undo = useEditor((s) => s.past.at(-1)),
@@ -115,6 +98,7 @@ function Header() {
         <i />
         <Menu
           title="Project menu"
+          wide
           label={
             <>
               <Folder size={16} />
@@ -125,100 +109,24 @@ function Header() {
             </>
           }
         >
-          <button onClick={() => guard(() => dialog('new'))}>
-            <FilePlus />
-            New show
-          </button>
-          <button onClick={open}>
-            <FolderOpen />
-            Open show<kbd>Ctrl O</kbd>
-          </button>
-          <button onClick={() => dialog('recovery')}>
-            <History />
-            Recent &amp; recovery
-          </button>
-          <button onClick={() => dialog('briefing')}>
-            <ClipboardList />
-            Rehearsal briefing
-          </button>
-          <button onClick={() => dialog('review')}>
-            <ListChecks />
-            Show review
-          </button>
-          <button onClick={() => dialog('remote')}>
-            <RadioTower />
-            Practice the remote
-          </button>
-          <button onClick={() => dialog('handoff')}>
-            <Handshake />
-            Handoff
-          </button>
-          {hasReport && (
-            <button onClick={() => dialog('importReport')}>
-              <FileInput />
-              Import report
-            </button>
-          )}
-          <button onClick={() => cmd.saveProject()}>
-            <Save />
-            Save<kbd>Ctrl S</kbd>
-          </button>
-          <button onClick={() => cmd.saveProject(true)}>
-            <HardDrive />
-            Save as…
-          </button>
-          <hr />
-          <button onClick={() => dialog('project')}>
-            <Settings2 />
-            Show settings
-          </button>
-          <button onClick={() => dialog('music')}>
-            <Music />
-            Soundtrack
-          </button>
-          <button onClick={() => openRoster()}>
-            <Users />
-            Roster & hardware
-          </button>
-          <button onClick={() => openDesigner()}>
-            <Shapes />
-            Prop designer
-          </button>
-          <button onClick={openDrillImport}>
-            <FileInput />
-            Import drill
-          </button>
-          <hr />
-          {(['field', 'test', 'band'] as const).map((sample) => (
-            <button
-              key={sample}
-              onClick={() =>
-                guard(() => {
-                  mode('Sequence');
-                  void cmd.newSampleShow(sample);
-                })
-              }
-            >
-              {sample === 'field' ? <Shapes /> : sample === 'test' ? <Lightbulb /> : <FileAudio />}
-              {sample === 'field'
-                ? '18-prop starter'
-                : sample === 'test'
-                  ? '18-prop light check'
-                  : 'Full band demo'}
-            </button>
+          {projectMenu.map((column, i) => (
+            <div key={i}>
+              {column.map(({ group, actions }) => (
+                <Fragment key={group}>
+                  <div className="menuTitle">{group}</div>
+                  {actions
+                    .filter((a) => !a.off?.())
+                    .map((a) => (
+                      <button key={a.name} onClick={() => void a.run()}>
+                        {a.icon}
+                        {a.name}
+                        {a.keys && <kbd>{a.keys}</kbd>}
+                      </button>
+                    ))}
+                </Fragment>
+              ))}
+            </div>
           ))}
-          <button onClick={() => dialog('manual')}>
-            <BookOpen />
-            Studio guide
-          </button>
-          <button onClick={() => dialog('shortcuts')}>
-            <Keyboard />
-            Shortcuts<kbd>?</kbd>
-          </button>
-          <button onClick={() => dialog('about')}>
-            <Info />
-            About Studio
-          </button>
         </Menu>
       </div>
       <nav>
@@ -269,6 +177,7 @@ function Header() {
         <Btn title={'Redo ' + (redo?.label ?? '')} disabled={!redo} onClick={cmd.redo}>
           <Redo2 />
         </Btn>
+        <HistoryMenu />
         <i />
         <Btn title="Save show (Ctrl S)" onClick={() => cmd.saveProject()}>
           <Save />
@@ -371,12 +280,22 @@ function key(e: KeyboardEvent) {
   const el = e.target as HTMLElement,
     k = e.key.toLowerCase(),
     ctrl = e.ctrlKey || e.metaKey;
+  // These two work while somebody types as well.
+  const tool = ctrl && !e.shiftKey && !e.altKey ? ({ k: 'commands', ',': 'preferences' } as const)[k] : undefined;
+  if (tool) {
+    e.preventDefault();
+    if (!document.querySelector('[role=dialog],dialog[open]')) {
+      closeContextMenu();
+      dialog(tool);
+    }
+    return;
+  }
   if (e.key === 'Escape' && useSpace.getState().dialog) {
     dialog(null);
     return;
   }
   if (
-    document.querySelector('[role=dialog]') ||
+    document.querySelector('[role=dialog],[role=menu]') ||
     el.closest('input:not([type=range]),select,textarea,[contenteditable]')
   )
     return;
@@ -390,7 +309,8 @@ function key(e: KeyboardEvent) {
   const shortcuts: Record<string, () => unknown> = ctrl
     ? {
         s: () => cmd.saveProject(e.shiftKey),
-        o: open,
+        o: openShow,
+        a: selectAll,
         z: e.shiftKey ? cmd.redo : cmd.undo,
         y: cmd.redo,
         d: cmd.duplicateSelection,
@@ -398,10 +318,7 @@ function key(e: KeyboardEvent) {
         e: () => dialog('export'),
         c: copy,
         v: paste,
-        x: () => {
-          copy();
-          cmd.deleteSelection();
-        },
+        x: cut,
       }
     : {
         ' ': cmd.togglePlay,
@@ -526,6 +443,7 @@ function App() {
       <PartTiming />
       <CompareLooks api={getBackend().assistant} />
       <Notifications />
+      <ContextMenu />
     </div>
   );
 }
@@ -533,9 +451,13 @@ async function start() {
   const { host } = getBackend();
   watchProblems(host);
   if (host && !packageProbe) startUpdateCheck(host);
+  if (!packageProbe) startPreferences();
   // Load Explorer's selection before the starter show can receive edits.
-  if (!packageProbe && cmd.backendKind === 'desktop' && (await cmd.openProject({ startup: true })))
-    dialog('importReport');
+  if (!packageProbe && cmd.backendKind === 'desktop') {
+    let imported = await cmd.openProject({ startup: true });
+    if (imported === undefined && usePreferences.getState().startWith === 'last') imported = await cmd.openLast();
+    if (imported) dialog('importReport');
+  }
   if (takeRestart()) dialog('recovery');
   createRoot(document.getElementById('root')!).render(
     <>

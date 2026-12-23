@@ -1,4 +1,13 @@
-import { useRef, useState, useLayoutEffect, useEffect, memo, type PointerEvent, type CSSProperties } from 'react';
+import {
+  useRef,
+  useState,
+  useLayoutEffect,
+  useEffect,
+  memo,
+  type MouseEvent,
+  type PointerEvent,
+  type CSSProperties,
+} from 'react';
 import {
   Play,
   Pause,
@@ -32,11 +41,21 @@ import {
   Music,
   Square,
   Maximize2,
+  Copy,
+  ClipboardPaste,
+  CopyPlus,
+  Trash2,
+  BoxSelect,
+  SlidersHorizontal,
+  Headphones,
+  ArrowUp,
+  ArrowDown,
+  Pencil,
 } from 'lucide-react';
-import { useEditor, beginGesture, edit, toast } from '../state/store';
+import { useEditor, beginGesture, toast } from '../state/store';
 import * as cmd from '../state/commands';
 import { tempoMapOf, formatTime } from '../core/tempo';
-import type { Clip, Show, Track } from '../core/model';
+import type { Clip, RehearsalMark, Show, Track } from '../core/model';
 import type { TempoMap } from '../core/tempo';
 import { effectName } from '../core/customEffect';
 import { clipSpan, partPhases } from '../core/parts';
@@ -47,6 +66,9 @@ import { peakRange } from '../core/audio';
 import { useAudio, toggleMute, setVolume } from '../state/audio';
 import { exactTime, momentBeat, momentShowMs } from '../core/music';
 import { Btn, Menu, drag, tint } from './kit';
+import { contextMenu, type MenuItem } from './ContextMenu';
+import { usePreferences } from './kept';
+import { boxClips } from '../core/boxClips';
 import './music.css';
 import { DrillTimeline } from './DrillTimeline';
 import {
@@ -60,6 +82,13 @@ import {
   dialog,
   clamp,
   newMark,
+  markAt,
+  copy,
+  cut,
+  canPaste,
+  pasteAt,
+  selectClips,
+  beat,
   time,
   openNewDrillSet,
 } from './session';
@@ -232,10 +261,17 @@ function Wave({ w, ms, offset }: { w: number; ms: number; offset: number }) {
   }, [peaks, w, ms, offset]);
   return <canvas ref={cv} />;
 }
+interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
 function cursorAt(x: number, el: HTMLElement, ms: number) {
   return clamp((x - el.getBoundingClientRect().left) / el.clientWidth, 0, 1) * ms;
 }
 function scrub(e: PointerEvent<HTMLElement>, ms: number) {
+  if (e.button === 2) return;
   const el = e.currentTarget;
   function move(x: number) {
     seek(tempoMapOf(get().show.tempo).msToBeat(cursorAt(x, el, ms)));
@@ -243,7 +279,246 @@ function scrub(e: PointerEvent<HTMLElement>, ms: number) {
   move(e.clientX);
   drag(e, (_, __, ev) => move(ev.clientX));
 }
-function moveClip(e: PointerEvent<HTMLButtonElement>, clip: Clip, width: number, ms: number) {
+/**
+ * A press on an empty part of the tracks, or on a clip with Shift. A drag draws a box and selects every
+ * clip it touches, and scrolls when it reaches the edge. A click moves the playhead there, or does `click`.
+ */
+function boxSelect(
+  e: PointerEvent<HTMLElement>,
+  ms: number,
+  draw: (box: Box | null) => void,
+  trackId?: string,
+  click?: () => void,
+) {
+  if (e.button !== 0) return;
+  const sheet = e.currentTarget.closest<HTMLElement>('.sheet')!;
+  const scroll = sheet.parentElement!;
+  const lane = sheet.querySelector<HTMLElement>('.scale')!;
+  const { show, selection } = get();
+  const add = e.shiftKey || e.ctrlKey || e.metaKey;
+  const kept = add ? selection.clipIds : [];
+  const locked = new Set(show.tracks.filter((t) => t.lock).map((t) => t.id));
+  const tm = tempoMapOf(show.tempo);
+  const from = sheet.getBoundingClientRect();
+  const x0 = e.clientX - from.left,
+    y0 = e.clientY - from.top;
+  let at = { x: e.clientX, y: e.clientY };
+  let started = false;
+  let timer = 0;
+  if (!add) select([], trackId);
+  function update() {
+    const r = sheet.getBoundingClientRect(),
+      l = lane.getBoundingClientRect();
+    const x1 = clamp(at.x - r.left, l.left - r.left, l.right - r.left),
+      y1 = clamp(at.y - r.top, 0, r.height);
+    const box = {
+      left: Math.min(x0, x1),
+      top: Math.min(y0, y1),
+      width: Math.abs(x1 - x0),
+      height: Math.abs(y1 - y0),
+    };
+    draw(box);
+    const rows = [...sheet.querySelectorAll<HTMLElement>('[data-track]')]
+      .filter((el) => {
+        const row = el.getBoundingClientRect();
+        return row.top - r.top < box.top + box.height && row.bottom - r.top > box.top;
+      })
+      .map((el) => el.dataset.track!)
+      .filter((id) => !locked.has(id));
+    const time = (x: number) => ((x + r.left - l.left) / l.width) * ms;
+    const found = boxClips(show, rows, tm.msToBeat(time(box.left)), tm.msToBeat(time(box.left + box.width)));
+    const clipIds = [...new Set([...kept, ...found])];
+    if (clipIds.join() !== get().selection.clipIds.join())
+      set({ selection: { clipIds, trackId: clipIds.length ? null : (trackId ?? null) } });
+  }
+  function follow() {
+    timer = requestAnimationFrame(follow);
+    const r = scroll.getBoundingClientRect();
+    const start = lane.parentElement!.querySelector<HTMLElement>('.head')!.offsetWidth;
+    const past = (v: number, low: number, high: number) => (v < low ? v - low : v > high ? v - high : 0);
+    const dx = past(at.x, r.left + start, r.left + scroll.clientWidth - 12),
+      dy = past(at.y, r.top + lane.offsetHeight, r.top + scroll.clientHeight - 6);
+    if (!dx && !dy) return;
+    const { scrollLeft, scrollTop } = scroll;
+    scroll.scrollBy(clamp(dx / 4, -24, 24), clamp(dy / 4, -12, 12));
+    if (scroll.scrollLeft !== scrollLeft || scroll.scrollTop !== scrollTop) update();
+  }
+  drag(
+    e,
+    (dx, dy, ev) => {
+      if (!started && Math.hypot(dx, dy) < 4) return;
+      at = { x: ev.clientX, y: ev.clientY };
+      if (!started) follow();
+      started = true;
+      update();
+    },
+    (cancel) => {
+      cancelAnimationFrame(timer);
+      draw(null);
+      if (cancel) set({ selection });
+      else if (!started) {
+        if (click) click();
+        else seek(tm.msToBeat(cursorAt(e.clientX, lane, ms)));
+      }
+    },
+  );
+}
+/** What the start of every timeline menu offers for the place that was clicked. */
+function hereItems(at: number): MenuItem[] {
+  return [
+    {
+      name: 'Play from here',
+      icon: <Play />,
+      run: () => {
+        seek(at);
+        cmd.setPlaying(true);
+      },
+    },
+    { name: 'Add marker here', icon: <Flag />, run: () => markAt(at) },
+  ];
+}
+function clipMenu(e: MouseEvent<HTMLElement>, clip: Clip) {
+  if (!get().selection.clipIds.includes(clip.id)) select([clip.id]);
+  const { show, selection } = get();
+  const chosen = show.clips.filter((c) => selection.clipIds.includes(c.id));
+  const free = chosen.filter((c) => !show.tracks.find((t) => t.id === c.trackId)?.lock);
+  const at = cmd.snapBeat(beat());
+  const track = show.tracks.find((t) => t.id === clip.trackId)!;
+  const many = chosen.length > 1;
+  contextMenu(e, many ? chosen.length + ' clips' : effectName(clip), [
+    {
+      name: 'Split at playhead',
+      icon: <Scissors />,
+      keys: 'S',
+      off: !free.some((c) => c.start < at && c.start + c.length > at),
+      run: split,
+    },
+    { name: many ? 'Loop these clips' : 'Loop this clip', icon: <Repeat />, run: cmd.loopSelection },
+    null,
+    { name: 'Cut', icon: <Scissors />, keys: 'Ctrl X', off: !free.length, run: cut },
+    { name: 'Copy', icon: <Copy />, keys: 'Ctrl C', run: copy },
+    { name: 'Duplicate', icon: <CopyPlus />, keys: 'Ctrl D', off: !free.length, run: cmd.duplicateSelection },
+    null,
+    {
+      name: 'Select all on this track',
+      icon: <BoxSelect />,
+      off: track.lock,
+      run: () => selectClips(track.id),
+    },
+    ...(track.lock
+      ? [{ name: 'Unlock track', icon: <LockOpen />, run: () => cmd.toggleTrack(track.id, 'lock') }]
+      : []),
+    null,
+    {
+      name: many ? 'Delete clips' : 'Delete clip',
+      icon: <Trash2 />,
+      keys: 'Delete',
+      danger: true,
+      off: !free.length,
+      run: cmd.deleteSelection,
+    },
+  ]);
+}
+function laneMenu(e: MouseEvent<HTMLElement>, track: Track, ms: number) {
+  const at = cmd.snapBeat(tempoMapOf(get().show.tempo).msToBeat(cursorAt(e.clientX, e.currentTarget, ms)));
+  select([], track.id);
+  contextMenu(e, track.name, [
+    {
+      name: 'Add an effect here',
+      icon: <Sparkles />,
+      off: track.lock,
+      run: () => {
+        seek(at);
+        space({ tab: 'Effects' });
+      },
+    },
+    {
+      name: 'Paste here',
+      icon: <ClipboardPaste />,
+      off: track.lock || !canPaste(),
+      run: () => pasteAt(at, track.id),
+    },
+    null,
+    ...hereItems(at),
+    null,
+    {
+      name: 'Select all on this track',
+      icon: <BoxSelect />,
+      off: track.lock,
+      run: () => selectClips(track.id),
+    },
+  ]);
+}
+function trackMenu(e: MouseEvent<HTMLElement>, track: Track) {
+  const { tracks } = get().show;
+  const at = tracks.findIndex((t) => t.id === track.id);
+  select([], track.id);
+  contextMenu(e, track.name, [
+    { name: 'Track settings', icon: <SlidersHorizontal />, run: () => select([], track.id) },
+    {
+      name: 'Select all on this track',
+      icon: <BoxSelect />,
+      off: track.lock,
+      run: () => selectClips(track.id),
+    },
+    null,
+    {
+      name: cmd.toggleName(track, 'solo'),
+      icon: <Headphones />,
+      run: () => cmd.toggleTrack(track.id, 'solo'),
+    },
+    {
+      name: cmd.toggleName(track, 'mute'),
+      icon: track.mute ? <Eye /> : <EyeOff />,
+      run: () => cmd.toggleTrack(track.id, 'mute'),
+    },
+    {
+      name: cmd.toggleName(track, 'lock'),
+      icon: track.lock ? <LockOpen /> : <Lock />,
+      run: () => cmd.toggleTrack(track.id, 'lock'),
+    },
+    null,
+    { name: 'Move up', icon: <ArrowUp />, off: at === 0, run: () => cmd.moveTrack(track.id, -1) },
+    {
+      name: 'Move down',
+      icon: <ArrowDown />,
+      off: at === tracks.length - 1,
+      run: () => cmd.moveTrack(track.id, 1),
+    },
+    { name: 'Add track', icon: <Plus />, run: cmd.addTrack },
+    null,
+    {
+      name: 'Remove track and clips',
+      icon: <Trash2 />,
+      danger: true,
+      off: track.lock,
+      run: () => cmd.removeTrack(track.id),
+    },
+  ]);
+}
+function markMenu(e: MouseEvent<HTMLElement>, mark: RehearsalMark) {
+  contextMenu(e, mark.label, [
+    {
+      name: 'Play from here',
+      icon: <Play />,
+      run: () => {
+        seek(mark.beat);
+        cmd.setPlaying(true);
+      },
+    },
+    { name: 'Loop this section', icon: <Repeat />, run: () => cmd.loopMark(mark.id) },
+    null,
+    { name: 'Edit markers', icon: <Pencil />, run: () => dialog('project') },
+    { name: 'Delete marker', icon: <Trash2 />, danger: true, run: () => cmd.removeMark(mark.id) },
+  ]);
+}
+function moveClip(
+  e: PointerEvent<HTMLButtonElement>,
+  clip: Clip,
+  width: number,
+  ms: number,
+  draw: (box: Box | null) => void,
+) {
   e.stopPropagation();
   if (e.button !== 0) return;
   const { show, selection } = get();
@@ -259,8 +534,9 @@ function moveClip(e: PointerEvent<HTMLButtonElement>, clip: Clip, width: number,
     : has
       ? selection.clipIds
       : [clip.id];
+  if (toggle) return boxSelect(e, ms, draw, undefined, () => select(ids));
   select(ids);
-  if (toggle || show.tracks.find((t) => t.id === clip.trackId)?.lock) return;
+  if (show.tracks.find((t) => t.id === clip.trackId)?.lock) return;
   const selected = show.clips.filter(
     (c) => ids.includes(c.id) && !show.tracks.find((t) => t.id === c.trackId)?.lock,
   );
@@ -317,14 +593,6 @@ function changeTimes(c: Clip, tm: TempoMap) {
   const all = c.segments.flatMap((p) => partPhases(p, c, span, tm).slice(1));
   return [...new Set(all.map((p) => Math.round(p.startMs - span.startMs)))];
 }
-function trackToggle(track: Track, key: 'mute' | 'solo' | 'lock') {
-  edit('Toggle ' + key, (d) => {
-    const t = d.tracks.find((t) => t.id === track.id)!;
-    t[key] = !t[key];
-    if (key === 'mute' && t.mute) t.solo = false;
-    if (key === 'solo' && t.solo) t.mute = false;
-  });
-}
 function AudioHead() {
   const { muted, volume, error } = useAudio();
   return (
@@ -371,7 +639,7 @@ function Playhead({
       ref.current!.style.transform = 'translateX(' + x + 'px)';
       if (
         scroll &&
-        (get().playing || drill) &&
+        (get().playing ? usePreferences.getState().follow : drill) &&
         (x < scroll.scrollLeft || x > scroll.scrollLeft + scroll.clientWidth - head)
       )
         scroll.scrollLeft = x - 50;
@@ -385,6 +653,7 @@ export const Timeline = memo(function Timeline() {
   const drill = useSpace((s) => s.mode === 'Formation');
   const scroller = useRef<HTMLDivElement>(null);
   const [size, change] = useState<[number, number]>([800, 180]);
+  const [box, draw] = useState<Box | null>(null);
   const zoom = useEditor((s) => s.ui.pps),
     selection = useEditor((s) => s.selection),
     show = useEditor((s) => s.show),
@@ -410,14 +679,21 @@ export const Timeline = memo(function Timeline() {
     const el = scroller.current!;
     el.scrollLeft = Math.max(0, (get().playheadMs / ms) * w - available * 0.4);
   }, [zoom, available]);
-  const clickLane = (track: Track, e: PointerEvent<HTMLDivElement>) => {
-    select([], track.id);
-    scrub(e, ms);
+  const timeMenu = (e: MouseEvent<HTMLElement>, title: string, more: (at: number) => MenuItem[]) => {
+    const at = cmd.snapBeat(tm.msToBeat(cursorAt(e.clientX, e.currentTarget, ms)));
+    contextMenu(e, title, [...hereItems(at), ...more(at)]);
   };
   const grid = tm.measureStarts(show.lengthBeats);
   return (
     <div className={'timeline' + (drill ? ' formationTimeline' : '')} ref={scroller}>
-      <div className="sheet" style={{ width: w + head, '--w': w + 'px' } as CSSProperties}>
+      <div
+        className="sheet"
+        style={{ width: w + head, '--w': w + 'px' } as CSSProperties}
+        onPointerDown={(e) => {
+          // Below the last track.
+          if (!drill && e.target === e.currentTarget) boxSelect(e, ms, draw);
+        }}
+      >
         <div className="ruler">
           <div className="head">
             <b>{drill ? 'Formations' : 'Tracks'}</b>
@@ -433,7 +709,23 @@ export const Timeline = memo(function Timeline() {
               <Plus size={16} />
             </button>
           </div>
-          <div className="lane scale" onPointerDown={(e) => scrub(e, ms)}>
+          <div
+            className="lane scale"
+            onPointerDown={(e) => scrub(e, ms)}
+            onContextMenu={(e) =>
+              timeMenu(e, 'Timeline', (at) => [
+                {
+                  name: 'Loop this section',
+                  icon: <Repeat />,
+                  run: () => {
+                    seek(at);
+                    cmd.loopMark();
+                  },
+                },
+                { name: 'Stop looping', icon: <Repeat />, off: !loop.on, run: cmd.toggleLoop },
+              ])
+            }
+          >
             {Array.from({ length: Math.ceil(ms / 1000 / step) }, (_, i) => (
               <span style={{ left: ((i * step * 1000) / ms) * w }} key={i}>
                 {formatTime(i * step * 1000).slice(0, step >= 1 ? -3 : undefined)}
@@ -445,8 +737,10 @@ export const Timeline = memo(function Timeline() {
                 className="marker"
                 style={{ left: x(m.beat) }}
                 title={m.label + ' · Double-click to edit'}
+                onContextMenu={(e) => markMenu(e, m)}
                 onPointerDown={(e) => {
                   e.stopPropagation();
+                  if (e.button !== 0) return;
                   seek(m.beat);
                   const gesture = beginGesture();
                   let b = m.beat;
@@ -482,7 +776,16 @@ export const Timeline = memo(function Timeline() {
         </div>
         <div className="track audioRow">
           <AudioHead />
-          <div className="lane" onPointerDown={(e) => scrub(e, ms)}>
+          <div
+            className="lane"
+            onPointerDown={(e) => scrub(e, ms)}
+            onContextMenu={(e) =>
+              timeMenu(e, 'Soundtrack', () => [
+                null,
+                { name: 'Soundtrack settings', icon: <Music />, run: () => dialog('music') },
+              ])
+            }
+          >
             {show.audio ? (
               <Wave w={w} ms={ms} offset={show.audio.offsetMs} />
             ) : show.music?.moments.length ? null : (
@@ -539,7 +842,7 @@ export const Timeline = memo(function Timeline() {
                 data-track={t.id}
                 style={tint(group?.color ?? 'var(--accent)')}
               >
-                <div className="head">
+                <div className="head" onContextMenu={(e) => trackMenu(e, t)}>
                   <button
                     className="trackTitle"
                     onClick={() => select([], t.id)}
@@ -548,19 +851,19 @@ export const Timeline = memo(function Timeline() {
                     <em />
                     <span>{t.name}</span>
                   </button>
-                  <Btn title="Solo track" onClick={() => trackToggle(t, 'solo')} active={t.solo}>
+                  <Btn title="Solo track" onClick={() => cmd.toggleTrack(t.id, 'solo')} active={t.solo}>
                     S
                   </Btn>
                   <Btn
                     title={t.mute ? 'Show track' : 'Hide track'}
-                    onClick={() => trackToggle(t, 'mute')}
+                    onClick={() => cmd.toggleTrack(t.id, 'mute')}
                     active={t.mute}
                   >
                     {t.mute ? <EyeOff /> : <Eye />}
                   </Btn>
                   <Btn
                     title={t.lock ? 'Unlock track' : 'Lock track'}
-                    onClick={() => trackToggle(t, 'lock')}
+                    onClick={() => cmd.toggleTrack(t.id, 'lock')}
                     active={t.lock}
                   >
                     {t.lock ? <Lock /> : <LockOpen />}
@@ -570,7 +873,8 @@ export const Timeline = memo(function Timeline() {
                   className={
                     'lane clips' + (t.mute || (!t.solo && show.tracks.some((a) => a.solo)) ? ' muted' : '')
                   }
-                  onPointerDown={(e) => clickLane(t, e)}
+                  onPointerDown={(e) => boxSelect(e, ms, draw, t.id)}
+                  onContextMenu={(e) => laneMenu(e, t, ms)}
                   onDoubleClick={(e) => {
                     if (e.target === e.currentTarget) space({ tab: 'Effects' });
                   }}
@@ -630,7 +934,8 @@ export const Timeline = memo(function Timeline() {
                             (c.blend ? ' · ' + blendNames[c.blend.kind].toLowerCase() : '') +
                             (layers ? ' · ' + layers + (layers === 1 ? ' layer' : ' layers') : '')
                           }
-                          onPointerDown={(e) => moveClip(e, c, w, ms)}
+                          onPointerDown={(e) => moveClip(e, c, w, ms, draw)}
+                          onContextMenu={(e) => clipMenu(e, c)}
                           className={
                             'clip ' +
                             (width < textWidth + 22 ? 'compact ' : '') +
@@ -673,6 +978,7 @@ export const Timeline = memo(function Timeline() {
             );
           })
         )}
+        {box && <div className="selectBox" style={box} />}
         <Playhead width={w} ms={ms} scroll={scroller.current} head={head} />
       </div>
     </div>

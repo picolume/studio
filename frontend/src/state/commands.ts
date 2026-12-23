@@ -1,4 +1,4 @@
-import type { Id } from '../core/model';
+import { CUE_SLOTS, type Id, type Track } from '../core/model';
 import { exportReadiness } from '../core/compile';
 import { CUSTOM, startCustom } from '../core/customEffect';
 import { effectDef, paramsFor } from '../core/effects';
@@ -18,6 +18,7 @@ import {
   loadDocument,
   markSaved,
   redo as redoEdit,
+  travel,
   toast,
   undo as undoEdit,
   useEditor,
@@ -255,6 +256,68 @@ export function redo() {
   toast(l ? `Redid ${l}` : 'Nothing to redo');
 }
 
+/** Goes to a place in the history. See travel. */
+export function goToStep(to: number) {
+  const steps = Math.abs(to - get().past.length);
+  if (steps === 1) return to < get().past.length ? undo() : redo();
+  const back = to < get().past.length;
+  if (!travel(to)) return;
+  if (get().playheadMs > lengthMs()) seekMs(lengthMs());
+  toast(`${back ? 'Undid' : 'Redid'} ${steps} changes`);
+}
+
+// ---------- tracks and markers ----------
+const toggles = {
+  mute: { on: { label: 'Hide track' }, off: { label: 'Show track' } },
+  solo: { on: { label: 'Solo track' }, off: { label: 'Stop solo' } },
+  lock: { on: { label: 'Lock track' }, off: { label: 'Unlock track' } },
+};
+/** What the switch would do now. */
+export const toggleName = (track: Track, key: keyof typeof toggles) =>
+  toggles[key][track[key] ? 'off' : 'on'].label;
+export function toggleTrack(id: Id, key: keyof typeof toggles) {
+  const track = get().show.tracks.find((t) => t.id === id);
+  if (!track) return;
+  edit(toggleName(track, key), (d) => {
+    const t = d.tracks.find((t) => t.id === id)!;
+    t[key] = !t[key];
+    if (key === 'mute' && t.mute) t.solo = false;
+    if (key === 'solo' && t.solo) t.mute = false;
+  });
+}
+export function moveTrack(id: Id, by: -1 | 1) {
+  const at = get().show.tracks.findIndex((t) => t.id === id);
+  if (at < 0 || !get().show.tracks[at + by]) return;
+  edit('Reorder tracks', (d) => {
+    const [track] = d.tracks.splice(at, 1);
+    d.tracks.splice(at + by, 0, track!);
+  });
+}
+export function removeTrack(id: Id) {
+  const track = get().show.tracks.find((t) => t.id === id);
+  if (!track || track.lock) return;
+  edit('Remove track', (d) => {
+    d.tracks = d.tracks.filter((t) => t.id !== id);
+    d.clips = d.clips.filter((c) => c.trackId !== id);
+  });
+}
+export function removeMark(id: Id) {
+  edit('Delete marker', (d) => {
+    d.marks = d.marks.filter((m) => m.id !== id);
+    for (const k of CUE_SLOTS) if (d.cues[k] === id) d.cues[k] = null;
+  });
+}
+/** Repeats the stretch the selected clips cover. */
+export function loopSelection() {
+  const { show, selection } = get();
+  const clips = show.clips.filter((c) => selection.clipIds.includes(c.id));
+  if (!clips.length) return;
+  const startBeat = Math.min(...clips.map((c) => c.start));
+  const endBeat = Math.min(show.lengthBeats, Math.max(...clips.map((c) => c.start + c.length)));
+  set({ loop: { on: true, startBeat, endBeat } });
+  seekBeat(startBeat);
+}
+
 // ---------- files ----------
 function reportError(action: string, e: unknown) {
   keepProblem(action + ' failed', e);
@@ -299,6 +362,12 @@ export async function openProject(source?: string | { startup: true }) {
   } catch (e) {
     reportError('Open', e);
   }
+}
+
+/** Opens the newest file in the recent list. Studio starts as usual when there is none. */
+export async function openLast() {
+  const [last] = await backend.listRecent().catch(() => []);
+  return last && openProject(last.path);
 }
 
 export async function saveProject(saveAs = false) {
