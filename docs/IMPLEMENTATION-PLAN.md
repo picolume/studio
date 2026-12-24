@@ -220,9 +220,9 @@ The [AI access page](AI-ACCESS.md#what-5b-does) lists the rules. See [how to ver
 
 **Handoff scope.** A battery estimate needs measured equipment data. A failed prop needs an operator decision. Where evidence is missing, report unknowns and leave the task open. Do not turn every inventory row into a separate external tool.
 
-## TODO · Windows installer and code signing
+## TODO · Windows installer
 
-**Beta 18 is published.** The Windows installer and portable ZIP are unsigned. We’re waiting for [SignPath Foundation](https://signpath.org/) to respond to the code signing application.
+**Beta 18 is published.** The Windows installer and portable ZIP are unsigned. They will stay unsigned. No paid certificate or Microsoft Store distribution is planned.
 
 ### Completed in Beta 18
 
@@ -241,21 +241,10 @@ The [AI access page](AI-ACCESS.md#what-5b-does) lists the rules. See [how to ver
 - [ ] Run the [interactive installer checks](BETA.md#installer-checklist) on a clean standard Windows account. Include the missing-WebView2 prompt, shortcuts, Open with, update preferences and removal through Windows Settings.
 - [ ] When the next installer is available, upgrade an actual Beta 18 installation. Verify that setup choices, projects, recovery copies and saved effects survive. Record the Windows version and results.
 
-### When SignPath responds
+### Every unsigned Windows release
 
-- [ ] Record the decision and any requested follow-up. If more evidence is needed, provide the public release, build history and usage information we can verify.
-
-**If approved**
-
-- [ ] Configure the SignPath project, signing policy, release approver and GitHub Actions integration. Keep signing limited to approved release builds.
-- [ ] Sign `PicoLumeStudio.exe` once and use that signed executable in both packages. Confirm whether SignPath can sign the NSIS uninstaller before embedding it. Sign the finished installer last.
-- [ ] Update the README, [beta checklist](BETA.md) and [release script](../release-local.ps1) so the packaged documentation and `REVISION.txt` describe the signing status accurately.
-- [ ] Verify the publisher and signatures on the installer, extracted and installed executables, and uninstaller if signed. Rerun the package and installer tests, then generate SHA-256 checksums from the final files.
-- [ ] Publish the first signed build as a new release. Update the [code signing policy](https://picolume.com/studio/code-signing/), download page and release notes. Keep Beta 18 identified as unsigned.
-
-**If declined**
-
-- [ ] Continue distributing both unsigned packages through GitHub Releases and picolume.com with SHA-256 checksums and a clear Windows warning. Update the code signing policy to reflect the decision. No paid certificate or Microsoft Store distribution is planned.
+- Distribute both packages through GitHub Releases and picolume.com with SHA-256 checksums and a clear Windows warning.
+- Keep the [code signing policy](https://picolume.com/studio/code-signing/), download page and release notes clear that the packages are unsigned.
 
 ## Verification and rollback for every release
 
