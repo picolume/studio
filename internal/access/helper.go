@@ -80,7 +80,7 @@ type helper struct {
 const maxRunning = 8
 
 // Serve answers one AI app until its input ends. Wait is how long a read stays open
-// while a person decides whether to allow it.
+// while the Studio window registers the connection.
 func Serve(in io.Reader, out io.Writer, version string, dial func(context.Context) (net.Conn, error), wait time.Duration) error {
 	h := &helper{out: out, version: version, link: &link{dial: dial, wait: wait}, running: map[string]context.CancelFunc{}}
 	ctx, stop := context.WithCancel(context.Background())

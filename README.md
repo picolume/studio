@@ -40,7 +40,7 @@ Describe a look and choose **Generate effect**. Pick a version to play it or use
 
 ### Chat in Studio
 
-Choose OpenAI, Anthropic, Google or Meta Model API. Enter a model ID from your provider’s current model list and the matching API key. Choose **Save key**, then **Test connection** and **Enable AI**. For Ollama, run a local model on port 11434 and enter its installed model ID. AI starts off and is unavailable in Studio Online.
+Choose OpenAI, Anthropic, Google or Meta Model API. Enter a model ID from your provider’s current model list and the matching API key. Choose **Save key**, then **Test connection** and **Enable AI**. For Ollama, run a local model on port 11434 and enter its installed model ID. Chat in Studio starts off and is unavailable in Studio Online.
 
 Try “Give the next 16 counts a blue chase and a gold finish, then save it as Ocean.” Review the effects and overlap notices, play the preview, ask for a revision, or discard it. **Apply changes** makes one undoable edit. The assistant can also propose formations and movement times, exact performer positions, groups and tracks, prop layouts, animation keyframes, tempo changes, a longer or shorter show, moved or resized clips, custom effects and rehearsal cues. Ask for a new show to get one with performers, sections and prop IDs in place. Opening it closes the current show and cannot be undone, so Studio offers to save first. The assistant cannot operate receivers or save files.
 
@@ -52,7 +52,7 @@ Cloud requests including connection tests may incur charges. Enter optional USD 
 
 **AI → Use your own AI app** lets an AI app on the same Windows computer answer questions about the open show, including unsaved edits. The app must support local MCP servers. The window has a command to copy for Claude Code and Codex, and settings for other apps.
 
-Access is off until you turn it on, and Studio asks before it answers. It then shares names and positions and lets the app suggest changes and play previews. Untick any of those in the window, and Studio remembers. Your AI app may send what it reads to its own provider, including people’s names. Opening another show ends the connection. See [what is shared](docs/AI-ACCESS.md#what-5a-does).
+The local **MCP server** starts automatically. Configured apps connect on their first request without a confirmation dialog. Any program running under your Windows account can use the server, including after you open another show. Click **MCP** in the toolbar to see connected apps, change sharing or **Turn off** the server. Studio remembers your choices across restarts. Names and positions start off for new users. Suggestions and previews start on. Apps may send what they read to their provider. See [what is shared](docs/AI-ACCESS.md#what-5a-does).
 
 With **Suggest changes** on, the app can draft edits. It can describe and draw props, build and change lighting with layers, blends and custom effects, edit people, groups, tracks and drill, mark the music and start a new show. It can also look at a picture of a prop or of its own draft. The [coverage list](docs/AI-COVERAGE.md) says what stays with a person. Each draft opens in Studio with a list of changes and a comparison. Nothing changes until you choose **Apply changes**, and one Undo takes it back. Opening a new show cannot be undone, so Studio offers to save the open one first. The app cannot apply, save, export or upload anything. See [how suggestions work](docs/AI-ACCESS.md#what-5b-does).
 

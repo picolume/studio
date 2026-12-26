@@ -30,7 +30,7 @@ export function aiWindow(): Dialog {
   const { access, assistant } = getBackend();
   if (!access && !assistant) return 'ai';
   if (!access) return 'assistant';
-  if (!assistant || useAccess.getState().phase !== 'off') return 'access';
+  if (!assistant || useAccess.getState().phase === 'connected') return 'access';
   if (usedApp()) return 'access';
   return activeConfig() ? 'assistant' : 'ai';
 }

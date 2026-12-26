@@ -121,6 +121,7 @@ it('opens the way that was used last', async () => {
   await click('AI help');
   expect(title()).toBe('AI assistant');
   await click('Use your own AI app');
+  await click('Turn off');
   await click('Turn on');
   await click('Close');
   await click('AI help');
@@ -174,26 +175,29 @@ it('shows only what this build can do', async () => {
   expect(button('Chat in Studio')).toBeUndefined();
 });
 
-it('starts with every choice on and keeps what somebody turns off', async () => {
+it('shows the current server and sharing defaults and keeps changes', async () => {
   render();
   act(() => dialog('access'));
   await act(async () => {});
   const boxes = () => [...document.querySelectorAll<HTMLInputElement>('.accessChoice input')];
   const on = () => boxes().map((b) => b.checked);
-  expect(on()).toEqual([true, true, true, true]);
+  expect(on()).toEqual([false, false, true, true]);
+  expect(document.body.textContent).toContain('MCP server · On');
+  expect(button('Allow')).toBeUndefined();
+  act(() => boxes()[0]!.click());
   expect(document.body.textContent).toContain('including people’s names');
   act(() => boxes()[0]!.click());
   expect(document.body.textContent).not.toContain('including people’s names');
   // Previews play a suggestion, so they wait for suggestions to come back.
   act(() => boxes()[2]!.click());
-  expect(on()).toEqual([false, true, false, false]);
+  expect(on()).toEqual([false, false, false, false]);
   expect(boxes()[3]!.disabled).toBe(true);
   act(() => boxes()[2]!.click());
-  expect(on()).toEqual([false, true, true, true]);
+  expect(on()).toEqual([false, false, true, true]);
+  await click('Turn off');
   await click('Turn on');
   await click('Turn off');
-  expect(on()).toEqual([false, true, true, true]);
-  act(() => boxes()[0]!.click());
+  expect(on()).toEqual([false, false, true, true]);
 });
 
 it('gives each app its own setup', async () => {

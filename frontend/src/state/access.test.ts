@@ -3,7 +3,7 @@ import { afterglow, openingShow } from '../core/studio';
 import type { Access } from '../platform/backend';
 import {
   closeAccess,
-  decideAccess,
+  enableServer,
   openAccess,
   share,
   sharingChoices,
@@ -37,7 +37,6 @@ const read = (tool = 'studio_overview', args: object = {}, connection = 1) => {
 async function connect() {
   await openAccess();
   asking({ connection: 1, name: 'Test app', version: '1' });
-  await decideAccess(true);
 }
 
 describe('permission for an AI app', () => {
@@ -50,16 +49,12 @@ describe('permission for an AI app', () => {
   });
   afterEach(() => stop());
 
-  it('starts off, asks, and answers only after somebody allows it', async () => {
-    expect(useAccess.getState().phase).toBe('off');
-    asking({ connection: 1, name: 'Early', version: '' });
-    expect(useAccess.getState().phase).toBe('off');
-    await openAccess();
+  it('starts the listener and registers local clients without opening a dialog', () => {
+    expect(api.start).toHaveBeenCalledOnce();
+    expect(useAccess.getState().phase).toBe('waiting');
     expect(read()).toBeUndefined();
     asking({ connection: 1, name: 'Test app', version: '1' });
-    expect(show).toHaveBeenCalledOnce();
-    expect(read()!.error.code).toBe('access_ended');
-    await decideAccess(true);
+    expect(show).not.toHaveBeenCalled();
     expect(api.allow).toHaveBeenCalledWith(1, true);
     expect(read()!.durationMs).toBe(32000);
     expect(read('studio_overview', {}, 2)).toBeUndefined();
@@ -96,30 +91,48 @@ describe('permission for an AI app', () => {
     expect(read()!.document).not.toContain(useEditor.getState().sessionId);
   });
 
-  it('ends when another show opens, the app is refused or somebody turns it off', async () => {
+  it('keeps clients across shows, rejects stale references, and stops every client together', async () => {
     await connect();
-    loadDocument(afterglow(), null, 'sample');
-    expect(api.stop).toHaveBeenCalledOnce();
-    expect(useAccess.getState()).toMatchObject({ phase: 'off', app: null });
-    expect(read()).toBeUndefined();
-
-    await openAccess();
+    const first = read();
     asking({ connection: 2, name: 'Test app', version: '' });
-    await decideAccess(false);
-    expect(api.allow).toHaveBeenLastCalledWith(2, false);
-    gone({ connection: 2 });
-    expect(useAccess.getState().phase).toBe('off');
-
-    await connect();
+    expect(useAccess.getState().clients).toHaveLength(2);
+    loadDocument(afterglow(), null, 'sample');
+    expect(api.stop).not.toHaveBeenCalled();
+    expect(read().document).not.toBe(first.document);
+    expect(read('studio_check_show', { document: first.document, revision: first.revision }, 2).error.code).toBe(
+      'stale_revision',
+    );
     gone({ connection: 1 });
-    // The app left. A new connection needs a new decision.
-    expect(useAccess.getState()).toMatchObject({ phase: 'waiting', app: null });
     expect(read()).toBeUndefined();
+    expect(read('studio_overview', {}, 2).document).toBeTruthy();
     closeAccess();
-    expect(useAccess.getState().phase).toBe('off');
+    expect(api.stop).toHaveBeenCalledOnce();
+    expect(useAccess.getState()).toMatchObject({ phase: 'off', clients: [] });
+    asking({ connection: 3, name: 'Late', version: '' });
+    expect(read('studio_overview', {}, 3)).toBeUndefined();
   });
 
-  it('shares everything until somebody turns it off, and then never turns it back on', async () => {
+  it('remembers the server switch across restarts and ignores shutdown as a preference', () => {
+    const saved = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, v: string) => saved.set(key, v),
+    });
+    try {
+      enableServer(false);
+      stop();
+      stop = startAccessWatch(api, show);
+      expect(useAccess.getState().phase).toBe('off');
+      enableServer(true);
+      stop();
+      stop = startAccessWatch(api, show);
+      expect(useAccess.getState().phase).toBe('waiting');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps names and positions private by default and remembers explicit preferences', async () => {
     const kept = new Map<string, string>();
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => kept.get(key) ?? null,
@@ -129,7 +142,7 @@ describe('permission for an AI app', () => {
       const all = { names: true, positions: true, drafts: true, playback: true };
       const chosen = { ...all, names: false };
       const sharing = () => useAccess.getState().sharing;
-      expect(sharingChoices()).toEqual(all);
+      expect(sharingChoices()).toEqual({ ...all, names: false, positions: false });
       share(all);
       await connect();
       expect(read()!.name).toBeTruthy();
@@ -148,7 +161,7 @@ describe('permission for an AI app', () => {
 
       for (const broken of ['{', 'null', '[]', '3']) {
         kept.set('PicoLume.ai.share', broken);
-        expect(sharingChoices()).toEqual(all);
+        expect(sharingChoices()).toEqual({ ...all, names: false, positions: false });
       }
     } finally {
       vi.unstubAllGlobals();
@@ -156,9 +169,10 @@ describe('permission for an AI app', () => {
   });
 
   it('stays off when Studio cannot listen', async () => {
+    closeAccess();
     api.start.mockRejectedValueOnce(Error('Another Studio window is open to AI apps.'));
     await openAccess();
     expect(useAccess.getState().phase).toBe('off');
-    expect(useEditor.getState().toasts.at(-1)?.text).toMatch(/Another Studio/);
+    expect(useAccess.getState().problem).toMatch(/Another Studio/);
   });
 });

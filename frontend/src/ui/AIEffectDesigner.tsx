@@ -192,7 +192,9 @@ export default function AIEffectDesigner({
   const ref = useRef<HTMLDialogElement>(null);
   const session = useReview({ kind: 'effect' }, ref);
   const { base } = session;
-  const connected = useAccess((s) => s.phase === 'connected' && s.sharing.drafts);
+  const connected = useAccess(
+    (s) => s.sharing.drafts && s.clients.some((c) => c.connection === external?.connection),
+  );
   const playback = useAccess((s) => s.sharing.playback);
   const [config, configure] = useState(() => {
     if (external) return null;

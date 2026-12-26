@@ -10,7 +10,7 @@ import (
 
 // Events tell the Studio window what happened. They must not block.
 type Events struct {
-	// Asking is a program waiting for a person to allow it. It chose its own name.
+	// Asking registers a new client with the window before its first request.
 	Asking func(connection uint64, name, version string)
 	// Call is a read to answer with Reply.
 	Call func(connection, call uint64, tool string, args json.RawMessage)
@@ -18,16 +18,16 @@ type Events struct {
 	Gone func(connection uint64)
 }
 
-// Host is the Studio side. It serves one program at a time.
+// Host is shared by local clients. Each has its own connection and reply channel.
 type Host struct {
 	events  Events
 	listen  func() (net.Listener, error)
-	Patient time.Duration // how long a person has to answer
+	Patient time.Duration // how long to wait for the window to register a client
 	Reply   time.Duration // how long the window has to answer a read
 
 	mu       sync.Mutex
 	listener net.Listener
-	guest    *guest
+	guests   map[uint64]*guest
 	next     uint64
 }
 
@@ -43,12 +43,13 @@ type guest struct {
 
 // PerMinute is far more than a conversation needs, and stops a runaway program.
 const PerMinute = 120
+const maxGuests = 16
 
 func NewHost(listen func() (net.Listener, error), events Events) *Host {
-	return &Host{events: events, listen: listen, Patient: 2 * time.Minute, Reply: 10 * time.Second}
+	return &Host{events: events, listen: listen, Patient: 10 * time.Second, Reply: 10 * time.Second}
 }
 
-// Start begins listening. Nothing is answered until somebody allows a connection.
+// Start begins listening. The window acknowledges each new client.
 func (h *Host) Start() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -60,6 +61,7 @@ func (h *Host) Start() error {
 		return err
 	}
 	h.listener = l
+	h.guests = make(map[uint64]*guest)
 	go h.accept(l)
 	return nil
 }
@@ -67,10 +69,10 @@ func (h *Host) Start() error {
 // Stop ends any connection and stops listening.
 func (h *Host) Stop() {
 	h.mu.Lock()
-	l, g := h.listener, h.guest
-	h.listener, h.guest = nil, nil
+	l, guests := h.listener, h.guests
+	h.listener, h.guests = nil, nil
 	h.mu.Unlock()
-	if g != nil {
+	for _, g := range guests {
 		g.conn.Close()
 	}
 	if l != nil {
@@ -111,20 +113,18 @@ func (h *Host) serve(l net.Listener, conn net.Conn) {
 		h.mu.Unlock()
 		return
 	}
-	if h.guest != nil {
+	if len(h.guests) >= maxGuests {
 		h.mu.Unlock()
 		_ = writeLine(conn, frame{State: "busy"})
 		return
 	}
 	h.next++
 	g := &guest{id: h.next, conn: conn, answer: make(chan bool, 1), reply: make(chan frame, 1)}
-	h.guest = g
+	h.guests[g.id] = g
 	h.mu.Unlock()
 	defer func() {
 		h.mu.Lock()
-		if h.guest == g {
-			h.guest = nil
-		}
+		delete(h.guests, g.id)
 		h.mu.Unlock()
 		h.events.Gone(g.id)
 	}()
@@ -138,7 +138,7 @@ func (h *Host) serve(l net.Listener, conn net.Conn) {
 	}
 	h.events.Asking(g.id, name, label(hi.Version, 30))
 
-	// Reading also notices a program that leaves while somebody is deciding.
+	// Reading also notices a program that leaves during registration.
 	calls := make(chan frame)
 	left := make(chan struct{})
 	done := make(chan struct{})
@@ -167,10 +167,10 @@ func (h *Host) serve(l net.Listener, conn net.Conn) {
 	case <-timer.C:
 	case <-left:
 		return
-	case <-calls: // nothing may be asked before a person agrees
+	case <-calls: // no requests before registration
 	}
 	h.mu.Lock()
-	allowed = allowed && h.guest == g
+	allowed = allowed && h.guests[g.id] == g
 	g.allowed = allowed
 	h.mu.Unlock()
 	if !allowed {
@@ -215,7 +215,7 @@ func (h *Host) serve(l net.Listener, conn net.Conn) {
 // ask passes one read to the window. A late answer to an earlier read never reaches the program.
 func (h *Host) ask(g *guest, f frame, left <-chan struct{}) (frame, bool) {
 	h.mu.Lock()
-	if h.guest != g {
+	if h.guests[g.id] != g {
 		h.mu.Unlock()
 		return frame{}, false
 	}
@@ -242,15 +242,16 @@ func (h *Host) ask(g *guest, f frame, left <-chan struct{}) (frame, bool) {
 	}
 }
 
-// Allow records what a person decided about a waiting program.
+// Allow acknowledges registration in the current Studio window.
 func (h *Host) Allow(connection uint64, yes bool) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.guest == nil || h.guest.id != connection {
+	g := h.guests[connection]
+	if g == nil {
 		return errors.New("That program has already left.")
 	}
 	select {
-	case h.guest.answer <- yes:
+	case g.answer <- yes:
 	default:
 	}
 	return nil
@@ -260,12 +261,13 @@ func (h *Host) Allow(connection uint64, yes bool) error {
 func (h *Host) Answer(call uint64, result json.RawMessage, failure *Failure) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	g := h.guest
-	if g == nil || !g.allowed || call == 0 || g.call != call {
-		return
+	for _, g := range h.guests {
+		if g.allowed && call != 0 && g.call == call {
+			g.call = 0
+			g.reply <- frame{Result: result, Error: failure}
+			return
+		}
 	}
-	g.call = 0
-	g.reply <- frame{Result: result, Error: failure}
 }
 
 func (g *guest) send(f frame) error {

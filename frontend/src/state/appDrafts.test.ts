@@ -5,7 +5,7 @@ import { getBackend } from '../platform/backend';
 import { forget, loadMyEffects, useMyEffects } from './myEffects';
 import type { Access } from '../platform/backend';
 import type { Frame } from '../core/pictures';
-import { closeAccess, decideAccess, drawWith, openAccess, share, startAccessWatch, useAccess } from './access';
+import { closeAccess, drawWith, openAccess, share, startAccessWatch, useAccess } from './access';
 import { applyDraft, declineDraft, openNewShow, useDrafts } from './appDrafts';
 import { closeDesign, openDesign } from './appDesigns';
 import { createReview } from './review';
@@ -35,7 +35,6 @@ const use = (tool: string, args: object = {}) => {
 async function connect(allowed = true) {
   await openAccess();
   asking({ connection: ++connection, name: 'Test app', version: '1' });
-  await decideAccess(true);
   if (allowed) share({ drafts: true });
 }
 const actions = (color = '#0077FF') => [
@@ -142,6 +141,23 @@ describe('suggestions from an AI app', () => {
     expect(design(revision).error.code).toBe('unknown_version');
     expect(receive).not.toHaveBeenCalled();
     expect(openDesign()!.first.id).toBe(v1.version);
+  });
+
+  it('keeps simultaneous clients’ drafts and effect versions separate even with the same app name', async () => {
+    await connect();
+    const first = connection;
+    const { draft } = propose();
+    const { version } = design();
+    asking({ connection: ++connection, name: 'Test app', version: '1' });
+    expect(use('studio_draft_status', { draft }).error.code).toBe('unknown_draft');
+    expect(use('studio_preview', { draft }).error.code).toBe('not_allowed');
+    expect(use('studio_look', { ...pin(), draft }).error.code).toBe('unknown_draft');
+    expect(propose().error.code).toBe('draft_waiting');
+    expect(design({ parent: version }).error.code).toBe('unknown_version');
+    gone({ connection });
+    connection = first;
+    expect(status(draft)).toBe('pending');
+    expect(design().version).toBe(version);
   });
 
   it('needs its own permission', async () => {
@@ -345,7 +361,6 @@ describe('suggestions from an AI app', () => {
     // A command-line app closes as soon as it has answered.
     expect(waiting()?.id).toBe(draft);
     asking({ connection: ++connection, name: 'Other app', version: '' });
-    await decideAccess(true);
     share({ drafts: true });
     expect(use('studio_draft_status', { draft }).error.code).toBe('unknown_draft');
     expect(propose('one').error.code).toBe('draft_waiting');
@@ -431,25 +446,25 @@ describe('suggestions from an AI app', () => {
     expect(use('studio_overview')).toMatchObject({ document: now.document, counts: { performers: 24 } });
     expect(useAccess.getState()).toMatchObject({ phase: 'connected', sharing: { drafts: true, names: false } });
     expect(propose('next', { actions: [{ op: 'marker', beat: 8, name: 'Go' }] }).status).toBe('pending');
-    // Any other show still ends it.
+    // A different show clears the old records but keeps the server connected.
     loadDocument(afterglow(), null, 'sample');
-    expect(useAccess.getState().phase).toBe('off');
+    expect(use('studio_draft_status', { draft }).error.code).toBe('unknown_draft');
+    expect(useAccess.getState().phase).toBe('connected');
     reset.mockRestore();
   });
 
-  it('does not pass one app’s permission on through a show another app wrote', async () => {
+  it('keeps a second client connected when a person opens the first app’s new show', async () => {
     await connect();
     propose('new', { actions: [{ op: 'newShow', name: 'Fall', performers: 4, beats: 16 }] });
     gone({ connection });
     asking({ connection: ++connection, name: 'Other app', version: '' });
-    await decideAccess(true);
     const reset = vi.spyOn(getBackend(), 'resetAudio').mockResolvedValue();
     await openNewShow(
       waiting()!,
       createReview({ kind: 'app' }, () => false),
     );
     expect(editor().show.name).toBe('Fall');
-    expect(useAccess.getState().phase).toBe('off');
+    expect(useAccess.getState().phase).toBe('connected');
     reset.mockRestore();
   });
 

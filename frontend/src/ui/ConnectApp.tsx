@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, MapPin, PenLine, Play, Users, type LucideIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Cable, Copy, MapPin, PenLine, Play, Users, type LucideIcon } from 'lucide-react';
 import type { Sharing } from '../core/access';
 import { getBackend } from '../platform/backend';
-import { closeAccess, decideAccess, openAccess, share, useAccess } from '../state/access';
+import { enableServer, share, useAccess } from '../state/access';
 import { useDrafts } from '../state/appDrafts';
-import { toast, useEditor } from '../state/store';
+import { toast } from '../state/store';
 import { AIWays, usedAI, usedApp } from './AIHelp';
 import { dialog } from './session';
 import './connectApp.css';
@@ -110,50 +110,49 @@ function Setup({ open }: { open: boolean }) {
   );
 }
 
-const ask = 'Tell me about my show in PicoLume Studio.';
-
 export function ConnectApp() {
-  const { phase, app, reads, last, sharing } = useAccess();
-  const name = useEditor((s) => s.show.name);
+  const { phase, clients, reads, last, sharing, problem } = useAccess();
   const draft = useDrafts((s) => s.waiting);
-  const status = useRef<HTMLDivElement>(null);
-  // The buttons stay in reach, so what they changed may be out of view.
-  useEffect(() => {
-    void status.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [phase]);
+  const on = phase !== 'off';
   if (!getBackend().access) return <p>Connecting an AI app needs Studio for Windows.</p>;
   return (
     <div className="connectApp">
       <AIWays now="app" />
-      <div className="accessStatus" aria-live="polite" ref={status}>
-        {phase === 'waiting' ? (
-          <div className="accessCard waiting">
-            <h3>Waiting for your AI app</h3>
-            <p>Ask it something like this. Studio then asks you to allow it.</p>
-            <CopyBox text={ask} />
-          </div>
-        ) : phase === 'asking' ? (
-          <div className="accessCard asking">
-            <h3>
-              Let “{app!.name}” read this show{sharing.drafts ? ' and suggest changes' : ''}?
+      <div className="accessStatus" aria-live="polite">
+        <div className={'accessCard ' + phase}>
+          <div className="between">
+            <h3 className="inline">
+              <Cable /> MCP server · {on ? 'On' : 'Off'}
             </h3>
-            <p>The app chose that name itself. Allow it only if you just asked it about “{name || 'Untitled'}”.</p>
+            <button
+              className={on ? 'soft' : 'primary'}
+              onClick={() => {
+                if (!on) usedAI('app');
+                enableServer(!on);
+              }}
+            >
+              {on ? 'Turn off' : 'Turn on'}
+            </button>
           </div>
-        ) : phase === 'connected' ? (
-          <div className="accessCard connected">
-            <h3>“{app!.name}” is connected</h3>
-            <p>
-              {reads
-                ? `It has read this show ${reads} ${reads === 1 ? 'time' : 'times'}. Last was ${last}.`
-                : 'It has not read this show yet.'}
+          {problem && (
+            <p role="alert" className="warning">
+              {problem}
             </p>
-            {sharing.drafts && (
-              <p>
-                Try asking your app to design a blue comet in the effect designer, then ask it to add a gold trail.
-              </p>
-            )}
-          </div>
-        ) : null}
+          )}
+          <p>
+            {on
+              ? 'Local apps running under your Windows account can access the open show without asking. This includes shows you open later.'
+              : 'Local apps cannot connect to this window. Studio remembers this setting when you restart.'}
+          </p>
+          {on && (
+            <small>
+              {clients.length
+                ? 'Connected · ' + clients.map((app) => app.name).join(', ')
+                : 'Ready for local apps'}
+              {reads > 0 && ' · Last read ' + last}
+            </small>
+          )}
+        </div>
         {draft && (
           <div className="accessCard asking between">
             <b>“{draft.app}” suggested a change</b>
@@ -163,9 +162,9 @@ export function ConnectApp() {
           </div>
         )}
       </div>
-      {(phase === 'off' || phase === 'waiting') && <Setup open={phase === 'off'} />}
+      <Setup open={phase !== 'connected'} />
       <section>
-        <h4>What your AI app can use</h4>
+        <h4>What apps can use</h4>
         <div className="accessChoices">
           <Choice kind="names" icon={Users} title="Names" about="People, props and groups" />
           <Choice kind="positions" icon={MapPin} title="Positions" about="Where people stand and move" />
@@ -179,7 +178,7 @@ export function ConnectApp() {
           />
         </div>
         <p className="accessNote">
-          Your AI app may send what it reads to its provider{sharing.names ? ', including people’s names' : ''}.
+          Apps may send what they read to their providers{sharing.names ? ', including people’s names' : ''}.
         </p>
       </section>
       <details className="accessMore">
@@ -195,39 +194,14 @@ export function ConnectApp() {
           <dt>Only you</dt>
           <dd>Apply changes, save, export and send shows to props.</dd>
           <dt>Until</dt>
-          <dd>
-            You disconnect, open another show or close Studio. A new show that the app suggests stays connected.
-          </dd>
+          <dd>You turn off the MCP server or close Studio. Turning it off disconnects all apps.</dd>
         </dl>
       </details>
-      <div className="accessActions">
-        {phase === 'off' ? (
-          <>
-            <button
-              className="primary"
-              onClick={() => {
-                usedAI('app');
-                void openAccess();
-              }}
-            >
-              Turn on
-            </button>
-            <small>Studio asks you before an app gets in.</small>
-          </>
-        ) : phase === 'asking' ? (
-          <>
-            <button className="primary" onClick={() => void decideAccess(true)}>
-              <Check />
-              Allow
-            </button>
-            <button onClick={() => void decideAccess(false)}>Do not allow</button>
-          </>
-        ) : (
-          <button key="off" className="soft" onClick={() => closeAccess()}>
-            {phase === 'connected' ? 'Disconnect' : 'Turn off'}
-          </button>
-        )}
-      </div>
+      {on && sharing.drafts && (
+        <p className="accessNote">
+          Try asking your app to design a blue comet in the effect designer, then ask it to add a gold trail.
+        </p>
+      )}
     </div>
   );
 }

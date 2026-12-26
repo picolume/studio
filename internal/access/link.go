@@ -2,8 +2,7 @@
 // and suggest changes to it.
 //
 // The AI app launches a helper and talks to it over stdin and stdout. The helper
-// passes named requests to Studio through a private pipe. Studio listens only
-// while somebody has turned access on, and asks before it answers a new connection.
+// passes named requests to Studio through a private pipe while the server is on.
 // No request can apply a change. That takes a person in the Studio window.
 package access
 

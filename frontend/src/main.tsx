@@ -82,6 +82,8 @@ import { exportReadiness } from './core/compile';
 
 function Header() {
   const access = useAccess((s) => s.phase);
+  const accessProblem = useAccess((s) => s.problem);
+  const clients = useAccess((s) => s.clients);
   const draft = useDrafts((s) => s.waiting);
   const m = useSpace((s) => s.mode);
   const name = useEditor((s) => s.show.name),
@@ -157,20 +159,20 @@ function Header() {
             <span>AI draft</span>
           </button>
         )}
-        {access !== 'off' && (
+        {(access !== 'off' || accessProblem) && (
           <button
             className={'accessChip ' + access}
-            title="Another app can read this show"
+            aria-label="MCP server"
+            title={
+              accessProblem ||
+              (clients.length
+                ? 'MCP connected · ' + clients.map((c) => c.name).join(', ')
+                : 'MCP server on · Ready for local apps')
+            }
             onClick={() => dialog('access')}
           >
             <Cable />
-            <span>
-              {access === 'connected'
-                ? 'AI app connected'
-                : access === 'asking'
-                  ? 'AI app asking'
-                  : 'Open to AI apps'}
-            </span>
+            <span>{accessProblem ? 'MCP off' : clients.length ? 'MCP · ' + clients.length : 'MCP'}</span>
           </button>
         )}
         <Btn title={'Undo ' + (undo?.label ?? '')} disabled={!undo} onClick={cmd.undo}>
@@ -363,7 +365,6 @@ function App() {
   useEffect(() => {
     const stop = startAudioWatch(),
       stopAccess = startAccessWatch(getBackend().access, (what) => {
-        const draft = what === 'draft';
         const { dialog: open } = useSpace.getState();
         if (open === 'appEffect' || open === 'aiEffect') return false;
         if (what === 'effect') {
@@ -373,15 +374,14 @@ function App() {
           dialog('appEffect');
           return true;
         }
-        if (draft && open === 'appDraft') return true;
+        if (open === 'appDraft') return true;
         // Never replace something somebody is filling in, or stop a rehearsal. The header shows it too.
-        // Somebody who just chose Allow is still looking at the connection, which makes way for a draft.
         const others = [...document.querySelectorAll('[role=dialog],dialog[open]')].length;
-        if (others > (draft && open === 'access' ? 1 : 0) || (draft && useEditor.getState().playing)) {
-          toast(draft ? 'An AI app suggests a change' : 'An AI app is asking to read this show');
+        if (others > (open === 'access' ? 1 : 0) || useEditor.getState().playing) {
+          toast('An AI app suggests a change');
           return false;
         }
-        dialog(draft ? 'appDraft' : 'access');
+        dialog('appDraft');
         return true;
       }),
       stopRecovery = startRecovery(getBackend()),

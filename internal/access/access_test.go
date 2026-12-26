@@ -180,11 +180,11 @@ func TestShowsTheTitleAnAppGivesForPeople(t *testing.T) {
 	a.read()
 }
 
-func TestNothingIsReadWithoutPermission(t *testing.T) {
+func TestNothingIsReadBeforeRegistration(t *testing.T) {
 	s, dial := newStudio(t)
 	a := newApp(t, dial, 50*time.Millisecond)
 	a.ask(old)
-	has(t, a.ask(overview), "waiting_for_permission")
+	has(t, a.ask(overview), "connecting")
 	id := <-s.asked
 	s.Answer(1, json.RawMessage(`{"leak":1}`), nil) // no read is open
 	if err := s.Allow(id+5, true); err == nil {
@@ -194,14 +194,18 @@ func TestNothingIsReadWithoutPermission(t *testing.T) {
 	<-s.gone
 	has(t, a.ask(overview), `"declined"`)
 	time.Sleep(50 * time.Millisecond)
-	has(t, a.ask(overview), "waiting_for_permission") // a new request, so a person decides again
-	<-s.asked
+	has(t, a.ask(overview), "connecting")
+	_ = s.Allow(<-s.asked, true)
 
-	// Another app cannot join, and one that skips the greeting or asks early gets nothing.
+	// A second app can use the listener without displacing the first one.
 	b := newApp(t, dial, time.Second)
 	b.ask(old)
-	has(t, b.ask(overview), `"busy"`)
+	b.send(overview)
+	_ = s.Allow(<-s.asked, true)
+	has(t, b.read(), `"tool":"studio_overview"`)
+	has(t, a.ask(overview), `"tool":"studio_overview"`)
 	s.Stop()
+	<-s.gone
 	<-s.gone
 	time.Sleep(50 * time.Millisecond) // let the helper notice
 	has(t, a.ask(overview), "access_off")
@@ -218,6 +222,24 @@ func TestNothingIsReadWithoutPermission(t *testing.T) {
 	if data, _ := io.ReadAll(conn); !strings.Contains(string(data), "declined") || strings.Contains(string(data), "result") {
 		t.Fatalf("answered before permission: %s", data)
 	}
+}
+
+func TestConcurrentClientsGetTheirOwnReplies(t *testing.T) {
+	s, dial := newStudio(t)
+	s.hold = make(chan struct{})
+	a, b := newApp(t, dial, 5*time.Second), newApp(t, dial, 5*time.Second)
+	a.ask(old)
+	b.ask(old)
+	a.send(overview)
+	_ = s.Allow(<-s.asked, true)
+	b.send(strings.Replace(overview, "studio_overview", "studio_check_show", 1))
+	_ = s.Allow(<-s.asked, true)
+	close(s.hold)
+	has(t, b.read(), `"tool":"studio_check_show"`)
+	has(t, a.read(), `"tool":"studio_overview"`)
+	b.in.Close()
+	<-s.gone
+	has(t, a.ask(overview), `"tool":"studio_overview"`)
 }
 
 func TestStoppingEndsAReadInProgress(t *testing.T) {

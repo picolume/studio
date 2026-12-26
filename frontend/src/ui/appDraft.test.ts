@@ -14,6 +14,7 @@ const get = useEditor.getState;
 let root: Root;
 let stop: () => void;
 const caller = {
+  connection: 1,
   document: 'show_1',
   app: 'Test app',
   sharing: { names: false, positions: false, drafts: true, playback: true },

@@ -10,15 +10,14 @@ import (
 
 var (
 	errOff = &Failure{Code: "access_off", Message: "Studio is closed or is not open to AI apps.",
-		Next: "Ask the user to open their show in PicoLume Studio and choose Project, Connect an AI app, Turn on."}
-	errAsking = &Failure{Code: "waiting_for_permission", Message: "Studio is asking the user whether to allow this app.",
-		Next: "Ask the user to choose Allow in PicoLume Studio, then try again."}
-	errDeclined = &Failure{Code: "declined", Message: "The user did not allow this app to use the show.",
-		Next: "Do not ask again unless the user wants to."}
-	errBusy = &Failure{Code: "busy", Message: "Studio is already connected to another AI app.",
-		Next: "Ask the user to disconnect it in Studio first."}
+		Next: "Open the show in Studio and check AI, Use your own AI app, MCP server."}
+	errAsking = &Failure{Code: "connecting", Message: "Studio is still connecting.", Next: "Try again shortly."}
+	errDeclined = &Failure{Code: "declined", Message: "Studio did not accept the connection.",
+		Next: "Check the MCP server in Studio."}
+	errBusy = &Failure{Code: "busy", Message: "Studio has reached its connection limit.",
+		Next: "Close an unused MCP client and try again."}
 	errEnded = &Failure{Code: "access_ended", Message: "Studio ended the connection. The show may have been closed or replaced.",
-		Next: "Ask the user to turn access on again in PicoLume Studio."}
+		Next: "Call studio_overview to check the current show before continuing."}
 )
 
 // link is the helper's connection to a Studio window. It connects on the first read.
@@ -55,11 +54,8 @@ func (l *link) connect(ctx context.Context, name, version string) (*session, *Fa
 	if s := l.open; s != nil {
 		select {
 		case <-s.gone:
-			// Say once that it ended instead of quietly asking for access again.
+			// Reconnect on a fresh request. Never replay a request in flight.
 			l.open = nil
-			if s.state == "allowed" {
-				return nil, errEnded
-			}
 			if s.state == "declined" && !s.told {
 				return nil, errDeclined
 			}

@@ -29,6 +29,7 @@ export interface AppVersion {
   message: string;
 }
 export interface AppDesign {
+  connection: number;
   app: string;
   document: string;
   revision: number;
@@ -55,7 +56,11 @@ interface RecordEntry {
 }
 const records = new Map<string, RecordEntry>();
 let recent: number[] = [];
-export function forgetDesigns() {
+export function forgetDesigns(connection?: number) {
+  if (connection !== undefined) {
+    for (const [key, r] of records) if (r.session.connection === connection) records.delete(key);
+    return;
+  }
   records.clear();
   recent = [];
   // Leave the window and unsaved work with the person who is reviewing it.
@@ -89,13 +94,16 @@ export function suggestEffect(raw: unknown, caller: Caller) {
   if (document !== caller.document || revision !== editor.revision)
     throw new AccessError('stale_revision', 'The show changed.', 'Call studio_overview again.');
   const asked = JSON.stringify(args);
-  const prior = records.get(request);
+  const key = caller.connection + ':' + request;
+  const prior = records.get(key);
   if (prior) {
     if (prior.asked !== asked) throw new AccessError('request_reused', 'Use a new request ID for new changes.');
     return report(prior);
   }
   if (editor.playing || gestureInProgress() || editor.show !== editor.committedShow) throw busy();
-  const source = [...records.values()].find((r) => r.version.id === parent);
+  const source = [...records.values()].find(
+    (r) => r.session.connection === caller.connection && r.version.id === parent,
+  );
   if (parent !== undefined && (!source || source.session !== current))
     throw new AccessError('unknown_version', 'Use a version from this connection and open designer.');
   if (current && !source)
@@ -124,7 +132,7 @@ export function suggestEffect(raw: unknown, caller: Caller) {
     // Wait for React to commit the new version before accepting another.
     current.receive = undefined;
   } else {
-    current = { app: caller.app, document, revision, first: next, placement };
+    current = { connection: caller.connection, app: caller.app, document, revision, first: next, placement };
     if (!caller.show()) {
       closeDesign();
       throw busy();
@@ -132,6 +140,6 @@ export function suggestEffect(raw: unknown, caller: Caller) {
   }
   recent.push(Date.now());
   const entry = { asked, session: current, version: next, number, leds, counts: placement.length };
-  records.set(request, entry);
+  records.set(key, entry);
   return report(entry);
 }

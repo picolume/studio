@@ -782,23 +782,21 @@ figure img{max-height:120mm;width:auto;max-width:100%}kbd,code{background:#eee;c
 <p>Your provider receives your message and the show details you choose to include, which can cost money. Your music file stays on your computer. Your key is stored by Windows, and <strong>Remove key</strong> deletes it.</p>
 <h3 id="ai-other">Use your own AI app</h3>
 <ol>
-<li>Choose <strong>AI</strong>. The first time, choose <strong>Connect an app</strong> too. If the chat opens, choose <strong>Use your own AI app</strong> at the top.</li>
+<li>The local <strong>MCP server</strong> starts automatically on Windows. Choose <strong>MCP</strong> in the toolbar to see its settings. If it is off, open <strong>AI → Use your own AI app</strong> and choose <strong>Turn on</strong>.</li>
 <li>Once for each app, open <strong>Add Studio to your AI app</strong> and pick yours. Copy the text, follow the line under it and restart the app.</li>
-<li>Untick anything the app should not use. <strong>Names</strong>, <strong>Positions</strong>, <strong>Suggest changes</strong> and <strong>Play previews</strong> all start on, and Studio remembers what you choose.</li>
-<li>Choose <strong>Turn on</strong>.</li>
+<li>Choose what all apps can use. <strong>Names</strong> and <strong>Positions</strong> start off. <strong>Suggest changes</strong> and <strong>Play previews</strong> start on. Studio remembers your choices.</li>
 <li>In your AI app, ask about the open show, such as “Tell me about my show in PicoLume Studio.”</li>
-<li>Choose <strong>Allow</strong> when Studio asks.</li>
 </ol>
-<figure><img src="manual/ai-app.webp" alt="The Use your own AI app window before it is turned on">
+<figure><img src="manual/ai-app.webp" alt="MCP server settings and setup command">
 <figcaption><ol class="key">
 <li>Switches between the two ways.</li>
 <li>The app you use.</li>
 <li>Copies the text to paste, once for each app.</li>
-<li>What the app may use. Everything starts on.</li>
-<li>Lets the app ask to connect.</li>
+<li>Sharing settings for all local clients.</li>
+<li>Stops the server and disconnects all apps.</li>
 </ol></figcaption></figure>
-<figure><img src="manual/ai-allow.webp" alt="Studio asking whether to let an AI app read the show and suggest changes"><figcaption>Studio asks each time an app wants in.</figcaption></figure>
-<p>Your app may send what it reads to its own provider, including people’s names. It can also read how your props are made, how loud the music is, and the settings of effects in My effects. Open <strong>What is shared?</strong> in that window for the full list. Access ends when you open another show or close Studio.</p>
+<figure><img src="manual/ai-connected.webp" alt="The MCP server with a connected app"><figcaption>Configured apps connect on their first request. They supply their own display names.</figcaption></figure>
+<p>Your app may send what it reads to its own provider, including people’s names. It can also read how your props are made, how loud the music is, and the settings of effects in My effects. Open <strong>What is shared?</strong> in that window for the full list. Any program running under your Windows account can access the current show while the server is on. Apps stay connected when you open another show. Choose <strong>Turn off</strong> to stop all access through MCP, including after restart.</p>
 <p>With <strong>Suggest changes</strong> on, the app can draft edits. You see each draft first, and nothing changes until you choose <strong>Apply changes</strong>. The app cannot save, export or upload.</p>
 <figure><img src="manual/ai-draft.webp" alt="A draft from an AI app with a preview, a list of what would change and Apply changes"><figcaption>Compare <strong>Original</strong> and <strong>Draft</strong>, and read <strong>What would change</strong> before you apply.</figcaption></figure>
 <h3 id="ai-can">What AI can help with</h3>

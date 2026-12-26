@@ -643,14 +643,12 @@ const scenes = {
         ['Another app', {}, [1, 0]],
         ['Copy', {}, [1, 0]],
         ['.accessChoice', {}, [1, 0]],
-        ['Turn on', {}, [1, 0]],
+        ['Turn off', {}, [1, 0]],
       ],
     });
-    await p.click('Turn on');
     await p.run(`ai.ask('Claude Code')`);
     await wait(400);
-    await p.shot(out + 'ai-allow.webp', { of: 'window' });
-    await p.click('Allow');
+    await p.shot(out + 'ai-connected.webp', { of: 'window' });
     await p.run(`(async () => {
       const { document, revision } = await ai.call('studio_overview');
       return ai.call('studio_propose', {

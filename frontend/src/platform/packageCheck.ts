@@ -2,7 +2,7 @@ import { getBackend } from './backend';
 import { serializeShow, parseShow } from '../core/schema';
 import { useAudio } from '../state/audio';
 import { compiled, edit, loadDocument, undo, useEditor } from '../state/store';
-import { openAccess, share, useAccess } from '../state/access';
+import { enableServer, share, useAccess } from '../state/access';
 import { rehearsal, projectArchive, rehearsalArchive, type Rehearsal } from '../core/rehearsal';
 import { lightCheck } from '../core/studio';
 import { startCustom } from '../core/customEffect';
@@ -237,18 +237,17 @@ async function checkAccess(probe: Probe) {
     capabilities: {},
     clientInfo: { name: 'Package check' },
   });
-  if ((await read('studio_overview')).error?.code !== 'access_off') throw Error('AI access was not off');
-  if (Object.values(useAccess.getState().sharing).includes(false)) throw Error('AI choices did not start on');
+  if (useAccess.getState().phase !== 'waiting') throw Error('MCP did not start automatically');
+  const defaults = useAccess.getState().sharing;
+  if (defaults.names || defaults.positions || !defaults.drafts || !defaults.playback)
+    throw Error('Unexpected MCP sharing defaults');
   // Each one is turned on again below, once an app was refused without it.
   share({ names: false, positions: false, drafts: false, playback: false });
-  await openAccess();
   const first = read('studio_overview');
   const button = (name: string) =>
     [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === name);
-  for (let i = 0; i < 50 && !button('Allow'); i++) await new Promise((resolve) => setTimeout(resolve, 100));
-  if (!button('Allow')) throw Error('Studio did not ask before sharing');
-  button('Allow')!.click();
   const before = await first;
+  if (document.querySelector('dialog[open]')) throw Error('MCP interrupted the editor');
   if (before.cues?.[3]?.timeMs !== 24000 || JSON.stringify(before).includes(useEditor.getState().show.name))
     throw Error('AI overview is wrong');
   edit('Move finale', (d) => {
@@ -367,8 +366,16 @@ async function checkAccess(probe: Probe) {
   await checkAbilities(read, (args) => ask('tools/call', { name: 'studio_look', arguments: args }), wait, button);
 
   loadDocument(lightCheck(), null, 'sample');
-  const gone = [(await read('studio_overview')).error?.code, (await read('studio_overview')).error?.code];
-  if (gone.includes(undefined) || gone[1] !== 'access_off') throw Error('Opening another show kept AI access');
+  const changed = await read('studio_overview');
+  if (!changed.document || changed.document === before.document)
+    throw Error('MCP did not follow the newly opened show');
+  enableServer(false);
+  await wait('MCP stayed connected', () => !useAccess.getState().clients.length);
+  const stopped = await read('studio_overview');
+  if (!['access_off', 'access_ended'].includes(stopped.error?.code)) throw Error('MCP stayed on');
+  enableServer(true);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  if (!(await read('studio_overview')).document) throw Error('MCP failed to reconnect');
 }
 
 // A fresh profile has used neither way, so the AI button offers both.

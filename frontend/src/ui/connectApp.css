@@ -152,18 +152,11 @@ div.accessCard:not(.between) {
     grid-template-columns: 1fr;
   }
 }
-/* Turning access on or off stays in reach however far somebody has read. */
-.accessActions {
-  position: sticky;
-  bottom: -24px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 0;
-  background: var(--panel);
-}
 .accessChip {
   color: var(--accent);
+}
+.accessChip.connected {
+  color: var(--ok);
 }
 .accessChip.asking {
   color: var(--warn, #ffad54);

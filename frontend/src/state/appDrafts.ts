@@ -41,6 +41,7 @@ const get = useDrafts.getState;
 const set = useDrafts.setState;
 
 interface Kept {
+  connection: number;
   id: string;
   /** The whole request, to tell a retry from a different one with the same ID. */
   asked: string;
@@ -60,6 +61,7 @@ const MOST = 200;
 const PER_MINUTE = 10;
 
 export interface Caller {
+  connection: number;
   document: string;
   app: string;
   sharing: Sharing;
@@ -116,8 +118,8 @@ const refuse = (what: string, choice: string): never => {
     'They can turn on ' + choice + ' in PicoLume Studio under AI, Use your own AI app.',
   );
 };
-const find = (id: unknown) => {
-  const r = [...records.values()].find((r) => r.id === id);
+const find = (id: unknown, connection: number) => {
+  const r = [...records.values()].find((r) => r.id === id && r.connection === connection);
   if (!r)
     throw new AccessError(
       'unknown_draft',
@@ -136,7 +138,8 @@ export function proposeDraft(raw: unknown, caller: Caller) {
   const editor = useEditor.getState();
   // A retry comes first. Its draft may already be applied, which changed the revision.
   const asked = JSON.stringify([args.document, args.revision, ask]);
-  const earlier = records.get(ask.request);
+  const key = caller.connection + ':' + ask.request;
+  const earlier = records.get(key);
   if (earlier) {
     if (earlier.asked !== asked)
       throw new AccessError(
@@ -151,7 +154,7 @@ export function proposeDraft(raw: unknown, caller: Caller) {
   if (gestureInProgress() || editor.show !== editor.committedShow)
     throw new AccessError('show_busy', 'Somebody is in the middle of an edit.', 'Try again in a few seconds.');
   const { waiting } = get();
-  if (ask.replaces !== undefined && find(ask.replaces).id !== waiting?.id)
+  if (ask.replaces !== undefined && find(ask.replaces, caller.connection).id !== waiting?.id)
     throw new AccessError(
       'draft_closed',
       'The draft to replace is no longer waiting.',
@@ -179,6 +182,7 @@ export function proposeDraft(raw: unknown, caller: Caller) {
     throw new AccessError('no_change', 'That would leave the show as it is.', 'Inspect the show again.');
   const id = newId('draft');
   const record: Kept = {
+    connection: caller.connection,
     id,
     asked,
     status: 'pending',
@@ -186,28 +190,28 @@ export function proposeDraft(raw: unknown, caller: Caller) {
     ...(proposal.newShow && { newShow: true }),
   };
   settle('superseded', { replacedBy: id });
-  records.set(ask.request, record);
+  records.set(key, record);
   set({ waiting: { id, app: caller.app, explanation: ask.explanation || undefined, base, proposal } });
   const showing = caller.show();
   return { ...report(record, caller.document), showing, ...summary(record, caller.sharing) };
 }
 
 /** The show as this draft would leave it, while it waits. */
-export function draftedShow(id: unknown): Show {
+export function draftedShow(id: unknown, connection: number): Show {
   const { waiting } = get();
-  if (waiting?.id !== find(id).id)
+  if (waiting?.id !== find(id, connection).id)
     throw new AccessError('draft_closed', 'That draft is no longer waiting.', 'Call studio_draft_status.');
   return waiting.proposal.show;
 }
 
 export function draftStatus(raw: unknown, caller: Caller) {
-  return report(find(fields(raw, ['draft']).draft), caller.document);
+  return report(find(fields(raw, ['draft']).draft, caller.connection), caller.document);
 }
 
 export function previewDraft(raw: unknown, caller: Caller) {
   if (!caller.sharing.drafts || !caller.sharing.playback) refuse('previews', 'Play previews');
   const args = fields(raw, ['draft', 'from', 'to', 'camera']);
-  const record = find(args.draft);
+  const record = find(args.draft, caller.connection);
   const { waiting, playing } = get();
   if (waiting?.id !== record.id)
     throw new AccessError('draft_closed', 'That draft is no longer waiting.', 'Call studio_draft_status.');
@@ -284,7 +288,11 @@ export function declineDraft(draft: AppDraft) {
 }
 
 /** The app left. Somebody can still decide about its draft, but no other app can ask about it. */
-export function forgetRecords() {
+export function forgetRecords(connection?: number) {
+  if (connection !== undefined) {
+    for (const [key, r] of records) if (r.connection === connection) records.delete(key);
+    return;
+  }
   records = new Map();
   recent = [];
 }

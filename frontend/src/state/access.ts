@@ -13,25 +13,29 @@ import {
   openingOwnShow,
   previewDraft,
   proposeDraft,
-  useDrafts,
   watchDrafts,
 } from './appDrafts';
 import { useAudio } from './audio';
 import { loadMyEffects, useMyEffects } from './myEffects';
 import { compiled, toast, useEditor } from './store';
 
-/** What an outside AI app may read and suggest right now. Access is never saved, so every start of Studio begins off. */
+interface Client {
+  connection: number;
+  name: string;
+  version: string;
+}
 interface AccessState {
-  phase: 'off' | 'waiting' | 'asking' | 'connected';
-  app: { connection: number; name: string; version: string } | null;
+  phase: 'off' | 'waiting' | 'connected';
+  clients: Client[];
   sharing: Sharing;
-  /** Reads answered for the connected app. */
   reads: number;
   last: string;
+  problem: string;
 }
-const closed = { phase: 'off', app: null, reads: 0, last: '' } as const;
+const closed = { phase: 'off' as const, clients: [], reads: 0, last: '', problem: '' };
+const server = 'PicoLume.mcp.enabled';
 const saved = 'PicoLume.ai.share';
-/** Everything is on until somebody turns it off. What they turned off stays off, in this and every later show. */
+/** Keep existing preferences. New users opt in to sharing names and positions. */
 export function sharingChoices(): Sharing {
   let kept: Partial<Record<keyof Sharing, unknown>> | null = null;
   try {
@@ -39,25 +43,30 @@ export function sharingChoices(): Sharing {
   } catch {
     // Nothing was kept.
   }
-  const on = (kind: keyof Sharing) => kept?.[kind] !== false;
-  return { names: on('names'), positions: on('positions'), drafts: on('drafts'), playback: on('playback') };
+  return {
+    names: kept?.names === true,
+    positions: kept?.positions === true,
+    drafts: kept?.drafts !== false,
+    playback: kept?.playback !== false,
+  };
 }
 export const useAccess = create<AccessState>(() => ({ ...closed, sharing: sharingChoices() }));
 const get = useAccess.getState;
 const set = useAccess.setState;
 
 let api: Access | undefined;
+let stopping: Promise<void> | undefined;
 /** The document the current permission covers. Its public name says nothing about the project. */
 let grant: { session: string; document: string } | null = null;
-/** Refs for saved effects, in the order this connection first saw them. My effects can change without a new revision. */
+/** Refs for saved effects in the current show. My effects can change without a new revision. */
 let effectRefs = new Map<string, string>();
 const effectRef = (id: string) => {
   const ref = effectRefs.get(id) ?? 'effect' + (effectRefs.size + 1);
   effectRefs.set(id, ref);
   return ref;
 };
-/** Opens the question or the draft unless a person is doing something else. True when it is showing. */
-let bring: (what: 'asking' | 'draft' | 'effect') => boolean = () => false;
+/** Opens the preview unless a person is doing something else. True when it is showing. */
+let bring: (what: 'draft' | 'effect') => boolean = () => false;
 let selectedPerformers: () => readonly string[] = () => [];
 export const readSelection = (read: () => readonly string[]) => {
   selectedPerformers = read;
@@ -78,46 +87,49 @@ const words: Record<string, string> = {
   studio_look: 'a picture',
 };
 
+/** Explicit changes persist. A window closing or a busy pipe must not change the preference. */
+export function enableServer(enabled: boolean) {
+  try {
+    localStorage.setItem(server, String(enabled));
+  } catch {
+    toast('Could not remember the MCP server setting for next time.', 'error');
+  }
+  if (enabled) void openAccess();
+  else closeAccess();
+}
 export async function openAccess() {
   if (!api || get().phase !== 'off') return;
-  grant = { session: useEditor.getState().sessionId, document: newId('show') };
+  const attempt = (grant = { session: useEditor.getState().sessionId, document: newId('show') });
+  effectRefs.clear();
   set({ ...closed, phase: 'waiting' });
   void loadMyEffects();
   try {
+    if (stopping) await stopping;
+    if (grant !== attempt) return;
     await api.start();
   } catch (e) {
-    closeAccess();
-    toast(e instanceof Error ? e.message : String(e), 'error');
+    if (grant !== attempt) return;
+    grant = null;
+    set({ ...closed, problem: e instanceof Error ? e.message : String(e) });
   }
 }
-export function closeAccess(why?: string) {
-  if (get().phase === 'off') return;
+export function closeAccess() {
+  const listening = get().phase !== 'off';
   grant = null;
   forgetDesigns();
   clearDrafts();
   set(closed);
-  void api?.stop().catch(() => {});
-  if (why) toast(why);
+  if (listening) stopping = api?.stop().catch(() => {});
 }
-export async function decideAccess(yes: boolean) {
-  const { app, phase } = get();
-  if (!api || !app || phase !== 'asking') return;
-  if (!yes) {
-    // The app hears that it was refused, and leaving turns access off.
-    declined = app.connection;
-    set({ phase: 'waiting', app: null });
-  } else {
-    effectRefs = new Map();
-    set({ phase: 'connected' });
-  }
-  try {
-    await api.allow(app.connection, yes);
-  } catch (e) {
-    set({ phase: 'waiting', app: null });
-    toast(e instanceof Error ? e.message : String(e), 'error');
-  }
+
+function disconnected(connection: number) {
+  if (!get().clients.some((c) => c.connection === connection)) return;
+  const clients = get().clients.filter((c) => c.connection !== connection);
+  forgetRecords(connection);
+  forgetDesigns(connection);
+  set({ clients, phase: clients.length ? 'connected' : 'waiting' });
 }
-let declined = 0;
+
 export function share(change: Partial<Sharing>) {
   const sharing = { ...get().sharing, ...change };
   set({ sharing });
@@ -128,7 +140,7 @@ export function share(change: Partial<Sharing>) {
   }
 }
 
-function answer(tool: string, args: string) {
+function answer(client: Client, tool: string, args: string) {
   const s = useEditor.getState();
   if (!grant || grant.session !== s.sessionId || get().phase !== 'connected')
     throw new AccessError('access_ended', 'Studio ended the connection.');
@@ -143,7 +155,8 @@ function answer(tool: string, args: string) {
   const effects = savedEffects(s.committedShow, mine, effectRef);
   const caller = {
     document: grant.document,
-    app: get().app!.name,
+    app: client.name,
+    connection: client.connection,
     sharing: get().sharing,
     effects,
     show: () => bring(tool === 'studio_design_effect' ? 'effect' : 'draft'),
@@ -153,7 +166,10 @@ function answer(tool: string, args: string) {
   if (tool === 'studio_draft_status') return draftStatus(parsed, caller);
   if (tool === 'studio_preview') return previewDraft(parsed, caller);
   if (tool === 'studio_look')
-    return look(fields(parsed, ['document', 'revision', 'draft', 'prop', 'plan', 'beats', 'camera']));
+    return look(
+      client.connection,
+      fields(parsed, ['document', 'revision', 'draft', 'prop', 'plan', 'beats', 'camera']),
+    );
   return answerAccess(tool, parsed, get().sharing, {
     document: grant.document,
     revision: s.revision,
@@ -171,12 +187,12 @@ function answer(tool: string, args: string) {
   });
 }
 /** The helper turns image into a picture and leaves the rest as text. */
-function look({ document, revision, draft, ...ask }: Record<string, unknown>) {
+function look(connection: number, { document, revision, draft, ...ask }: Record<string, unknown>) {
   const s = useEditor.getState();
   if (document !== grant!.document || revision !== s.revision)
     throw new AccessError('stale_revision', 'The show changed since then.', 'Call studio_overview again.');
   const base = s.committedShow;
-  const next = draft === undefined ? base : draftedShow(draft);
+  const next = draft === undefined ? base : draftedShow(draft, connection);
   const { frames, note } = chooseFrames(ask, base, next, get().sharing);
   return {
     document,
@@ -195,16 +211,17 @@ export function startAccessWatch(access: Access | undefined, show: typeof bring)
   let session = useEditor.getState().sessionId;
   const stops = [
     access.onAsking((app) => {
-      if (get().phase !== 'waiting') return;
-      set({ phase: 'asking', app, reads: 0, last: '' });
-      show('asking');
+      if (get().phase === 'off') return;
+      set((s) => ({ phase: 'connected', clients: [...s.clients, app] }));
+      void access.allow(app.connection, true).catch(() => disconnected(app.connection));
     }),
     access.onCall(({ connection, call, tool, args }) => {
-      if (get().app?.connection !== connection) return;
+      const client = get().clients.find((c) => c.connection === connection);
+      if (!client) return;
       let result = '',
         failure = '';
       try {
-        result = JSON.stringify(answer(tool, args));
+        result = JSON.stringify(answer(client, tool, args));
         if (words[tool]) set((s) => ({ reads: s.reads + 1, last: words[tool]! }));
       } catch (e) {
         failure = JSON.stringify(
@@ -215,33 +232,27 @@ export function startAccessWatch(access: Access | undefined, show: typeof bring)
       }
       void access.reply(call, result, failure).catch(() => {});
     }),
-    access.onGone(({ connection }) => {
-      if (connection === declined) {
-        declined = 0;
-        return closeAccess();
-      }
-      if (get().app?.connection !== connection) return;
-      if (get().phase === 'connected') toast(get().app!.name + ' disconnected');
-      if (useDrafts.getState().waiting) toast('Its draft is still waiting for you');
-      forgetRecords();
-      forgetDesigns();
-      set({ phase: 'waiting', app: null, reads: 0, last: '' });
-    }),
+    access.onGone(({ connection }) => disconnected(connection)),
     watchDrafts(),
-    // Permission covers one show. Another one needs a new decision.
+    // The listener follows the editor. Every show gets a fresh document ID.
     useEditor.subscribe((s) => {
       if (s.sessionId === session) return;
       session = s.sessionId;
+      if (!grant) return;
+      grant.session = session;
+      grant.document = newId('show');
+      effectRefs.clear();
       forgetDesigns();
-      // A new show that the app wrote and a person just opened. Nothing in it is private from the app.
-      if (grant && openingOwnShow()) {
-        grant = { session, document: newId('show') };
-        return;
-      }
-      clearDrafts();
-      if (grant) closeAccess('Another show opened. AI apps can no longer read it.');
+      if (!openingOwnShow()) clearDrafts();
+      set({ reads: 0, last: '' });
     }),
   ];
+  // Subscribe before opening the pipe so the first client cannot be missed.
+  try {
+    if (typeof localStorage === 'undefined' || localStorage.getItem(server) !== 'false') void openAccess();
+  } catch {
+    set({ problem: 'Could not read the MCP server preference.' });
+  }
   return () => {
     stops.forEach((stop) => stop());
     closeAccess();
