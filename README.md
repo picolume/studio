@@ -1,4 +1,4 @@
-# PicoLume Studio 0.3.0-beta.18
+# PicoLume Studio 0.3.0-beta.19
 
 On Windows x64, extract the portable ZIP and run **PicoLumeStudio.exe**, or use the per-user setup program when supplied. Both packages contain the same unsigned editor. The editor, fonts and original demo scores run locally. No account, receiver or development server is needed.
 

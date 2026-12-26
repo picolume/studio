@@ -371,14 +371,14 @@ The [comparison tests](../frontend/src/core/looks.test.ts) check that only light
 Use the desktop app and an AI app that supports local MCP servers.
 
 1. Choose **AI → Use your own AI app**. Under **Add Studio to your AI app**, pick the app, follow the steps and restart it.
-2. Before turning access on, ask the AI app about the show. It says that Studio is closed or not open to AI apps.
-3. Choose **Turn on** and ask again. Studio names the app and waits. Choose **Allow**.
+2. On a fresh profile, ask about the open show. Studio answers without asking for confirmation. Check the MCP toolbar indicator.
+3. Open **MCP** in the toolbar. Confirm the app is listed and names and positions start off.
 4. Ask when cue D is. Move cue D without saving and ask again. The new time comes back as an unsaved change.
 5. Ask for the performers' names with **Names** off. The app only has numbers. Turn **Names** on and ask again.
-6. Open another show. The connection ends and Studio says so. **Names** is off again.
-7. Turn access on again and choose **Do not allow** when asked. Access turns off.
+6. Open another show. Check that the app can read the new show, old references are rejected and the sharing choices are unchanged.
+7. Choose **Turn off**. Check that all clients lose access and the server stays off across a restart. Turn it on and try again.
 
-`npx vitest run src/core/access.test.ts src/state/access.test.ts` and `go test ./internal/access` cover the same rules. `PicoLumeStudio.exe --self-test` runs steps 2, 3, 4 and 6 in the desktop app.
+`npx vitest run src/core/access.test.ts src/state/access.test.ts` and `go test ./internal/access` cover the same rules. `PicoLumeStudio.exe --self-test` checks automatic connection, cue changes, switching shows and reconnection in the desktop app.
 
 **Trial with Codex, December 22, 2026.** Codex CLI 0.153.4 went through steps 2 to 7 on Field Lights in a build of the desktop app. No volunteer took part. An assistant clicked the controls in Studio, so this says nothing about whether the question is clear to a person. Codex gave the right time for cue D before and after an unsaved move, and it did not claim that any prop had been checked. The trial found three problems, since fixed. **Names** stayed on for the next show. Studio asked about “codex-mcp-client” instead of “Codex”. With **Names** off, Codex said that Studio never shares names. Positions were not tried.
 
