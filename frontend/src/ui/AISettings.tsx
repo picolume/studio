@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Assistant } from '../platform/backend';
+import type { AIOptions, Assistant } from '../platform/backend';
 import { Num } from './kit';
 
 // No model is suggested. Providers replace them too often for a name to stay right.
@@ -10,7 +10,21 @@ export const providers = [
   { id: 'meta', name: 'Meta · Model API', key: 'Meta Model' },
   { id: 'ollama', name: 'Ollama · Local', key: '' },
 ];
-export type Config = { provider: string; model: string; inputRate: number; outputRate: number };
+export type Config = AIOptions & { provider: string; model: string; inputRate: number; outputRate: number };
+const levels: Record<string, string[]> = {
+  meta: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+  openai: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+  google: ['minimal', 'low', 'medium', 'high', 'xhigh'],
+};
+export function generationOptions(config: Config): AIOptions {
+  if (config.provider === 'ollama') return {};
+  const maxTokens = config.maxTokens ?? 16384;
+  const reasoning =
+    config.reasoning ??
+    (config.provider === 'meta' && config.model.trim().startsWith('muse-ember-') ? 'medium' : '');
+  return { maxTokens, reasoning: levels[config.provider]?.includes(reasoning) ? reasoning : '' };
+}
+
 export function usageLabel(config: Config, result: { input: number; output: number }) {
   if (!result.input && !result.output) return '';
   const cost = (result.input * config.inputRate + result.output * config.outputRate) / 1000000;
@@ -22,7 +36,7 @@ function saved(provider: string): Config {
   if (data)
     try {
       const c = JSON.parse(data);
-      if (c.provider === provider && typeof c.model === 'string') return c;
+      if (c.provider === provider && typeof c.model === 'string') return { inputRate: 0, outputRate: 0, ...c };
     } catch {
       /* Start over from damaged preferences. */
     }
@@ -88,7 +102,7 @@ export function AISettings({
           done(null);
         }
       } else if (action === 'test') {
-        const result = await api.AIRequest(provider.id, draft.model.trim(), '', '', true);
+        const result = await api.AIRequest(provider.id, draft.model.trim(), '', '', true, undefined, options);
         report('Connected · ' + (result.input + result.output) + ' tokens reported');
       } else {
         const next = { ...draft, model: draft.model.trim() };
@@ -102,6 +116,7 @@ export function AISettings({
       work(false);
     }
   }
+  const options = generationOptions(draft);
   const ready =
     (!provider.key || stored === true) && !key && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(draft.model.trim());
   return (
@@ -126,7 +141,7 @@ export function AISettings({
             placeholder={provider.key ? 'Copy it from your provider’s model list' : 'A name from “ollama list”'}
             spellCheck={false}
             onChange={(e) => {
-              update({ ...draft, model: e.target.value, inputRate: 0, outputRate: 0 });
+              update({ ...draft, model: e.target.value, reasoning: undefined, inputRate: 0, outputRate: 0 });
               report('');
             }}
           />
@@ -165,6 +180,55 @@ export function AISettings({
           <p>
             Use an installed Ollama model on 127.0.0.1:11434. Choose a local model to keep requests on this PC.
           </p>
+        )}
+        {provider.key && (
+          <>
+            <div className="aiRates">
+              {levels[provider.id] && (
+                <label>
+                  Reasoning effort
+                  <select
+                    aria-label="Reasoning effort"
+                    value={options.reasoning}
+                    onChange={(e) => {
+                      update({ ...draft, reasoning: e.target.value });
+                      report('');
+                    }}
+                  >
+                    <option value="">Provider default</option>
+                    {levels[provider.id]!.map((level) => (
+                      <option value={level} key={level}>
+                        {level === 'xhigh' ? 'Extra high' : level[0]!.toUpperCase() + level.slice(1)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label>
+                Output token limit
+                <select
+                  aria-label="Output token limit"
+                  value={options.maxTokens}
+                  onChange={(e) => {
+                    update({ ...draft, maxTokens: +e.target.value });
+                    report('');
+                  }}
+                >
+                  {[2048, 4096, 6000, 8192, 16384, 32768, 65536].map((n) => (
+                    <option key={n} value={n}>
+                      {n.toLocaleString('en-US')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <p>
+              {levels[provider.id]
+                ? 'Levels vary by model. Reasoning can use part of the output budget. '
+                : 'This connection uses the model’s default reasoning. '}
+              Larger replies can cost more. Tests allow 256 tokens.
+            </p>
+          </>
         )}
         <details>
           <summary>Estimate cost per request</summary>

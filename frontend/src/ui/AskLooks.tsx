@@ -2,7 +2,7 @@ import { ArrowUp, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { interpretLooks, lookInstructions, type DraftLook } from '../core/lookReply';
 import type { Assistant } from '../platform/backend';
-import { activeConfig, providers } from './AISettings';
+import { generationOptions, activeConfig, providers } from './AISettings';
 
 /** Asks for looks to add. It can only add options, so nothing somebody made can be lost. */
 export function AskLooks({
@@ -56,7 +56,15 @@ export function AskLooks({
     say('');
     try {
       const input = JSON.stringify({ ...describe(), question });
-      const { text } = await api.AIRequest(config!.provider, config!.model, lookInstructions, input, false);
+      const { text } = await api.AIRequest(
+        config!.provider,
+        config!.model,
+        lookInstructions,
+        input,
+        false,
+        undefined,
+        generationOptions(config!),
+      );
       if (pending.current !== ticket) return;
       const { message, looks } = interpretLooks(text);
       if (looks.length > room) throw Error('Discard a look to make room, then ask again.');

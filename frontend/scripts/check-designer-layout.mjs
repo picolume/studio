@@ -14,6 +14,7 @@ function desktop() {
           throw Error('Unexpected AI request');
         },
         AICancel: noop,
+        AIHasKey: async () => true,
         SetDirty: noop,
         ListRecent: empty,
         ListDrafts: empty,
@@ -55,6 +56,8 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   await page.click('Effects', { within: 'aside.panel' });
   await page.click('AI effect designer');
+  await page.click('Crosscurrents');
+  assert.equal(await page.run('document.querySelectorAll(".labLayer").length'), 1);
   for (const [width, height] of [
     [1536, 864],
     [1024, 640],
@@ -73,6 +76,21 @@ try {
     assert.equal(result.unitLines, 1);
     assert.equal(result.overflow, false);
   }
+  await page.size(1280, 800, 1.25);
+  await page.click('Meta · Model API · muse-ember-1.1');
+  assert.equal(await page.run('guide.find("Reasoning effort").value'), 'medium');
+  assert.equal(await page.run('guide.find("Output token limit").value'), '16384');
+  assert.ok(
+    await page.run(
+      'guide.find("Use settings").getBoundingClientRect().bottom <= guide.top().getBoundingClientRect().bottom',
+    ),
+  );
+  if (process.env.STUDIO_SHOTS)
+    await page.shot(process.env.STUDIO_SHOTS + '/designer-options.webp', { of: 'window' });
+  await page.click('Back to designer');
+  await page.click('Fine-tune');
+  await page.click('Preview only Blue and violet');
+  await page.click('Show everything');
   assert.deepEqual(page.errors, []);
 } finally {
   await page?.close();

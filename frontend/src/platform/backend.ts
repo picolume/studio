@@ -29,6 +29,10 @@ export interface RecentFile {
   path: string;
   updated: number;
 }
+export interface AIOptions {
+  reasoning?: string;
+  maxTokens?: number;
+}
 export interface Assistant {
   design?(
     provider: string,
@@ -36,6 +40,7 @@ export interface Assistant {
     instructions: string,
     input: string,
     onMessage: (partial: string) => void,
+    options?: AIOptions,
   ): ReturnType<Assistant['AIRequest']>;
   AIHasKey(provider: string): Promise<boolean>;
   AISetKey(provider: string, key: string): Promise<void>;
@@ -47,6 +52,7 @@ export interface Assistant {
     test: boolean,
     /** A JPEG data URL, for models that can see. */
     picture?: string,
+    options?: AIOptions,
   ): Promise<{ text: string; input: number; output: number }>;
   AICancel(): Promise<void>;
 }
@@ -161,6 +167,7 @@ interface WailsApp extends Omit<Assistant, 'design'>, VideoCalls {
     instructions: string,
     input: string,
     id: string,
+    options: AIOptions,
   ): ReturnType<Assistant['AIRequest']>;
   ListRecent(): Promise<RecentFile[]>;
   ClearRecent(): Promise<void>;
@@ -278,18 +285,18 @@ const desktop = (app: WailsApp): Backend => ({
           AISetKey: (provider, key) => call(app.AISetKey(provider, key)),
           design:
             typeof app.AIDesign === 'function'
-              ? async (provider, model, instructions, input, onMessage) => {
+              ? async (provider, model, instructions, input, onMessage, options = {}) => {
                   const id = newId('effect');
                   const off = listen<string>('design:' + id)(onMessage);
                   try {
-                    return await call(app.AIDesign(provider, model, instructions, input, id));
+                    return await call(app.AIDesign(provider, model, instructions, input, id, options));
                   } finally {
                     off();
                   }
                 }
               : undefined,
-          AIRequest: (provider, model, instructions, input, test, picture = '') =>
-            call(app.AIRequest(provider, model, instructions, input, test, picture)),
+          AIRequest: (provider, model, instructions, input, test, picture = '', options = {}) =>
+            call(app.AIRequest(provider, model, instructions, input, test, picture, options)),
           AICancel: () => call(app.AICancel()),
         }
       : undefined,

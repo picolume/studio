@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, Sparkles } from 'lucide-react';
-import { customChanges } from '../core/customEffect';
-import type { CustomEffect } from '../core/model';
+import { designChanges, type DesignedEffect } from '../core/aiEffect';
 
 export interface Version {
-  effect: CustomEffect;
+  effect: DesignedEffect;
   parent?: number;
 }
 
@@ -61,7 +60,7 @@ function Answer({
   const id = turn.version;
   const version = id === undefined ? undefined : versions[id];
   const parent = version?.parent;
-  const changes = version && parent !== undefined ? customChanges(versions[parent]!.effect, version.effect) : [];
+  const changes = version && parent !== undefined ? designChanges(versions[parent]!.effect, version.effect) : [];
   return (
     <article>
       {turn.request && <p className="aiQuestion">{turn.request}</p>}

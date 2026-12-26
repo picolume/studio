@@ -36,8 +36,10 @@ type designEvent struct {
 	Delta    string
 	Error    json.RawMessage
 	Response struct {
-		Status string
-		Usage  struct {
+		Status     string
+		Error      json.RawMessage
+		Incomplete struct{ Reason string } `json:"incomplete_details"`
+		Usage      struct {
 			Input  int `json:"input_tokens"`
 			Output int `json:"output_tokens"`
 		}
@@ -54,13 +56,15 @@ type designEvent struct {
 
 // Responses ends with response.completed. Chat Completions sends usage
 // separately after the last choice, followed by [DONE].
-func readDesignStream(body io.Reader, provider, key string, progress func(string)) (AIReply, error) {
+func readDesignStream(body io.Reader, provider, key string, limit int, progress func(string)) (AIReply, error) {
 	var reply AIReply
 	var text strings.Builder
-	scanner := bufio.NewScanner(io.LimitReader(body, 2<<20))
-	scanner.Buffer(nil, 2<<20)
-	invalid := errors.New("Invalid response from the provider.")
-	incomplete := errors.New("The design was interrupted. Try again or simplify the description.")
+	// Stream framing can be much larger than the generated text.
+	reader := &io.LimitedReader{R: body, N: 32 << 20}
+	scanner := bufio.NewScanner(reader)
+	scanner.Buffer(nil, 32<<20)
+	invalid := errors.New("The provider sent a malformed streaming event.")
+	stopped := false
 	last := ""
 	for scanner.Scan() {
 		line, ok := strings.CutPrefix(scanner.Text(), "data:")
@@ -73,8 +77,17 @@ func readDesignStream(body io.Reader, provider, key string, progress func(string
 			return checkedReply(reply, key)
 		}
 		var event designEvent
-		if json.Unmarshal([]byte(data), &event) != nil || (event.Error != nil && string(event.Error) != "null") || event.Type == "error" {
+		if json.Unmarshal([]byte(data), &event) != nil {
 			return AIReply{}, invalid
+		}
+		if (event.Error != nil && string(event.Error) != "null") || event.Type == "error" {
+			if problem := providerProblem(event.Error); problem != nil {
+				return AIReply{}, problem
+			}
+			if problem := providerProblem(json.RawMessage(data)); problem != nil {
+				return AIReply{}, problem
+			}
+			return AIReply{}, errors.New("The provider sent an error during streaming without a recognized error code.")
 		}
 		var delta string
 		if provider == "openai" {
@@ -83,12 +96,17 @@ func readDesignStream(body io.Reader, provider, key string, progress func(string
 				delta = event.Delta
 			case "response.completed":
 				if event.Response.Status != "completed" {
-					return AIReply{}, incomplete
+					return AIReply{}, finishProblem(event.Response.Incomplete.Reason, limit)
 				}
 				usage := event.Response.Usage
 				return checkedReply(AIReply{text.String(), usage.Input, usage.Output}, key)
-			case "response.failed", "response.incomplete":
-				return AIReply{}, incomplete
+			case "response.incomplete":
+				return AIReply{}, finishProblem(event.Response.Incomplete.Reason, limit)
+			case "response.failed":
+				if problem := providerProblem(event.Response.Error); problem != nil {
+					return AIReply{}, problem
+				}
+				return AIReply{}, errors.New("The provider reported that generation failed without a recognized error code.")
 			}
 		} else {
 			if event.Usage != nil {
@@ -97,8 +115,9 @@ func readDesignStream(body io.Reader, provider, key string, progress func(string
 			if len(event.Choices) > 0 {
 				choice := event.Choices[0]
 				if choice.Finish != "" && choice.Finish != "stop" {
-					return AIReply{}, incomplete
+					return AIReply{}, finishProblem(choice.Finish, limit)
 				}
+				stopped = stopped || choice.Finish == "stop"
 				delta = choice.Delta.Content
 			}
 		}
@@ -116,5 +135,15 @@ func readDesignStream(body io.Reader, provider, key string, progress func(string
 			}
 		}
 	}
-	return AIReply{}, incomplete
+	if reader.N == 0 {
+		return AIReply{}, errors.New("The provider stream exceeded Studio’s 32 MiB response limit.")
+	}
+	if err := scanner.Err(); err != nil {
+		return AIReply{}, readProblem(err)
+	}
+	if stopped {
+		reply.Text = text.String()
+		return checkedReply(reply, key)
+	}
+	return AIReply{}, errors.New("The provider stream ended without a completion signal. No finish reason was received.")
 }

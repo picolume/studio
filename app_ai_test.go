@@ -25,13 +25,13 @@ func TestAIConnectionProbeAndCancel(t *testing.T) {
 		if err != nil || strings.Contains(string(data), "private") || !strings.Contains(string(data), "Connection test.") {
 			t.Fatal("connection test must omit project data")
 		}
-		if _, err := app.AIRequest("ollama", "sample", "", "", true, ""); err == nil {
+		if _, err := app.AIRequest("ollama", "sample", "", "", true, "", AIOptions{}); err == nil {
 			t.Fatal("parallel request permitted")
 		}
 		app.AICancel()
 		return nil, r.Context().Err()
 	})}
-	_, err := app.AIRequest("ollama", "sample", "private rules", "private show", true, "data:image/jpeg;base64,AAAA")
+	_, err := app.AIRequest("ollama", "sample", "private rules", "private show", true, "data:image/jpeg;base64,AAAA", AIOptions{})
 	if err == nil || err.Error() != "Request canceled." || app.assistant.cancel != nil {
 		t.Fatal("cancellation did not release the assistant")
 	}
@@ -60,12 +60,12 @@ func TestAIProtocols(t *testing.T) {
 					reply = `{"output":[{"content":[{"type":"output_text","text":"ok"}]}],"usage":{"input_tokens":3,"output_tokens":1}}`
 				} else if data["messages"] == nil {
 					t.Fatal("missing messages")
-				} else if provider == "meta" && data["max_completion_tokens"] != float64(6000) {
+				} else if provider == "meta" && data["max_completion_tokens"] != float64(16384) {
 					t.Fatal("missing Meta completion limit")
 				}
 				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(reply))}, nil
 			})}
-			reply, err := requestModel(context.Background(), client, provider, "sample", "secret", "rules", "ask", false, "", nil)
+			reply, err := requestModel(context.Background(), client, provider, "sample", "secret", "rules", "ask", false, "", AIOptions{}, nil)
 			if err != nil || reply != (AIReply{"ok", 3, 1}) {
 				t.Fatalf("%+v %v", reply, err)
 			}
@@ -75,16 +75,16 @@ func TestAIProtocols(t *testing.T) {
 
 func TestAIRejectsUnsafeTargetsAndHidesProviderErrors(t *testing.T) {
 	app := &App{}
-	if _, err := app.AIRequest("https://example.org", "m", "rules", "test", false, ""); err == nil {
+	if _, err := app.AIRequest("https://example.org", "m", "rules", "test", false, "", AIOptions{}); err == nil {
 		t.Fatal("accepted external URL")
 	}
-	if _, err := app.AIRequest("meta", "bad\nmodel", "rules", "test", false, ""); err == nil {
+	if _, err := app.AIRequest("meta", "bad\nmodel", "rules", "test", false, "", AIOptions{}); err == nil {
 		t.Fatal("accepted invalid model")
 	}
 	client := &http.Client{Transport: aiTransport(func(r *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: 401, Body: io.NopCloser(strings.NewReader("echo secret"))}, nil
 	})}
-	_, err := requestModel(context.Background(), client, "meta", "sample", "secret", "rules", "test", false, "", nil)
+	_, err := requestModel(context.Background(), client, "meta", "sample", "secret", "rules", "test", false, "", AIOptions{}, nil)
 	if err == nil || strings.Contains(err.Error(), "secret") {
 		t.Fatal("provider failure not sanitized")
 	}
@@ -106,12 +106,12 @@ func TestAISendsPictures(t *testing.T) {
 			}
 			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(reply))}, nil
 		})}
-		if _, err := requestModel(context.Background(), client, provider, "sample", "secret", "rules", "ask", false, picture, nil); err != nil {
+		if _, err := requestModel(context.Background(), client, provider, "sample", "secret", "rules", "ask", false, picture, AIOptions{}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, bad := range []string{"https://example.org/a.jpg", "data:image/svg+xml;base64,AAAA", picture + `"`} {
-		if _, err := (&App{}).AIRequest("ollama", "m", "rules", "ask", false, bad); err == nil {
+		if _, err := (&App{}).AIRequest("ollama", "m", "rules", "ask", false, bad, AIOptions{}); err == nil {
 			t.Fatal("accepted", bad)
 		}
 	}

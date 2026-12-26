@@ -87,7 +87,7 @@ export const blendFields = {
   hold: z.boolean().default(false),
 };
 export const laterFields = { at: inClip.min(0.001), unit: unit.default('counts') };
-const newLayer = z.object({ ...layerFields, light: lit }).strict();
+const newLayer = z.object({ ...layerFields, off: z.boolean().optional(), light: lit }).strict();
 const over = {
   layers: z.array(newLayer).min(1).max(MAX_LAYERS).optional(),
   blend: z.object(blendFields).strict().optional(),
@@ -168,6 +168,7 @@ export function makeLayer(input: z.infer<typeof newLayer>, number: number): Ligh
     lights: input.lights ?? [],
     mode: input.mode ?? 'replace',
     amount: input.amount ?? 100,
+    ...(input.off && { off: true as const }),
     at: input.start ?? 0,
     for: input.length ?? null,
     unit: input.unit ?? 'counts',

@@ -41,7 +41,7 @@ func TestDesignerStreaming(t *testing.T) {
 				return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"text/event-stream; charset=utf-8"}}, Body: io.NopCloser(strings.NewReader(stream.String()))}, nil
 			})}
 			var updates []string
-			reply, err := requestModel(context.Background(), client, provider, "sample", "secret", "rules", "ask", false, "", func(message string) { updates = append(updates, message) })
+			reply, err := requestModel(context.Background(), client, provider, "sample", "secret", "rules", "ask", false, "", AIOptions{}, func(message string) { updates = append(updates, message) })
 			if err != nil || reply != (AIReply{`{"message":"A blue spark","design":{}}`, 8, 4}) || strings.Join(updates, "|") != "|A |A blue spark" {
 				t.Fatalf("reply %+v updates %q error %v", reply, updates, err)
 			}
@@ -57,7 +57,7 @@ func TestDesignerStreamFailures(t *testing.T) {
 		`data: {"type":"response.failed"}`,
 	} {
 		for _, provider := range []string{"meta", "openai"} {
-			if _, err := readDesignStream(strings.NewReader(body), provider, "secret", func(string) {}); err == nil || strings.Contains(err.Error(), "private") {
+			if _, err := readDesignStream(strings.NewReader(body), provider, "secret", 16384, func(string) {}); err == nil || strings.Contains(err.Error(), "private") {
 				t.Fatal("accepted an incomplete stream or displayed a raw provider error")
 			}
 		}

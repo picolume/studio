@@ -235,6 +235,96 @@ it('streams the explanation, asks for direction and keeps a clarification with t
   expect(text()).not.toContain('Stale partial');
 });
 
+it('keeps independently moving layers in revisions, the library and one undoable clip', async () => {
+  const base = get().show;
+  const clock = { unit: 'counts', value: 8 };
+  const colors = (backward: boolean, color: string) => ({
+    color: {
+      clock,
+      backward,
+      loop: true,
+      stops: [
+        { at: 0, color },
+        { at: 50, color: '#000000' },
+      ],
+    },
+  });
+  const draft = {
+    name: 'Opposing currents',
+    design: colors(false, '#0088ff'),
+    layers: [{ name: 'Violet', mode: 'add', amount: 70, design: colors(true, '#4400bb') }],
+  };
+  const request = vi
+    .spyOn(api, 'AIRequest')
+    .mockResolvedValue({ text: JSON.stringify(draft), input: 100, output: 40 });
+  openDesigner();
+  await click('Crosscurrents');
+  await click('Generate effect');
+  expect(text()).toContain('Toward start');
+  await click('Warmer colors');
+  await click('Generate revision');
+  expect(JSON.parse(request.mock.calls[1]![3]).current.layers[0]).toMatchObject({
+    name: 'Violet',
+    mode: 'add',
+    design: { color: { backward: true } },
+  });
+  expect(JSON.parse(request.mock.calls[1]![3]).current.layers[0]).not.toHaveProperty('id');
+  await click('Fine-tune');
+  expect(document.querySelector('[aria-label="Layers, top first"]')?.textContent).toContain('Violet');
+  await click('Keep version');
+  const previous = useMyEffects.getState();
+  vi.spyOn(getBackend().effects, 'read').mockResolvedValue('');
+  vi.spyOn(getBackend().effects, 'write').mockResolvedValue(true);
+  await click('Save to My effects');
+  expect(useMyEffects.getState().items[0]).toMatchObject({
+    kind: 'layered',
+    versions: [{ step: { layers: [{ name: 'Violet' }] } }],
+  });
+  expect(get().show).toBe(base);
+  await click('Preview in show');
+  await click('Apply changes');
+  const clip = get().show.clips.find((c) => c.custom?.name === draft.name);
+  expect(clip).toMatchObject({
+    custom: { color: { backward: false } },
+    layers: [{ name: 'Violet', mode: 'add', amount: 70, custom: { color: { backward: true } } }],
+  });
+  act(() => {
+    undo();
+    useMyEffects.setState(previous);
+  });
+  expect(get().show).toStrictEqual(base);
+});
+
+it('uses the selected Meta effort and output limit on designer requests', async () => {
+  localStorage.setItem('PicoLume.ai.active', 'meta');
+  localStorage.setItem('PicoLume.ai.meta', JSON.stringify({ provider: 'meta', model: 'muse-ember-1.1' }));
+  const design = vi
+    .fn<NonNullable<Assistant['design']>>()
+    .mockResolvedValue({ text: '{"message":"Which color?"}', input: 1, output: 2 });
+  act(() => root.render(createElement(AIEffectDesigner, { api: { ...api, design }, close })));
+  await click('Meta · Model API · muse-ember-1.1');
+  const effort = document.querySelector<HTMLSelectElement>('[aria-label="Reasoning effort"]')!;
+  const limit = document.querySelector<HTMLSelectElement>('[aria-label="Output token limit"]')!;
+  expect(effort.value).toBe('medium');
+  expect(limit.value).toBe('16384');
+  act(() => {
+    effort.value = 'high';
+    effort.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  act(() => {
+    limit.value = '32768';
+    limit.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await click('Use settings');
+  await click('Gold pulse');
+  await click('Generate effect');
+  expect(design.mock.calls[0]![5]).toEqual({ reasoning: 'high', maxTokens: 32768 });
+  expect(JSON.parse(localStorage.getItem('PicoLume.ai.meta')!)).toMatchObject({
+    reasoning: 'high',
+    maxTokens: 32768,
+  });
+});
+
 it('ignores canceled replies and refuses provider-supplied show actions', async () => {
   const request = vi.spyOn(api, 'AIRequest');
   let complete!: (reply: Awaited<ReturnType<Assistant['AIRequest']>>) => void;

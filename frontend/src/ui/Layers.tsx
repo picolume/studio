@@ -5,7 +5,7 @@ import { newId } from '../core/ids';
 import { MAX_LAYERS, blendNames, countLights, formatLights, layerModes, newLayer } from '../core/layers';
 import type { LayerMode, LightBlend, LightLayer, PropDesign, SequenceStep } from '../core/model';
 import type { LayerView } from '../core/render';
-import { ClockInput } from './EffectDesigner';
+import { ClockInput, EffectDesigner } from './EffectDesigner';
 import { clipPlace } from '../core/library';
 import { Btn, Num } from './kit';
 import { LightsInput } from './LightsInput';
@@ -69,6 +69,7 @@ export function LayerControls({
   drawn,
   clipId,
   placed = false,
+  customOnly = false,
   view,
   look,
   change,
@@ -80,6 +81,7 @@ export function LayerControls({
   clipId: string;
   /** The step is a clip in the show, not a draft. */
   placed?: boolean;
+  customOnly?: boolean;
   view: LayerView | null;
   look: (view: LayerView | null) => void;
   change: (layers?: LightLayer[]) => void;
@@ -326,22 +328,32 @@ export function LayerControls({
               </>
             )}
           </div>
-          <StepControls
-            key={layer.id}
-            step={{
-              effect: layer.effect,
-              params: layer.params,
-              keys: layer.keys,
-              custom: layer.custom,
-              saved: layer.saved,
-              length: step.length,
-            }}
-            leds={layer.lights.length ? countLights(layer.lights) : leds}
-            drawn={drawn}
-            hideDuration
-            place={placed ? clipPlace(clipId, null, layer.id) : undefined}
-            update={({ effect, params, keys, custom, saved }) => update({ effect, params, keys, custom, saved })}
-          />
+          {customOnly && layer.custom ? (
+            <EffectDesigner
+              key={layer.id}
+              effect={layer.custom}
+              leds={layer.lights.length ? countLights(layer.lights) : leds}
+              drawn={drawn}
+              change={(custom) => update({ custom })}
+            />
+          ) : (
+            <StepControls
+              key={layer.id}
+              step={{
+                effect: layer.effect,
+                params: layer.params,
+                keys: layer.keys,
+                custom: layer.custom,
+                saved: layer.saved,
+                length: step.length,
+              }}
+              leds={layer.lights.length ? countLights(layer.lights) : leds}
+              drawn={drawn}
+              hideDuration
+              place={placed ? clipPlace(clipId, null, layer.id) : undefined}
+              update={({ effect, params, keys, custom, saved }) => update({ effect, params, keys, custom, saved })}
+            />
+          )}
         </div>
       )}
     </div>

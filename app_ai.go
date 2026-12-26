@@ -74,21 +74,21 @@ func (a *App) AICancel() {
 }
 
 // AIRequest asks a model once. A picture is a JPEG data URL, or empty.
-func (a *App) AIRequest(provider, model, instructions, input string, test bool, picture string) (AIReply, error) {
-	return a.askAI(provider, model, instructions, input, test, picture, nil)
+func (a *App) AIRequest(provider, model, instructions, input string, test bool, picture string, options AIOptions) (AIReply, error) {
+	return a.askAI(provider, model, instructions, input, test, picture, options, nil)
 }
 
 // Keep each stream scoped to one designer request, including after cancellation.
-func (a *App) AIDesign(provider, model, instructions, input, id string) (AIReply, error) {
+func (a *App) AIDesign(provider, model, instructions, input, id string, options AIOptions) (AIReply, error) {
 	if !cloudProvider(provider) || !modelName.MatchString(id) {
 		return AIReply{}, errors.New("Choose a cloud provider for the designer.")
 	}
-	return a.askAI(provider, model, instructions, input, false, "", func(message string) {
+	return a.askAI(provider, model, instructions, input, false, "", options, func(message string) {
 		runtime.EventsEmit(a.ctx, "design:"+id, message)
 	})
 }
 
-func (a *App) askAI(provider, model, instructions, input string, test bool, picture string, progress func(string)) (AIReply, error) {
+func (a *App) askAI(provider, model, instructions, input string, test bool, picture string, options AIOptions, progress func(string)) (AIReply, error) {
 	if aiEndpoints[provider] == "" || !modelName.MatchString(model) {
 		return AIReply{}, errors.New("Choose a provider and enter a valid model ID.")
 	}
@@ -129,15 +129,15 @@ func (a *App) askAI(provider, model, instructions, input string, test bool, pict
 			return AIReply{}, errors.New("Save an API key for this provider in AI settings.")
 		}
 	}
-	return requestModel(ctx, aiHTTP, provider, model, key, instructions, input, test, picture, progress)
+	return requestModel(ctx, aiHTTP, provider, model, key, instructions, input, test, picture, options, progress)
 }
 
-func requestModel(ctx context.Context, client *http.Client, provider, model, key, instructions, input string, test bool, picture string, progress func(string)) (AIReply, error) {
-	limit := 6000
-	if test {
-		limit = 256
-	}
+func requestModel(ctx context.Context, client *http.Client, provider, model, key, instructions, input string, test bool, picture string, options AIOptions, progress func(string)) (AIReply, error) {
 	payload := map[string]any{"model": model, "stream": progress != nil}
+	limit, err := options.apply(provider, test, payload)
+	if err != nil {
+		return AIReply{}, err
+	}
 	if progress != nil && provider != "openai" {
 		payload["stream_options"] = map[string]bool{"include_usage": true}
 	}
@@ -151,7 +151,6 @@ func requestModel(ctx context.Context, client *http.Client, provider, model, key
 			}}}
 		}
 		payload["store"] = false
-		payload["max_output_tokens"] = limit
 	} else {
 		var content any = input
 		if picture != "" {
@@ -161,11 +160,6 @@ func requestModel(ctx context.Context, client *http.Client, provider, model, key
 			}
 		}
 		payload["messages"] = []map[string]any{{"role": "system", "content": instructions}, {"role": "user", "content": content}}
-		if provider == "meta" {
-			payload["max_completion_tokens"] = limit
-		} else {
-			payload["max_tokens"] = limit
-		}
 	}
 	data, err := json.Marshal(payload)
 	if err != nil {
@@ -184,6 +178,9 @@ func requestModel(ctx context.Context, client *http.Client, provider, model, key
 		if ctx.Err() != nil {
 			return AIReply{}, errors.New("Request canceled.")
 		}
+		if timeout, ok := err.(interface{ Timeout() bool }); ok && timeout.Timeout() {
+			return AIReply{}, readProblem(err)
+		}
 		if provider == "ollama" {
 			return AIReply{}, errors.New("Check that Ollama is running locally on port 11434 and the model is installed.")
 		}
@@ -191,6 +188,14 @@ func requestModel(ctx context.Context, client *http.Client, provider, model, key
 	}
 	defer res.Body.Close()
 	// Provider errors may echo credentials or project data.
+	if res.StatusCode != 200 {
+		var envelope struct{ Error json.RawMessage }
+		if json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(&envelope) == nil {
+			if problem := providerProblem(envelope.Error); problem != nil {
+				return AIReply{}, problem
+			}
+		}
+	}
 	switch res.StatusCode {
 	case 200:
 	case 401, 403:
@@ -203,12 +208,14 @@ func requestModel(ctx context.Context, client *http.Client, provider, model, key
 		return AIReply{}, fmt.Errorf("Provider returned HTTP %d. Check model compatibility and request size.", res.StatusCode)
 	}
 	if progress != nil && strings.HasPrefix(res.Header.Get("Content-Type"), "text/event-stream") {
-		return readDesignStream(res.Body, provider, key, progress)
+		return readDesignStream(res.Body, provider, key, limit, progress)
 	}
 	var body struct {
-		Status  string
-		Output  []struct{ Content []struct{ Type, Text string } }
-		Choices []struct {
+		Status     string
+		Incomplete struct{ Reason string } `json:"incomplete_details"`
+		Error      json.RawMessage
+		Output     []struct{ Content []struct{ Type, Text string } }
+		Choices    []struct {
 			Message struct{ Content string }
 			Finish  string `json:"finish_reason"`
 		}
@@ -219,11 +226,20 @@ func requestModel(ctx context.Context, client *http.Client, provider, model, key
 			Completion int `json:"completion_tokens"`
 		}
 	}
-	if json.NewDecoder(io.LimitReader(res.Body, 2<<20)).Decode(&body) != nil {
+	if err := json.NewDecoder(io.LimitReader(res.Body, 2<<20)).Decode(&body); err != nil {
+		if errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+			return AIReply{}, readProblem(err)
+		}
 		return AIReply{}, errors.New("Invalid response from the provider.")
 	}
-	if body.Status == "incomplete" || (len(body.Choices) > 0 && body.Choices[0].Finish == "length") {
-		return AIReply{}, errors.New("Response cut short. Try a smaller section of the show.")
+	if body.Status == "incomplete" {
+		return AIReply{}, finishProblem(body.Incomplete.Reason, limit)
+	}
+	if problem := providerProblem(body.Error); problem != nil {
+		return AIReply{}, problem
+	}
+	if len(body.Choices) > 0 && body.Choices[0].Finish != "" && body.Choices[0].Finish != "stop" {
+		return AIReply{}, finishProblem(body.Choices[0].Finish, limit)
 	}
 	var reply AIReply
 	if provider == "openai" {

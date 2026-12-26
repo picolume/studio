@@ -26,7 +26,11 @@ Open **AI** beside Undo and choose how to use it. **Chat in Studio** needs an AP
 
 ### AI effect designer
 
-Open **Effects → AI effect designer** on Windows. Try the three examples and **Fine-tune** the light, motion or brightness locally. For generation, choose an API provider, enter its model ID, save your key and enable AI. This uses the same cloud settings as Chat in Studio. Each generation sends your description, LED count, duration, any pending clarification exchange and, for revisions, the selected effect to that provider.
+Open **Effects → AI effect designer** on Windows. Try **Crosscurrents** to see two color patterns travel in opposite directions. Use **Fine-tune** to edit the base and up to 16 layers locally. You can isolate a layer, edit its colors, timing and blend, or add another one. Save the complete effect or place it as one clip.
+
+For generation, choose an API provider, enter its model ID, save your key and enable AI. This uses the same cloud settings as Chat in Studio. Each generation sends your description, LED count, duration, any pending clarification exchange and, for revisions, the selected effect and its layers to that provider.
+
+Click the model name to change **Reasoning effort** where supported or **Output token limit**. Choose **Use settings** to save the choices for that provider. The default cloud limit is 16,384 tokens. Ember starts at Medium reasoning. Select Provider default to let the model choose. The limit can include reasoning and visible output. Higher settings can increase wait time and cost.
 
 Watch the designer reply while the current preview keeps playing. Suggested replies fill the message box so you can edit them before sending. Each version includes an explanation and revisions list the actual setting changes. **Compare** plays both strips on one clock. **Restore** selects the earlier version and keeps the newer one available in the conversation. Expand **Usage** for reported tokens and an estimate if you entered rates.
 

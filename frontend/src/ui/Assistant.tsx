@@ -17,7 +17,7 @@ import { targetTrackId } from '../state/commands';
 import { beat, get, seek, useSpace } from './session';
 import { Btn } from './kit';
 import { AIWays, DesignEffectButton, usedAI } from './AIHelp';
-import { activeConfig, AISettings, providers, usageLabel, type Config } from './AISettings';
+import { generationOptions, activeConfig, AISettings, providers, usageLabel, type Config } from './AISettings';
 import './assistant.css';
 
 const prompts = [
@@ -137,7 +137,15 @@ export function AssistantDialog({
           ', optionally followed by position actions at the same beat. The editor sets the name, duration and show length. Never include other actions.'
         : studioInstructions;
       const picture = withPicture ? drawFrames(chatFrames(base, proposal, beat())) : undefined;
-      result = await api.AIRequest(config.provider, config.model, instructions, input, false, picture);
+      result = await api.AIRequest(
+        config.provider,
+        config.model,
+        instructions,
+        input,
+        false,
+        picture,
+        generationOptions(config),
+      );
     } catch (e) {
       if (!session.isPending(request)) return;
       session.cancelRequest();

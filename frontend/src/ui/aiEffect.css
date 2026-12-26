@@ -179,8 +179,29 @@ dialog.aiDialog.effectLab[open] {
   line-height: 1.5;
   margin: 10px 0;
 }
-.labWork .aiSettings {
+.effectLab .labWork > .aiSettings {
   padding: 0;
+}
+.effectLab .aiSettings label:not(.numBox) {
+  margin: 9px 0;
+}
+.effectLab .aiSettings .aiRates label,
+.effectLab .aiSettings fieldset > label:first-child {
+  margin: 0;
+}
+.effectLab .labWork > p,
+.effectLab .aiSettings p {
+  font-size: 12px;
+  line-height: 1.4;
+  margin: 9px 0;
+  color: var(--fg-2);
+}
+.effectLab .aiSettings [role='status']:empty {
+  min-height: 0;
+  margin: 0;
+}
+.effectLab .aiSettings details {
+  margin: 10px 0;
 }
 .labPreview h4 {
   margin: 0;
@@ -208,6 +229,19 @@ dialog.aiDialog.effectLab[open] {
 .labPalette span {
   flex: 1;
   height: 9px;
+}
+.labLayer {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  gap: 9px;
+  align-items: center;
+  margin-top: 6px;
+}
+.labLayer .labPalette {
+  margin: 0;
+}
+.labWork .stepOverlays {
+  margin-bottom: 16px;
 }
 .labCompare + .seqPreview .pickable {
   margin-block: 12px;

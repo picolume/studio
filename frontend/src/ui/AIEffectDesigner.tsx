@@ -3,14 +3,19 @@ import { ArrowLeft, Check, Play, Save, Settings2, SlidersHorizontal, Sparkles, X
 import {
   effectInput,
   effectInstructions,
+  type DesignedEffect,
+  designerStep,
+  designReply,
   parseEffect,
   type Clarification,
   type EffectPlacement,
 } from '../core/aiEffect';
-import { CUSTOM, describeClock, levelPercent } from '../core/customEffect';
+import { describeClock, levelPercent } from '../core/customEffect';
 import { effectDesign } from '../core/effectDesign';
 import { newId } from '../core/ids';
-import type { CustomEffect, Show } from '../core/model';
+import { layerModes } from '../core/layers';
+import type { LayerView } from '../core/render';
+import type { Show } from '../core/model';
 import { fromDraft } from '../core/myEffects';
 import type { Proposal } from '../core/proposals';
 import { groupProfile, targetProfile } from '../core/sequenceStart';
@@ -20,11 +25,12 @@ import { targetTrackId } from '../state/commands';
 import { saveEdited } from '../state/myEffects';
 import { toast } from '../state/store';
 import { usedAI } from './AIHelp';
-import { activeConfig, AISettings, providers, usageLabel } from './AISettings';
+import { generationOptions, activeConfig, AISettings, providers, usageLabel } from './AISettings';
 import { Drafting } from './drafting';
 import { EffectConversation, type DesignTurn, type Version } from './EffectConversation';
 import { EffectDesigner } from './EffectDesigner';
 import { Btn, Num } from './kit';
+import { LayerControls } from './Layers';
 import { NameInput } from './planFields';
 import { ProposalPreview } from './ProposalPreview';
 import { SequencePreview } from './SequencePreview';
@@ -45,7 +51,51 @@ const ember = effectDesign.parse({
   },
   motion: { head: 3, trail: 24, tail: 0, rest: 0, fade: 'slow' },
 });
+const currents: DesignedEffect = designReply(
+  {
+    name: 'Crosscurrents',
+    design: {
+      color: {
+        clock: { value: 8, unit: 'counts' },
+        loop: true,
+        size: 41,
+        stops: [
+          { at: 0, color: '#10eedd' },
+          { at: 25, color: '#90cfff' },
+          { at: 50, color: '#000000' },
+          { at: 100, color: '#000000' },
+        ],
+      },
+    },
+    layers: [
+      {
+        name: 'Blue and violet',
+        mode: 'add',
+        amount: 85,
+        design: {
+          color: {
+            clock: { value: 8, unit: 'counts' },
+            backward: true,
+            loop: true,
+            size: 41,
+            stops: [
+              { at: 0, color: '#003fff' },
+              { at: 25, color: '#6000cc' },
+              { at: 50, color: '#000000' },
+              { at: 100, color: '#000000' },
+            ],
+          },
+        },
+      },
+    ],
+  },
+  164,
+).effect!;
 const ideas = [
+  {
+    effect: currents,
+    text: 'Send cyan and pale blue along the strip while blue and dark violet flow in the opposite direction on a separate layer. Repeat every eight counts.',
+  },
   {
     effect: ember,
     text: 'An amber spark travels down the strip every four counts, leaving a violet trail that fades to black.',
@@ -160,37 +210,39 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
   const [partial, stream] = useState<string | null>(null);
   const [requestError, report] = useState('');
   const [comparing, compare] = useState(false);
-  const [example, showExample] = useState(ember);
+  const [example, showExample] = useState<DesignedEffect>(ember);
   const [index, select] = useState(-1);
   const [prompt, write] = useState('');
-  const [editing, edit] = useState<CustomEffect | null>(null);
+  const [editing, edit] = useState<DesignedEffect | null>(null);
+  const [view, look] = useState<LayerView | null>(null);
   const [placement, place] = useState(() => initialPlacement(base));
   const [proposal, review] = useState<Proposal>();
-  const [saved, setSaved] = useState<Set<CustomEffect>>(new Set());
+  const [saved, setSaved] = useState<Set<DesignedEffect>>(new Set());
   const [saving, setSaving] = useState(false);
   const [busy, wait] = useState(false);
   const [error, fail] = useState('');
   const [discard, confirmDiscard] = useState(false);
   const version = versions[index];
-  const effect = editing ?? version?.effect ?? example;
+  const effect: DesignedEffect = editing ?? version?.effect ?? example;
   const { target, start, length } = placement;
   const profile = target.startsWith('group:')
     ? groupProfile(base, target.slice(6))
     : targetProfile(base, target.slice(6));
   const leds = profile?.ledCount ?? 164;
-  const steps = useMemo(() => [{ effect: CUSTOM, custom: effect, length, params: {} }], [effect, length]);
+  const steps = useMemo(() => [designerStep(effect, length)], [effect, length]);
   const previous = version?.parent === undefined ? undefined : versions[version.parent];
   const comparison = useMemo(
     () =>
       comparing && !editing && previous
         ? {
             caption: 'Previous · V' + (version!.parent! + 1),
-            steps: [{ effect: CUSTOM, custom: previous.effect, length, params: {} }],
+            steps: [designerStep(previous.effect, length)],
           }
         : undefined,
     [comparing, editing, previous, length, version],
   );
   const provider = providers.find((p) => p.id === config?.provider);
+  const options = config ? generationOptions(config) : {};
   const locked = busy || saving;
   const tm = tempoMapOf(base.tempo);
 
@@ -227,7 +279,7 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
     if (next === -1 || clarifications.length > 0) write('');
   }
 
-  function add(next: CustomEffect, turn: DesignTurn) {
+  function add(next: DesignedEffect, turn: DesignTurn) {
     setVersions([...versions, { effect: next, parent: version ? index : undefined }]);
     history([...turns, { ...turn, version: versions.length }]);
     choose(versions.length);
@@ -251,12 +303,19 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
     try {
       const input = effectInput(request, leds, length, version?.effect, clarifications);
       const answer = api.design
-        ? await api.design(config.provider, config.model, effectInstructions, input, (message) => {
-            if (session.isPending(ticket)) stream(message);
-          })
-        : await api.AIRequest(config.provider, config.model, effectInstructions, input, false);
+        ? await api.design(
+            config.provider,
+            config.model,
+            effectInstructions,
+            input,
+            (message) => {
+              if (session.isPending(ticket)) stream(message);
+            },
+            options,
+          )
+        : await api.AIRequest(config.provider, config.model, effectInstructions, input, false, undefined, options);
       if (!session.isPending(ticket)) return;
-      const { effect: next, message, suggestions } = parseEffect(answer.text);
+      const { effect: next, message, suggestions } = parseEffect(answer.text, leds, version?.effect);
       const turn = { request, message, suggestions, usage: usageLabel(config, answer), model: config.model };
       if (next) add(next, turn);
       else {
@@ -339,7 +398,18 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
         </div>
         <div className="inline">
           {!proposal && !editing && !settings && provider && config && (
-            <button className="soft" disabled={locked || discard} onClick={() => setup(true)}>
+            <button
+              className="soft"
+              title={
+                'AI settings · ' +
+                (options.reasoning || 'Provider default') +
+                ' reasoning · ' +
+                options.maxTokens +
+                ' tokens'
+              }
+              disabled={locked || discard}
+              onClick={() => setup(true)}
+            >
               <Settings2 /> <span>{provider.name + ' · ' + config.model}</span>
             </button>
           )}
@@ -423,12 +493,28 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
                     Keep version
                   </button>
                 </div>
+                <Drafting.Provider value="parts">
+                  <div className="stepOverlays">
+                    <LayerControls
+                      customOnly
+                      step={steps[0]!}
+                      leds={leds}
+                      parts={profile?.design?.parts ?? []}
+                      drawn={!!profile?.design}
+                      clipId="step0"
+                      view={view}
+                      look={look}
+                      change={(layers) => edit({ ...editing, layers })}
+                    />
+                  </div>
+                </Drafting.Provider>
+                <h3>Base effect</h3>
                 <Drafting.Provider value="whole">
                   <EffectDesigner
-                    effect={editing}
+                    effect={steps[0]!.custom!}
                     leds={leds}
                     drawn={!!profile?.design}
-                    change={(next) => edit({ ...next, name: editing.name })}
+                    change={(next) => edit({ ...next, name: editing.name, layers: editing.layers })}
                   />
                 </Drafting.Provider>
               </>
@@ -482,6 +568,7 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
                     className="soft"
                     disabled={locked || settings}
                     onClick={() => {
+                      look(null);
                       edit(effect);
                       fail('');
                     }}
@@ -506,6 +593,7 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
                 </div>
               )}
               <SequencePreview
+                view={editing ? view : null}
                 comparison={comparison}
                 steps={steps}
                 tempo={base.tempo}
@@ -522,14 +610,43 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
                 ))}
               </div>
               <p>
+                {effect.layers?.length ? 'Base · ' : ''}
                 {effect.motion
                   ? describeClock(effect.motion.clock) + ' per lap · ' + effect.motion.trail + ' trailing LEDs'
-                  : 'Whole strip'}
+                  : effect.color.clock && effect.color.along === 'path'
+                    ? (effect.color.backward ? 'Toward start' : 'Toward end') +
+                      ' every ' +
+                      describeClock(effect.color.clock)
+                    : 'Whole strip'}
                 {' · '}
                 {effect.brightness.clock && levelPercent(effect.brightness.low) + '–'}
                 {levelPercent(effect.brightness.high)}% brightness
                 {effect.brightness.clock && ' · Pulse every ' + describeClock(effect.brightness.clock)}
               </p>
+              {effect.layers?.map((l) => (
+                <div className="labLayer" key={l.id}>
+                  <div className="labPalette">
+                    {l.custom!.color.stops.map((s) => (
+                      <span key={s.at} style={{ background: s.color }} title={s.color} />
+                    ))}
+                  </div>
+                  <small>
+                    {l.name} ·{' '}
+                    {l.off
+                      ? 'Disabled'
+                      : layerModes[l.mode].name + (l.mode === 'replace' ? '' : ' ' + l.amount + '%')}
+                    {l.custom!.motion
+                      ? l.custom!.motion.reverse
+                        ? ' · Reverse travel'
+                        : ' · Forward travel'
+                      : l.custom!.color.clock && l.custom!.color.along === 'path'
+                        ? l.custom!.color.backward
+                          ? ' · Toward start'
+                          : ' · Toward end'
+                        : ''}
+                  </small>
+                </div>
+              ))}
             </div>
             {!editing && !settings && (
               <fieldset disabled={locked} className="labActions">

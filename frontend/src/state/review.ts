@@ -1,10 +1,10 @@
 import { freeze } from 'immer';
 import { interpretReply } from '../core/assistant';
-import { planEffect, type EffectPlacement } from '../core/aiEffect';
+import { planEffect, type DesignedEffect, type EffectPlacement } from '../core/aiEffect';
 import type { NewSetTiming } from '../core/drillEdit';
 import { planFinale, type FinaleOptions } from '../core/finale';
 import type { ListedEffect } from '../core/access';
-import type { CueSlot, CustomEffect, Show } from '../core/model';
+import type { CueSlot, Show } from '../core/model';
 import type { Proposal } from '../core/proposals';
 import { getBackend } from '../platform/backend';
 import { keepFrom } from './myEffects';
@@ -103,7 +103,7 @@ export function createReview(requested: ReviewScope, blocked: () => boolean) {
       checkBase();
       return stage(planFinale(base, scope.cue, options));
     },
-    effect(design: CustomEffect, placement: EffectPlacement) {
+    effect(design: DesignedEffect, placement: EffectPlacement) {
       if (scope.kind !== 'effect' || applied || pending) throw Error('Finish designing the effect first.');
       checkBase();
       return stage(planEffect(base, design, placement));
