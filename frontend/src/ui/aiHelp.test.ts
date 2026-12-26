@@ -100,6 +100,21 @@ it('explains both ways the first time and switches between them', async () => {
   expect(title()).toBe('How do you want to use AI?');
 });
 
+it('offers the effect designer in enabled chat and hides it after disabling the assistant', async () => {
+  localStorage.setItem('PicoLume.ai.active', 'meta');
+  localStorage.setItem('PicoLume.ai.meta', JSON.stringify({ provider: 'meta', model: 'sample' }));
+  render();
+  await click('AI help');
+  expect(button('AI effect designer')).toBeTruthy();
+  await click('AI settings');
+  await click('Disable assistant');
+  expect(button('AI effect designer')).toBeUndefined();
+  await click('Close assistant');
+  await click('AI help');
+  expect(button('Set up chat')).toBeTruthy();
+  expect(button('AI effect designer')).toBeUndefined();
+});
+
 it('opens the way that was used last', async () => {
   setUpChat();
   render();

@@ -14,9 +14,9 @@ import type { Assistant } from '../platform/backend';
 import { useAudio } from '../state/audio';
 import { toast } from '../state/store';
 import { targetTrackId } from '../state/commands';
-import { beat, get, seek, useSpace } from './session';
+import { beat, dialog, get, seek, useSpace } from './session';
 import { Btn } from './kit';
-import { AIWays, DesignEffectButton, usedAI } from './AIHelp';
+import { AIWays, usedAI } from './AIHelp';
 import { generationOptions, activeConfig, AISettings, providers, usageLabel, type Config } from './AISettings';
 import './assistant.css';
 
@@ -263,7 +263,9 @@ export function AssistantDialog({
               {!turns.length && !newSet && (
                 <>
                   <h3>What would you like to work on?</h3>
-                  <DesignEffectButton />
+                  <button className="soft wide accent" onClick={() => dialog('aiEffect')}>
+                    <Sparkles /> AI effect designer
+                  </button>
                   <div className="aiPrompts">
                     {prompts.map(([name, text]) => (
                       <button className="soft" key={name} disabled={busy} onClick={() => write(text!)}>

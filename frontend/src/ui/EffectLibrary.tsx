@@ -31,7 +31,6 @@ import { setPlaying, targetTrackId } from '../state/commands';
 import { addFromFile, describe, forget, keep, loadMyEffects, saveToFile, useMyEffects } from '../state/myEffects';
 import { edit, toast, useEditor } from '../state/store';
 import { Art } from './Art';
-import { DesignEffectButton } from './AIHelp';
 import { DRAG, addPicked, findEffect, pick, type EffectRef } from './effectShelf';
 import { editEffect } from './EffectEditor';
 import { Btn } from './kit';
@@ -184,7 +183,7 @@ export function EffectLibrary() {
           </p>
           {match('New custom effect') && (
             <button
-              className="soft wide accent newEffect"
+              className="soft accent newEffect"
               disabled={mine.phase !== 'ready'}
               onClick={() => editEffect(null)}
             >
@@ -192,7 +191,6 @@ export function EffectLibrary() {
               New custom effect
             </button>
           )}
-          {match('AI effect designer') && <DesignEffectButton />}
           {(kept.length > 0 || !wanted) && (
             <Shelf
               title="My effects"

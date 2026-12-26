@@ -55,6 +55,17 @@ try {
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: '(' + desktop + ')()' });
   await page.goto(server.resolvedUrls.local[0]);
   await page.click('Effects', { within: 'aside.panel' });
+  assert.equal(
+    await page.run('document.querySelector("aside.panel").textContent.includes("AI effect designer")'),
+    false,
+  );
+  const gap =
+    await page.run(`document.querySelector('aside.panel [aria-label="My effects"] h4').getBoundingClientRect().top -
+    document.querySelector('aside.panel .newEffect').getBoundingClientRect().bottom`);
+  assert.ok(gap >= 12 && gap <= 20, 'Spacing before My effects: ' + gap);
+  if (process.env.STUDIO_SHOTS)
+    await page.shot(process.env.STUDIO_SHOTS + '/designer-library.webp', { of: 'aside.panel' });
+  await page.click('AI help');
   await page.click('AI effect designer');
   await page.click('Crosscurrents');
   assert.equal(await page.run('document.querySelectorAll(".labLayer").length'), 1);
