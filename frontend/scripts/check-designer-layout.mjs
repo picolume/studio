@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import { preview } from 'vite';
+import { open, wait } from './manual/driver.mjs';
+
+// Test the production CSS chunks in their real load order. Stub the desktop
+// bindings in a temporary browser profile, without making any AI requests.
+function desktop() {
+  const empty = async () => [];
+  const noop = async () => {};
+  window.go = {
+    main: {
+      App: {
+        AIRequest: async () => {
+          throw Error('Unexpected AI request');
+        },
+        AICancel: noop,
+        SetDirty: noop,
+        ListRecent: empty,
+        ListDrafts: empty,
+        ReadEffects: async () => '',
+        OpenStartupProject: async () => null,
+        PublishedVersions: empty,
+        InstalledUpdates: async () => false,
+        LogError: noop,
+      },
+    },
+  };
+  localStorage.setItem('PicoLume.ai.active', 'meta');
+  localStorage.setItem('PicoLume.ai.meta', JSON.stringify({ provider: 'meta', model: 'muse-ember-1.1' }));
+}
+
+function measure() {
+  const dialog = document.querySelector('dialog.effectLab');
+  const stage = dialog.querySelector('.labStage');
+  const strip = stage.querySelector('.pickable');
+  const title = stage.querySelector('h3');
+  const unit = document.createRange();
+  unit.selectNodeContents(stage.querySelector('[aria-label="Duration"]').parentElement.lastChild);
+  return {
+    dialog: dialog.offsetWidth,
+    strip: strip.offsetWidth,
+    titleHeight: title.offsetHeight,
+    unitLines: unit.getClientRects().length,
+    overflow: [dialog, stage, dialog.querySelector('.labBody'), dialog.querySelector('.labChat')].some(
+      (el) => el.scrollWidth > el.clientWidth + 1,
+    ),
+  };
+}
+
+const server = await preview({ preview: { host: '127.0.0.1', port: 5196, open: false } });
+let page;
+try {
+  page = await open('about:blank', { scale: 1 });
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: '(' + desktop + ')()' });
+  await page.goto(server.resolvedUrls.local[0]);
+  await page.click('Effects', { within: 'aside.panel' });
+  await page.click('AI effect designer');
+  for (const [width, height] of [
+    [1536, 864],
+    [1024, 640],
+    [820, 640],
+    [500, 700],
+  ]) {
+    await page.size(width, height, 1.25);
+    await wait(120);
+    const result = await page.run('(' + measure + ')()');
+    console.log(width, result);
+    if (process.env.STUDIO_SHOTS)
+      await page.shot(process.env.STUDIO_SHOTS + '/designer-' + width + '.webp', { of: 'window' });
+    assert.ok(result.dialog >= Math.min(940, width * 0.9));
+    assert.ok(result.strip >= Math.min(400, width * 0.7));
+    assert.ok(result.titleHeight < 30);
+    assert.equal(result.unitLines, 1);
+    assert.equal(result.overflow, false);
+  }
+  assert.deepEqual(page.errors, []);
+} finally {
+  await page?.close();
+  await server.close();
+}
+process.exit(0);

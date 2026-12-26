@@ -1,18 +1,28 @@
-dialog.effectLab[open] {
-  width: min(1060px, 96vw);
+/* The shared chat stylesheet can load after this lazy chunk. */
+dialog.aiDialog.effectLab[open] {
+  width: min(1120px, 96vw);
   max-height: 94vh;
+  container: effect-designer / inline-size;
+}
+.effectLab .title > .inline:last-child {
+  min-width: 0;
 }
 .effectLab .title .soft {
   max-width: 45vw;
+  min-width: 0;
   overflow: hidden;
   font-size: 12px;
+}
+.effectLab .title .soft span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .labBody,
 .labReview {
   display: grid;
-  grid-template-columns: minmax(340px, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(320px, 2fr) minmax(0, 3fr);
   min-height: 0;
-  height: min(610px, 80vh);
+  height: min(640px, calc(94vh - 66px));
 }
 .labWork,
 .labStage,
@@ -220,12 +230,15 @@ dialog.effectLab[open] {
 }
 .effectPlacement {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 90px 110px;
+  grid-template-columns: minmax(0, 1fr) 96px 132px;
   gap: 12px;
   align-items: end;
 }
 .effectPlacement > * {
   min-width: 0;
+}
+.effectPlacement .numBox {
+  white-space: nowrap;
 }
 .labTools {
   position: sticky;
@@ -250,17 +263,37 @@ dialog.effectLab[open] {
   padding: 12px 20px;
   border-top: 1px solid var(--line);
 }
-@media (max-width: 880px) {
+@container effect-designer (max-width: 800px) {
   .labBody,
   .labReview {
-    grid-template-columns: minmax(0, 1fr);
     overflow: auto;
     display: block;
   }
   .labConversation {
-    height: min(490px, 72vh);
+    height: clamp(320px, 50vh, 460px);
   }
   .labStage {
     border: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+@container effect-designer (max-width: 520px) {
+  .effectPlacement {
+    grid-template-columns: 1fr 1fr;
+  }
+  .effectPlacement label {
+    grid-column: 1 / -1;
+  }
+  .effectLab .title,
+  .labPreview > .between,
+  .labDiscard {
+    flex-wrap: wrap;
+  }
+  .effectLab .title > .inline:last-child {
+    margin-left: auto;
+  }
+  .labStage,
+  .labWork {
+    padding: 14px;
   }
 }

@@ -340,7 +340,7 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
         <div className="inline">
           {!proposal && !editing && !settings && provider && config && (
             <button className="soft" disabled={locked || discard} onClick={() => setup(true)}>
-              <Settings2 /> {provider.name + ' · ' + config.model}
+              <Settings2 /> <span>{provider.name + ' · ' + config.model}</span>
             </button>
           )}
           <Btn

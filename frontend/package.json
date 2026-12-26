@@ -10,6 +10,7 @@
     "manual:shots": "node scripts/manual/shots.mjs",
     "samples": "vite-node scripts/rehearsal-samples.ts",
     "check:migration": "vite-node scripts/check-migration.ts",
+    "check:designer": "node scripts/check-designer-layout.mjs",
     "check:receiver": "vite-node scripts/receiver/study.ts",
     "check:board": "vite-node scripts/receiver/checkBoard.ts --",
     "check:speed": "vite-node scripts/receiver/checkSpeed.ts",
