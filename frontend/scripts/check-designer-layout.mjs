@@ -65,7 +65,12 @@ try {
   assert.ok(gap >= 12 && gap <= 20, 'Spacing before My effects: ' + gap);
   if (process.env.STUDIO_SHOTS)
     await page.shot(process.env.STUDIO_SHOTS + '/designer-library.webp', { of: 'aside.panel' });
-  await page.click('AI help');
+  await page.click('New custom effect');
+  if (process.env.STUDIO_SHOTS)
+    await page.shot(process.env.STUDIO_SHOTS + '/designer-menu.webp', { of: 'aside.panel' });
+  await page.click('Open manual editor');
+  await page.click('Close effect');
+  await page.click('New custom effect');
   await page.click('AI effect designer');
   await page.click('Crosscurrents');
   assert.equal(await page.run('document.querySelectorAll(".labLayer").length'), 1);
@@ -102,6 +107,15 @@ try {
   await page.click('Fine-tune');
   await page.click('Preview only Blue and violet');
   await page.click('Show everything');
+  await page.click('Cancel');
+  await page.click('Close designer');
+  // The panel stays mounted while the assistant is switched off.
+  await page.click('AI help');
+  await page.click('AI settings');
+  await page.click('Disable assistant');
+  await page.click('Close assistant');
+  await page.click('New custom effect');
+  assert.equal(await page.run('guide.top().getAttribute("aria-label")'), 'New effect');
   assert.deepEqual(page.errors, []);
 } finally {
   await page?.close();

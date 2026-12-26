@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { AIOptions, Assistant } from '../platform/backend';
 import { Num } from './kit';
 
@@ -47,6 +47,18 @@ export function activeConfig() {
   const config = providers.some((p) => p.id === id) ? saved(id!) : null;
   return config?.model ? config : null;
 }
+// Storage events only reach other windows. Notify the open Effects panel here too.
+function subscribeAI(notify: () => void) {
+  window.addEventListener(active, notify);
+  window.addEventListener('storage', notify);
+  return () => {
+    window.removeEventListener(active, notify);
+    window.removeEventListener('storage', notify);
+  };
+}
+export function useAIEnabled() {
+  return useSyncExternalStore(subscribeAI, () => !!activeConfig());
+}
 export function AISettings({
   api,
   config,
@@ -87,6 +99,14 @@ export function AISettings({
     report('');
     fail('');
   }
+  function activate(next: Config | null) {
+    if (next) {
+      localStorage.setItem('PicoLume.ai.' + next.provider, JSON.stringify(next));
+      localStorage.setItem(active, next.provider);
+    } else localStorage.removeItem(active);
+    window.dispatchEvent(new Event(active));
+    done(next);
+  }
   async function connect(action: 'save' | 'test' | 'remove' | 'enable') {
     work(true);
     fail('');
@@ -97,18 +117,12 @@ export function AISettings({
         enter('');
         hasKey(action === 'save');
         report(action === 'save' ? 'Key saved on this PC.' : 'Key removed.');
-        if (action === 'remove' && config?.provider === provider.id) {
-          localStorage.removeItem(active);
-          done(null);
-        }
+        if (action === 'remove' && config?.provider === provider.id) activate(null);
       } else if (action === 'test') {
         const result = await api.AIRequest(provider.id, draft.model.trim(), '', '', true, undefined, options);
         report('Connected · ' + (result.input + result.output) + ' tokens reported');
       } else {
-        const next = { ...draft, model: draft.model.trim() };
-        localStorage.setItem('PicoLume.ai.' + provider.id, JSON.stringify(next));
-        localStorage.setItem(active, provider.id);
-        done(next);
+        activate({ ...draft, model: draft.model.trim() });
       }
     } catch (e) {
       fail((e as Error).message);
@@ -259,13 +273,7 @@ export function AISettings({
           </button>
         </div>
         {config && (
-          <button
-            className="wide"
-            onClick={() => {
-              localStorage.removeItem(active);
-              done(null);
-            }}
-          >
+          <button className="wide" onClick={() => activate(null)}>
             Disable assistant
           </button>
         )}

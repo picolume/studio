@@ -26,7 +26,7 @@ Open **AI** beside Undo and choose how to use it. **Chat in Studio** needs an AP
 
 ### AI effect designer
 
-On Windows, open **AI** and choose **Chat in Studio** if prompted. Once the assistant is enabled, select **AI effect designer** on the chat welcome screen. Try **Crosscurrents** to see two color patterns travel in opposite directions. Use **Fine-tune** to edit the base and up to 16 layers locally. You can isolate a layer, edit its colors, timing and blend, or add another one. Save the complete effect or place it as one clip.
+On Windows, open **AI** and choose **Chat in Studio** if prompted. Once the assistant is enabled, choose **Effects → New custom effect → AI effect designer** or open the designer from the chat welcome screen. Try **Crosscurrents** to see two color patterns travel in opposite directions. Use **Fine-tune** to edit the base and up to 16 layers locally. You can isolate a layer, edit its colors, timing and blend, or add another one. Save the complete effect or place it as one clip.
 
 For generation, choose an API provider, enter its model ID, save your key and enable AI. This uses the same cloud settings as Chat in Studio. Each generation sends your description, LED count, duration, any pending clarification exchange and, for revisions, the selected effect and its layers to that provider.
 
@@ -186,7 +186,7 @@ The **Effects** panel lists your own effects above the built-in ones:
 * **Saved in this show** travel in the .lum file. Choose the star to keep one in **My effects**.
 * **Used here, not saved** are custom effects, split strips and layered clips on the timeline. Choose **Save** to keep one in the show.
 
-Choose **New custom effect** to make an effect in its own window. It saves in **My effects** and adds nothing to the timeline. Choose **Edit** on its preview to change it later. Clips already on the timeline keep the effect they have. For any other effect, choose **Edit a copy** or **Make my own version**.
+Choose **New custom effect** to make an effect in its own window. If the assistant is enabled, select **Open manual editor**. It saves in **My effects** and adds nothing to the timeline. Choose **Edit** on its preview to change it later. Clips already on the timeline keep the effect they have. For any other effect, choose **Edit a copy** or **Make my own version**.
 
 Click any of them to preview it, then drag it to the timeline or press **Enter** to use it. An effect from **My effects** is copied into the show, so the show opens on another computer without it. Later changes to the kept effect do not reach the show. To move effects to another computer, choose **Save to file**, tick the effects and save the `.lumeffects` file. Choose **Add from file** on the other computer. The effects do not have to be saved or kept first. A preview also has its own **Save to file** for one effect. Adding a file never replaces an effect you already have. Studio for Windows and Studio in a browser keep separate lists.
 

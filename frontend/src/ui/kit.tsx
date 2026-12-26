@@ -13,6 +13,7 @@ export function Btn({
   onClick,
   children,
   active = false,
+  expanded,
   disabled = false,
   className = '',
 }: {
@@ -20,6 +21,7 @@ export function Btn({
   onClick: () => void;
   children: ReactNode;
   active?: boolean;
+  expanded?: boolean;
   disabled?: boolean;
   className?: string;
 }) {
@@ -27,6 +29,7 @@ export function Btn({
     <button
       title={title}
       aria-label={title}
+      aria-expanded={expanded}
       className={className + (active ? ' active' : '')}
       onClick={onClick}
       disabled={disabled}
@@ -99,7 +102,7 @@ export function Menu({
         e.stopPropagation();
       }}
     >
-      <Btn title={title} active={open} disabled={disabled} onClick={() => toggle(!open)}>
+      <Btn title={title} active={open} expanded={open} disabled={disabled} onClick={() => toggle(!open)}>
         {label}
         <ChevronDown size={13} />
       </Btn>

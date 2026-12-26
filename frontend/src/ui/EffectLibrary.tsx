@@ -7,6 +7,7 @@ import {
   Plus,
   Save,
   Search,
+  Sparkles,
   Star,
   Trash2,
   X,
@@ -27,17 +28,19 @@ import {
   type Unsaved,
 } from '../core/myEffects';
 import { formatTime, tempoMapOf } from '../core/tempo';
+import { getBackend } from '../platform/backend';
 import { setPlaying, targetTrackId } from '../state/commands';
 import { addFromFile, describe, forget, keep, loadMyEffects, saveToFile, useMyEffects } from '../state/myEffects';
 import { edit, toast, useEditor } from '../state/store';
+import { useAIEnabled } from './AISettings';
 import { Art } from './Art';
 import { DRAG, addPicked, findEffect, pick, type EffectRef } from './effectShelf';
 import { editEffect } from './EffectEditor';
-import { Btn } from './kit';
+import { Btn, Menu } from './kit';
 import { NameInput } from './planFields';
 import { PlaceSaved, SavedDialog, SavedFrame, swatches } from './SavedLooks';
 import { SequenceLibrary } from './SequenceEditor';
-import { space, useSpace } from './session';
+import { dialog, space, useSpace } from './session';
 import { Glyph } from './Timeline';
 import './library.css';
 
@@ -117,6 +120,38 @@ const details = (from: 'show' | 'mine' | 'used', id: string) => {
   space({ effect: { from, id } });
 };
 
+function NewEffect({ disabled }: { disabled: boolean }) {
+  const enabled = useAIEnabled();
+  const label = (
+    <>
+      <BookmarkPlus /> New custom effect
+    </>
+  );
+  if (!enabled || !getBackend().assistant)
+    return (
+      <button className="soft accent newEffect" disabled={disabled} onClick={() => editEffect(null)}>
+        {label}
+      </button>
+    );
+  return (
+    <div className="newEffect">
+      <Menu title="New custom effect" label={label} disabled={disabled}>
+        <button onClick={() => editEffect(null)}>
+          <Pencil /> Open manual editor
+        </button>
+        <button
+          onClick={() => {
+            setPlaying(false);
+            dialog('aiEffect');
+          }}
+        >
+          <Sparkles /> AI effect designer
+        </button>
+      </Menu>
+    </div>
+  );
+}
+
 export function EffectLibrary() {
   const [query, search] = useState('');
   const [page, toggle] = useState<'Effects' | 'Sequences'>('Effects');
@@ -181,16 +216,7 @@ export function EffectLibrary() {
             Click an effect to look at it. Drag it to the timeline to use it, or press <kbd>Enter</kbd> to add it
             to <b>{t?.name ?? 'a track'}</b> at the playhead.
           </p>
-          {match('New custom effect') && (
-            <button
-              className="soft accent newEffect"
-              disabled={mine.phase !== 'ready'}
-              onClick={() => editEffect(null)}
-            >
-              <BookmarkPlus />
-              New custom effect
-            </button>
-          )}
+          {match('New custom effect') && <NewEffect disabled={mine.phase !== 'ready'} />}
           {(kept.length > 0 || !wanted) && (
             <Shelf
               title="My effects"

@@ -139,6 +139,18 @@ label.check.check > input[type='checkbox'] {
   width: 100%;
   margin-bottom: 16px;
 }
+.panel .newEffect .menu {
+  width: 100%;
+  margin: 0;
+}
+.panel .newEffect .menu > button {
+  justify-content: center;
+  color: var(--accent);
+  background: var(--panel-2);
+}
+.panel .newEffect .menu > button:hover:not(:disabled) {
+  background: var(--panel-3);
+}
 .effectTile {
   position: relative;
   min-width: 0;
