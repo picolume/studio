@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, Play, Save, Settings2, SlidersHorizontal, Sparkles, X } from 'lucide-react';
-import { effectInput, effectInstructions, parseEffect, type EffectPlacement } from '../core/aiEffect';
-import { CUSTOM, customChanges, describeClock, levelPercent } from '../core/customEffect';
+import {
+  effectInput,
+  effectInstructions,
+  parseEffect,
+  type Clarification,
+  type EffectPlacement,
+} from '../core/aiEffect';
+import { CUSTOM, describeClock, levelPercent } from '../core/customEffect';
 import { effectDesign } from '../core/effectDesign';
 import { newId } from '../core/ids';
 import type { CustomEffect, Show } from '../core/model';
@@ -16,6 +22,7 @@ import { toast } from '../state/store';
 import { usedAI } from './AIHelp';
 import { activeConfig, AISettings, providers, usageLabel } from './AISettings';
 import { Drafting } from './drafting';
+import { EffectConversation, type DesignTurn, type Version } from './EffectConversation';
 import { EffectDesigner } from './EffectDesigner';
 import { Btn, Num } from './kit';
 import { NameInput } from './planFields';
@@ -25,13 +32,6 @@ import { beat, seek } from './session';
 import { useReview } from './useReview';
 import './assistant.css';
 import './aiEffect.css';
-
-interface Version {
-  effect: CustomEffect;
-  request: string;
-  usage?: string;
-  parent?: number;
-}
 
 const ember = effectDesign.parse({
   name: 'Ember Trail',
@@ -86,15 +86,6 @@ function initialPlacement(show: Show): EffectPlacement {
     start,
     length: Math.max(0.125, Math.min(8, show.lengthBeats - start)),
   };
-}
-
-function Elapsed() {
-  const [seconds, update] = useState(0);
-  useEffect(() => {
-    const interval = setInterval(() => update((n) => n + 1), 1000);
-    return () => clearInterval(interval);
-  }, []);
-  return <span role="status">Designing… {seconds}s</span>;
 }
 
 function Placement({
@@ -164,6 +155,11 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
   });
   const [settings, setup] = useState(false);
   const [versions, setVersions] = useState<Version[]>([]);
+  const [turns, history] = useState<DesignTurn[]>([]);
+  const [clarifications, clarify] = useState<Clarification[]>([]);
+  const [partial, stream] = useState<string | null>(null);
+  const [requestError, report] = useState('');
+  const [comparing, compare] = useState(false);
   const [example, showExample] = useState(ember);
   const [index, select] = useState(-1);
   const [prompt, write] = useState('');
@@ -183,6 +179,17 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
     : targetProfile(base, target.slice(6));
   const leds = profile?.ledCount ?? 164;
   const steps = useMemo(() => [{ effect: CUSTOM, custom: effect, length, params: {} }], [effect, length]);
+  const previous = version?.parent === undefined ? undefined : versions[version.parent];
+  const comparison = useMemo(
+    () =>
+      comparing && !editing && previous
+        ? {
+            caption: 'Previous · V' + (version!.parent! + 1),
+            steps: [{ effect: CUSTOM, custom: previous.effect, length, params: {} }],
+          }
+        : undefined,
+    [comparing, editing, previous, length, version],
+  );
   const provider = providers.find((p) => p.id === config?.provider);
   const locked = busy || saving;
   const tm = tempoMapOf(base.tempo);
@@ -210,11 +217,21 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
     close();
   }
 
-  function add(next: CustomEffect, request: string, usage?: string) {
-    setVersions([...versions, { effect: next, request, usage, parent: version ? index : undefined }]);
-    select(versions.length);
+  function choose(next: number) {
+    select(next);
+    clarify([]);
+    compare(false);
     edit(null);
     fail('');
+    report('');
+    if (next === -1 || clarifications.length > 0) write('');
+  }
+
+  function add(next: CustomEffect, turn: DesignTurn) {
+    setVersions([...versions, { effect: next, parent: version ? index : undefined }]);
+    history([...turns, { ...turn, version: versions.length }]);
+    choose(versions.length);
+    write('');
   }
 
   async function generate() {
@@ -224,19 +241,31 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
     try {
       ticket = session.beginRequest();
     } catch (e) {
-      return fail((e as Error).message);
+      return report((e as Error).message);
     }
     fail('');
+    report('');
+    stream(null);
     wait(true);
     usedAI('studio');
     try {
-      const input = effectInput(request, leds, length, version?.effect);
-      const answer = await api.AIRequest(config.provider, config.model, effectInstructions, input, false);
+      const input = effectInput(request, leds, length, version?.effect, clarifications);
+      const answer = api.design
+        ? await api.design(config.provider, config.model, effectInstructions, input, (message) => {
+            if (session.isPending(ticket)) stream(message);
+          })
+        : await api.AIRequest(config.provider, config.model, effectInstructions, input, false);
       if (!session.isPending(ticket)) return;
-      add(parseEffect(answer.text), request, usageLabel(config, answer));
-      write('');
+      const { effect: next, message, suggestions } = parseEffect(answer.text);
+      const turn = { request, message, suggestions, usage: usageLabel(config, answer), model: config.model };
+      if (next) add(next, turn);
+      else {
+        history([...turns, turn]);
+        clarify([...clarifications, { request, question: message }]);
+        write('');
+      }
     } catch (e) {
-      if (session.isPending(ticket)) fail((e as Error).message);
+      if (session.isPending(ticket)) report((e as Error).message);
     } finally {
       if (session.isPending(ticket)) {
         session.cancelRequest();
@@ -291,8 +320,6 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
     }
   }
 
-  const previous = version?.parent === undefined ? undefined : versions[version.parent];
-  const changes = previous ? customChanges(previous.effect, effect) : [];
   return (
     <dialog
       ref={ref}
@@ -363,7 +390,7 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
         </div>
       ) : (
         <div className="labBody" {...(discard && { inert: '' })}>
-          <div className="labWork">
+          <div className={settings || editing ? 'labWork' : 'labConversation'}>
             {settings ? (
               <>
                 <h3>API settings</h3>
@@ -383,7 +410,16 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
               <>
                 <div className="between labTools">
                   <button onClick={() => edit(null)}>Cancel</button>
-                  <button className="primary" onClick={() => add(editing, 'Manual adjustments')}>
+                  <button
+                    className="primary"
+                    onClick={() =>
+                      add(editing, {
+                        request: '',
+                        message: 'Manual adjustments saved as a new version.',
+                        suggestions: [],
+                      })
+                    }
+                  >
                     Keep version
                   </button>
                 </div>
@@ -397,105 +433,45 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
                 </Drafting.Provider>
               </>
             ) : (
-              <>
-                <h3>{version ? 'Revise this version' : 'Describe your effect'}</h3>
-                <textarea
-                  aria-label="Effect description"
-                  maxLength={4000}
-                  disabled={locked}
-                  placeholder={
-                    version
-                      ? 'Shorten the trail and keep the colors…'
-                      : 'Describe the colors, movement and timing…'
-                  }
-                  value={prompt}
-                  onChange={(e) => write(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                      e.preventDefault();
-                      void generate();
-                    }
-                  }}
-                />
-                {!version && (
-                  <div className="labIdeas">
-                    {ideas.map((idea) => (
-                      <button
-                        className="soft"
-                        key={idea.effect.name}
-                        disabled={locked}
-                        onClick={() => {
-                          showExample(idea.effect);
-                          write(idea.text);
-                          fail('');
-                        }}
-                      >
-                        {idea.effect.name}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <p className="labPrivacy">
-                  {provider ? provider.name + ' receives' : 'Your API provider receives'} your description, LED
-                  count, duration and the selected effect when revising. Each request may incur a charge.
-                </p>
-                {busy ? (
-                  <div className="between">
-                    <Elapsed />
-                    <button className="soft" onClick={cancel}>
-                      Cancel request
+              <EffectConversation
+                turns={turns}
+                versions={versions}
+                index={index}
+                choose={choose}
+                model={config?.model}
+                provider={provider?.name}
+                busy={busy}
+                locked={locked}
+                partial={partial}
+                error={requestError}
+                prompt={prompt}
+                write={write}
+                generate={generate}
+                cancel={cancel}
+                setup={() => setup(true)}
+                answering={clarifications.length > 0}
+              >
+                <div className="labIdeas">
+                  {ideas.map((idea) => (
+                    <button
+                      className="soft"
+                      key={idea.effect.name}
+                      disabled={locked}
+                      onClick={() => {
+                        showExample(idea.effect);
+                        write(idea.text);
+                        fail('');
+                        report('');
+                      }}
+                    >
+                      {idea.effect.name}
                     </button>
-                  </div>
-                ) : config ? (
-                  <button className="primary wide" disabled={saving || !prompt.trim()} onClick={generate}>
-                    <Sparkles /> {version ? 'Generate revision' : 'Generate effect'}
-                  </button>
-                ) : (
-                  <button className="primary wide" onClick={() => setup(true)}>
-                    Choose an API provider
-                  </button>
-                )}
-                {versions.length > 0 && (
-                  <div className="labVersions">
-                    <div className="between">
-                      <h4>Versions</h4>
-                      <button
-                        disabled={locked}
-                        onClick={() => {
-                          select(-1);
-                          fail('');
-                          write('');
-                        }}
-                      >
-                        Start fresh
-                      </button>
-                    </div>
-                    {versions
-                      .map((v, i) => (
-                        <button
-                          key={i}
-                          disabled={locked}
-                          aria-pressed={i === index}
-                          className={i === index ? 'active' : ''}
-                          onClick={() => {
-                            select(i);
-                            fail('');
-                          }}
-                        >
-                          <b>
-                            V{i + 1} · {v.effect.name}
-                          </b>
-                          <span>{v.request}</span>
-                          {v.usage && <small>{v.usage}</small>}
-                        </button>
-                      ))
-                      .reverse()}
-                  </div>
-                )}
-              </>
+                  ))}
+                </div>
+              </EffectConversation>
             )}
           </div>
-          <div className="labStage">
+          <div key={index} className="labStage">
             <div className="labPreview">
               <div className="between">
                 <h3>
@@ -514,8 +490,23 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
                   </button>
                 )}
               </div>
+              {previous && !editing && !settings && (
+                <div className="inline labCompare">
+                  <button
+                    className={comparing ? 'active' : 'soft'}
+                    aria-pressed={comparing}
+                    disabled={locked}
+                    onClick={() => compare(!comparing)}
+                  >
+                    {comparing ? 'End comparison' : 'Compare with V' + (version!.parent! + 1)}
+                  </button>
+                  <button disabled={locked} onClick={() => choose(version!.parent!)}>
+                    Restore V{version!.parent! + 1}
+                  </button>
+                </div>
+              )}
               <SequencePreview
-                key={index}
+                comparison={comparison}
                 steps={steps}
                 tempo={base.tempo}
                 start={start}
@@ -539,11 +530,6 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
                 {levelPercent(effect.brightness.high)}% brightness
                 {effect.brightness.clock && ' · Pulse every ' + describeClock(effect.brightness.clock)}
               </p>
-              {changes.length > 0 && (
-                <p className="labChanges">
-                  From V{version!.parent! + 1} · {changes.join(' · ')}
-                </p>
-              )}
             </div>
             {!editing && !settings && (
               <fieldset disabled={locked} className="labActions">

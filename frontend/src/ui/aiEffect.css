@@ -43,13 +43,107 @@ dialog.effectLab[open] {
   font-size: 15px;
   margin: 0;
 }
-.labWork textarea {
-  height: 116px;
-  padding: 12px;
-  resize: vertical;
-  line-height: 1.6;
-  min-height: 68px;
-  margin-top: 12px;
+.labConversation {
+  min-height: 0;
+  min-width: 0;
+}
+.labChat {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-wrap: anywhere;
+}
+.labChatTitle {
+  padding: 12px 19px 6px;
+  min-height: 50px;
+}
+.labChatTitle h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.labChat .labPrivacy {
+  margin: 9px 0 0;
+  line-height: 1.45;
+  color: var(--fg-3);
+}
+.labChat article {
+  margin: 0 0 13px;
+}
+.labUsage {
+  display: inline-block;
+  font-size: 11.5px;
+  margin-left: 10px;
+  color: var(--fg-3);
+}
+.labUsage summary {
+  cursor: pointer;
+}
+.labDiff {
+  color: var(--fg-2);
+  line-height: 1.5;
+  font-size: 12px;
+  padding-left: 12px;
+  border-left: 2px solid var(--accent);
+}
+.labDiff ul {
+  margin: 4px 0 10px;
+  padding-left: 16px;
+}
+.labCompare {
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.labVersion,
+.labCompare button {
+  font-size: 12px;
+}
+.labActivity .inline {
+  color: var(--fg-2);
+  line-height: 1.5;
+}
+.labMilestone {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.labMilestone svg {
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+.labDots {
+  display: inline-flex;
+  gap: 4px;
+}
+.labDots i {
+  width: 5px;
+  height: 5px;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: designPulse 1.2s ease-in-out infinite;
+}
+.labDots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.labDots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes designPulse {
+  0%,
+  65%,
+  100% {
+    opacity: 0.35;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .labDots i {
+    animation: none;
+  }
 }
 .labIdeas,
 .labPalette {
@@ -58,12 +152,17 @@ dialog.effectLab[open] {
   flex-wrap: wrap;
   margin-top: 10px;
 }
-.labIdeas .soft {
+.labIdeas .soft,
+.labVersion {
   font-size: 12px;
-  height: 29px;
-  padding: 0 9px;
+  min-height: 29px;
+  height: auto;
+  white-space: normal;
+  padding: 6px 9px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
-.labWork .labPrivacy,
 .labStage p:not(.error) {
   font-size: 12px;
   color: var(--fg-3);
@@ -73,33 +172,8 @@ dialog.effectLab[open] {
 .labWork .aiSettings {
   padding: 0;
 }
-.labVersions {
-  border-top: 1px solid var(--line);
-  margin-top: 18px;
-  padding-top: 8px;
-}
-.labVersions h4,
 .labPreview h4 {
   margin: 0;
-}
-.labVersions > button {
-  display: grid;
-  justify-items: start;
-  justify-content: stretch;
-  width: 100%;
-  height: auto;
-  padding: 10px 12px;
-  text-align: left;
-  white-space: normal;
-  border-left: 2px solid transparent;
-}
-.labVersions > button.active {
-  border-color: var(--accent);
-}
-.labVersions span {
-  line-height: 1.45;
-  color: var(--fg-2);
-  font-weight: 400;
 }
 .labPreview .seqPreview {
   margin-top: 14px;
@@ -125,8 +199,9 @@ dialog.effectLab[open] {
   flex: 1;
   height: 9px;
 }
-.labPreview .labChanges:not(.error) {
-  color: var(--fg-2);
+.labCompare + .seqPreview .pickable {
+  margin-block: 12px;
+  height: 30px;
 }
 .labActions {
   margin: auto 0 0;
@@ -181,6 +256,9 @@ dialog.effectLab[open] {
     grid-template-columns: minmax(0, 1fr);
     overflow: auto;
     display: block;
+  }
+  .labConversation {
+    height: min(490px, 72vh);
   }
   .labStage {
     border: 0;

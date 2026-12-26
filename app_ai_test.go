@@ -65,7 +65,7 @@ func TestAIProtocols(t *testing.T) {
 				}
 				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(reply))}, nil
 			})}
-			reply, err := requestModel(context.Background(), client, provider, "sample", "secret", "rules", "ask", false, "")
+			reply, err := requestModel(context.Background(), client, provider, "sample", "secret", "rules", "ask", false, "", nil)
 			if err != nil || reply != (AIReply{"ok", 3, 1}) {
 				t.Fatalf("%+v %v", reply, err)
 			}
@@ -84,7 +84,7 @@ func TestAIRejectsUnsafeTargetsAndHidesProviderErrors(t *testing.T) {
 	client := &http.Client{Transport: aiTransport(func(r *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: 401, Body: io.NopCloser(strings.NewReader("echo secret"))}, nil
 	})}
-	_, err := requestModel(context.Background(), client, "meta", "sample", "secret", "rules", "test", false, "")
+	_, err := requestModel(context.Background(), client, "meta", "sample", "secret", "rules", "test", false, "", nil)
 	if err == nil || strings.Contains(err.Error(), "secret") {
 		t.Fatal("provider failure not sanitized")
 	}
@@ -106,7 +106,7 @@ func TestAISendsPictures(t *testing.T) {
 			}
 			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(reply))}, nil
 		})}
-		if _, err := requestModel(context.Background(), client, provider, "sample", "secret", "rules", "ask", false, picture); err != nil {
+		if _, err := requestModel(context.Background(), client, provider, "sample", "secret", "rules", "ask", false, picture, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

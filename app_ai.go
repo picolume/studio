@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // Only these destinations can receive credentials. A model ID is never part of a URL.
@@ -73,6 +75,20 @@ func (a *App) AICancel() {
 
 // AIRequest asks a model once. A picture is a JPEG data URL, or empty.
 func (a *App) AIRequest(provider, model, instructions, input string, test bool, picture string) (AIReply, error) {
+	return a.askAI(provider, model, instructions, input, test, picture, nil)
+}
+
+// Keep each stream scoped to one designer request, including after cancellation.
+func (a *App) AIDesign(provider, model, instructions, input, id string) (AIReply, error) {
+	if !cloudProvider(provider) || !modelName.MatchString(id) {
+		return AIReply{}, errors.New("Choose a cloud provider for the designer.")
+	}
+	return a.askAI(provider, model, instructions, input, false, "", func(message string) {
+		runtime.EventsEmit(a.ctx, "design:"+id, message)
+	})
+}
+
+func (a *App) askAI(provider, model, instructions, input string, test bool, picture string, progress func(string)) (AIReply, error) {
 	if aiEndpoints[provider] == "" || !modelName.MatchString(model) {
 		return AIReply{}, errors.New("Choose a provider and enter a valid model ID.")
 	}
@@ -113,15 +129,18 @@ func (a *App) AIRequest(provider, model, instructions, input string, test bool, 
 			return AIReply{}, errors.New("Save an API key for this provider in AI settings.")
 		}
 	}
-	return requestModel(ctx, aiHTTP, provider, model, key, instructions, input, test, picture)
+	return requestModel(ctx, aiHTTP, provider, model, key, instructions, input, test, picture, progress)
 }
 
-func requestModel(ctx context.Context, client *http.Client, provider, model, key, instructions, input string, test bool, picture string) (AIReply, error) {
+func requestModel(ctx context.Context, client *http.Client, provider, model, key, instructions, input string, test bool, picture string, progress func(string)) (AIReply, error) {
 	limit := 6000
 	if test {
 		limit = 256
 	}
-	payload := map[string]any{"model": model, "stream": false}
+	payload := map[string]any{"model": model, "stream": progress != nil}
+	if progress != nil && provider != "openai" {
+		payload["stream_options"] = map[string]bool{"include_usage": true}
+	}
 	if provider == "openai" {
 		payload["instructions"] = instructions
 		payload["input"] = input
@@ -183,6 +202,9 @@ func requestModel(ctx context.Context, client *http.Client, provider, model, key
 	default:
 		return AIReply{}, fmt.Errorf("Provider returned HTTP %d. Check model compatibility and request size.", res.StatusCode)
 	}
+	if progress != nil && strings.HasPrefix(res.Header.Get("Content-Type"), "text/event-stream") {
+		return readDesignStream(res.Body, provider, key, progress)
+	}
 	var body struct {
 		Status  string
 		Output  []struct{ Content []struct{ Type, Text string } }
@@ -217,6 +239,10 @@ func requestModel(ctx context.Context, client *http.Client, provider, model, key
 		reply.Text = body.Choices[0].Message.Content
 		reply.Input, reply.Output = body.Usage.Prompt, body.Usage.Completion
 	}
+	return checkedReply(reply, key)
+}
+
+func checkedReply(reply AIReply, key string) (AIReply, error) {
 	if strings.TrimSpace(reply.Text) == "" {
 		return AIReply{}, errors.New("The model returned no text. Check the model or try a shorter request.")
 	}

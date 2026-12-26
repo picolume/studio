@@ -140,7 +140,14 @@ it('designs and revises just one effect, then locally reviews and applies the ch
   await click('Generate revision');
   expect(JSON.parse(request.mock.calls[1]![3]).current.design.motion.trail).toBe(12);
   expect(text()).toContain('6 trailing LEDs');
-  act(() => document.querySelectorAll<HTMLButtonElement>('.labVersions > button')[1]!.click());
+  expect(text()).toContain('Changes from V1');
+  expect(text()).toContain('12 lights behind the head → 6 lights behind the head');
+  await click('Compare with V1');
+  expect(document.querySelectorAll('[aria-label="LED strip preview"]')).toHaveLength(2);
+  expect(document.querySelectorAll('[aria-label="Preview beat"]')).toHaveLength(1);
+  await click('Restore V1');
+  expect(document.querySelectorAll('[aria-label="LED strip preview"]')).toHaveLength(1);
+  expect(button('V2 · Spark')).toBeTruthy();
   expect(text()).toContain('12 trailing LEDs');
   act(() => {
     const target = document.querySelector<HTMLSelectElement>('.effectPlacement select')!;
@@ -162,6 +169,70 @@ it('designs and revises just one effect, then locally reviews and applies the ch
     undo();
   });
   expect(get().show).toStrictEqual(original);
+});
+
+it('streams the explanation, asks for direction and keeps a clarification with the original request', async () => {
+  let finish!: (reply: Awaited<ReturnType<Assistant['AIRequest']>>) => void;
+  const design = vi.fn<NonNullable<Assistant['design']>>();
+  design.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  openDesigner();
+  act(() => root.render(createElement(AIEffectDesigner, { api: { ...api, design }, close })));
+  await click('Gold pulse');
+  const original = document.querySelector('textarea')!.value;
+  await click('Generate effect');
+  expect(text()).toContain('Waiting for sample');
+  act(() => design.mock.calls[0]![4]('How bright'));
+  expect(text()).toContain('How bright');
+  expect(text()).toContain('Example · Gold pulse');
+  const question = 'How bright should it be?';
+  await act(async () =>
+    finish({
+      text: JSON.stringify({ message: question, suggestions: ['Soft glow', 'Very bright'] }),
+      input: 80,
+      output: 25,
+    }),
+  );
+  expect(document.querySelector('[role=alert]')).toBeNull();
+  expect(document.querySelector('.labVersion')).toBeNull();
+  await click('Soft glow');
+  expect(design).toHaveBeenCalledTimes(1);
+  expect(document.querySelector('textarea')!.value).toBe('Soft glow');
+  design.mockResolvedValueOnce({
+    text: JSON.stringify({
+      message: 'A soft amber glow.',
+      name: 'Glow',
+      design: comet.design,
+      suggestions: ['Slow down'],
+    }),
+    input: 100,
+    output: 30,
+  });
+  await click('Reply to designer');
+  expect(JSON.parse(design.mock.calls[1]![3])).toEqual({
+    leds: 164,
+    counts: 8,
+    request: 'Soft glow',
+    clarifications: [{ request: original, question }],
+  });
+  expect(text()).toContain('A soft amber glow.');
+  expect(text()).toContain(question);
+  expect(document.querySelector('.labUsage')?.textContent).toContain('80 in · 25 out');
+  await click('Slow down');
+  expect(design).toHaveBeenCalledTimes(2);
+  design.mockResolvedValueOnce({
+    text: JSON.stringify({ message: 'Slower glow.', name: 'Glow', design: comet.design }),
+    input: 50,
+    output: 10,
+  });
+  await click('Generate revision');
+  expect(JSON.parse(design.mock.calls[2]![3])).not.toHaveProperty('clarifications');
+  act(() => design.mock.calls[0]![4]('Stale partial'));
+  expect(text()).not.toContain('Stale partial');
 });
 
 it('ignores canceled replies and refuses provider-supplied show actions', async () => {

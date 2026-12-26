@@ -26,7 +26,9 @@ Open **AI** beside Undo and choose how to use it. **Chat in Studio** needs an AP
 
 ### AI effect designer
 
-Open **Effects → AI effect designer** on Windows. Try the three examples and **Fine-tune** the light, motion or brightness locally. For generation, choose an API provider, enter its model ID, save your key and enable AI. This uses the same cloud settings as Chat in Studio. Each generation sends your description, LED count, duration and, for revisions, the selected effect to that provider.
+Open **Effects → AI effect designer** on Windows. Try the three examples and **Fine-tune** the light, motion or brightness locally. For generation, choose an API provider, enter its model ID, save your key and enable AI. This uses the same cloud settings as Chat in Studio. Each generation sends your description, LED count, duration, any pending clarification exchange and, for revisions, the selected effect to that provider.
+
+Watch the designer reply while the current preview keeps playing. Suggested replies fill the message box so you can edit them before sending. Each version includes an explanation and revisions list the actual setting changes. **Compare** plays both strips on one clock. **Restore** selects the earlier version and keeps the newer one available in the conversation. Expand **Usage** for reported tokens and an estimate if you entered rates.
 
 Describe a look and choose **Generate effect**. Pick a version to play it or use it as the starting point for a revision. **Save to My effects** keeps that version for other shows. For placement, choose a group for a new top track, or choose an existing track to replace lighting in the selected range. Set the start beat and duration, then choose **Preview in show**. Switch between Original and Draft. **Apply changes** places the effect in one undoable edit.
 

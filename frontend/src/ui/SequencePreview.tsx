@@ -21,6 +21,7 @@ export function SequencePreview({
   cue,
   view = null,
   autoPlay = false,
+  comparison,
 }: {
   steps: SequenceStep[];
   tempo: TempoSegment[];
@@ -32,6 +33,8 @@ export function SequencePreview({
   view?: LayerView | null;
   profile?: HardwareProfile;
   autoPlay?: boolean;
+  /** A second strip on this preview's clock, including when paused or scrubbing. */
+  comparison?: { caption: string; steps: SequenceStep[] };
 }) {
   const shape = useRef<HTMLCanvasElement>(null);
   const [showShape, display] = useState(true);
@@ -43,6 +46,8 @@ export function SequencePreview({
   const [light, inspect] = useState<number | null>(null);
   const tm = tempoMapOf(tempo);
   const clips = useMemo(() => sequenceClips(steps, '', start), [steps, start]);
+  const prior = useMemo(() => comparison && sequenceClips(comparison.steps, '', start), [comparison, start]);
+  const [priorLight, inspectPrior] = useState<number | null>(null);
   const origin = tm.beatToMs(start);
   const length = totalBeats(steps);
   const duration = tm.beatToMs(start + length) - origin;
@@ -136,6 +141,24 @@ export function SequencePreview({
       )}
       {points && showShape && (
         <canvas ref={shape} className="propPreview" width="960" height="640" aria-label="Animated prop preview" />
+      )}
+      {prior && comparison && (
+        <>
+          <h4>{comparison.caption}</h4>
+          <LightInspector
+            scene={stripScene(
+              prior,
+              { tm, count: leds, seed: 1, design: fitted?.design, dark: fitted?.dark },
+              now,
+              null,
+            )}
+            cap={cap}
+            light={priorLight}
+            inspect={inspectPrior}
+            clipName={() => comparison.caption}
+          />
+          <h4>Current version</h4>
+        </>
       )}
       <LightInspector
         scene={scene}

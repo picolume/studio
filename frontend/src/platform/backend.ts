@@ -1,4 +1,5 @@
 import { webFiles } from './webFiles';
+import { newId } from '../core/ids';
 import { desktopVideo, type VideoCalls } from './videoFile';
 import { parseShow } from '../core/schema';
 import { importLegacyProject } from '../core/legacy';
@@ -29,6 +30,13 @@ export interface RecentFile {
   updated: number;
 }
 export interface Assistant {
+  design?(
+    provider: string,
+    model: string,
+    instructions: string,
+    input: string,
+    onMessage: (partial: string) => void,
+  ): ReturnType<Assistant['AIRequest']>;
   AIHasKey(provider: string): Promise<boolean>;
   AISetKey(provider: string, key: string): Promise<void>;
   AIRequest(
@@ -146,7 +154,14 @@ export interface UploadResult {
 }
 
 /** Shape of the Wails bindings for main.App (see app.go). */
-interface WailsApp extends Assistant, VideoCalls {
+interface WailsApp extends Omit<Assistant, 'design'>, VideoCalls {
+  AIDesign(
+    provider: string,
+    model: string,
+    instructions: string,
+    input: string,
+    id: string,
+  ): ReturnType<Assistant['AIRequest']>;
   ListRecent(): Promise<RecentFile[]>;
   ClearRecent(): Promise<void>;
   OpenRecent(path: string): ReturnType<WailsApp['OpenProject']>;
@@ -261,6 +276,18 @@ const desktop = (app: WailsApp): Backend => ({
       ? {
           AIHasKey: (provider) => call(app.AIHasKey(provider)),
           AISetKey: (provider, key) => call(app.AISetKey(provider, key)),
+          design:
+            typeof app.AIDesign === 'function'
+              ? async (provider, model, instructions, input, onMessage) => {
+                  const id = newId('effect');
+                  const off = listen<string>('design:' + id)(onMessage);
+                  try {
+                    return await call(app.AIDesign(provider, model, instructions, input, id));
+                  } finally {
+                    off();
+                  }
+                }
+              : undefined,
           AIRequest: (provider, model, instructions, input, test, picture = '') =>
             call(app.AIRequest(provider, model, instructions, input, test, picture)),
           AICancel: () => call(app.AICancel()),
