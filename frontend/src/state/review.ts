@@ -1,9 +1,10 @@
 import { freeze } from 'immer';
 import { interpretReply } from '../core/assistant';
+import { planEffect, type EffectPlacement } from '../core/aiEffect';
 import type { NewSetTiming } from '../core/drillEdit';
 import { planFinale, type FinaleOptions } from '../core/finale';
 import type { ListedEffect } from '../core/access';
-import type { CueSlot, Show } from '../core/model';
+import type { CueSlot, CustomEffect, Show } from '../core/model';
 import type { Proposal } from '../core/proposals';
 import { getBackend } from '../platform/backend';
 import { keepFrom } from './myEffects';
@@ -12,6 +13,7 @@ import { edit, gestureInProgress, loadDocument, useEditor } from './store';
 export type ReviewScope =
   | { kind: 'finale'; cue: CueSlot }
   | { kind: 'assistant' }
+  | { kind: 'effect' }
   | { kind: 'app' }
   | { kind: 'newSet'; timing: NewSetTiming };
 
@@ -39,6 +41,7 @@ const assistant = [
 // introduces a project field that the review path does not yet support.
 const allowed: Record<ReviewScope['kind'], readonly (keyof Show)[]> = {
   finale: ['tracks', 'clips', 'sequences'],
+  effect: ['tracks', 'clips'],
   newSet: ['drill', 'lengthBeats'],
   assistant,
   app: assistant,
@@ -46,6 +49,7 @@ const allowed: Record<ReviewScope['kind'], readonly (keyof Show)[]> = {
 
 const labels: Record<ReviewScope['kind'], string> = {
   finale: 'Apply finale',
+  effect: 'Place custom effect',
   assistant: 'AI show edits',
   newSet: 'AI show edits',
   app: 'AI app edits',
@@ -99,6 +103,11 @@ export function createReview(requested: ReviewScope, blocked: () => boolean) {
       checkBase();
       return stage(planFinale(base, scope.cue, options));
     },
+    effect(design: CustomEffect, placement: EffectPlacement) {
+      if (scope.kind !== 'effect' || applied || pending) throw Error('Finish designing the effect first.');
+      checkBase();
+      return stage(planEffect(base, design, placement));
+    },
     /** A draft that an outside app made earlier. It only fits the show it was planned from. */
     app(candidate: Proposal, from: Show) {
       if (scope.kind !== 'app' || applied) throw Error('Start a new review.');
@@ -122,7 +131,7 @@ export function createReview(requested: ReviewScope, blocked: () => boolean) {
       pending = undefined;
     },
     receive(ticket: symbol, text: string, effects?: ListedEffect[]) {
-      if (pending !== ticket) return;
+      if (pending !== ticket || scope.kind === 'effect') return;
       pending = undefined;
       checkBase();
       const reply = interpretReply(base, text, scope.kind === 'newSet' ? scope.timing : undefined, effects);

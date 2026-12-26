@@ -55,6 +55,21 @@ export function AIButton() {
   );
 }
 
+export function DesignEffectButton() {
+  if (!getBackend().assistant) return null;
+  return (
+    <button
+      className="soft wide accent"
+      onClick={() => {
+        setPlaying(false);
+        dialog('aiEffect');
+      }}
+    >
+      <Sparkles /> AI effect designer
+    </button>
+  );
+}
+
 /** Sits at the top of both windows, so neither way hides the other. */
 export function AIWays({ now }: { now: Way }) {
   const { access, assistant } = getBackend();
@@ -120,6 +135,7 @@ export function AIChoice() {
         >
           Set up chat
         </button>
+        <DesignEffectButton />
       </section>
       <section>
         <h3>

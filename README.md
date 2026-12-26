@@ -24,6 +24,12 @@ The formation timeline follows the soundtrack. Click a blue set to jump to it, d
 
 Open **AI** beside Undo and choose how to use it. **Chat in Studio** needs an API key, or a local Ollama model. **Use your own AI app** connects Claude Code, Codex or another app that supports local MCP servers, and needs no key. Switch between them at the top of the window. After that, **AI** opens the one you used last.
 
+### AI effect designer
+
+Open **Effects → AI effect designer** on Windows. Try the three examples and **Fine-tune** the light, motion or brightness locally. For generation, choose an API provider, enter its model ID, save your key and enable AI. This uses the same cloud settings as Chat in Studio. Each generation sends your description, LED count, duration and, for revisions, the selected effect to that provider.
+
+Describe a look and choose **Generate effect**. Pick a version to play it or use it as the starting point for a revision. **Save to My effects** keeps that version for other shows. For placement, choose a group for a new top track, or choose an existing track to replace lighting in the selected range. Set the start beat and duration, then choose **Preview in show**. Switch between Original and Draft. **Apply changes** places the effect in one undoable edit.
+
 ### Chat in Studio
 
 Choose OpenAI, Anthropic, Google or Meta Model API. Enter a model ID from your provider’s current model list and the matching API key. Choose **Save key**, then **Test connection** and **Enable AI**. For Ollama, run a local model on port 11434 and enter its installed model ID. AI starts off and is unavailable in Studio Online.

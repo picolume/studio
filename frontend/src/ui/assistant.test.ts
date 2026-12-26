@@ -7,7 +7,8 @@ import type { Frame } from '../core/pictures';
 import { openingShow } from '../core/studio';
 import { getBackend, type Assistant } from '../platform/backend';
 import { useMyEffects } from '../state/myEffects';
-import { edit, loadDocument, useEditor } from '../state/store';
+import { edit, loadDocument, undo, useEditor } from '../state/store';
+import AIEffectDesigner from './AIEffectDesigner';
 import { AssistantDialog } from './Assistant';
 import { useSpace } from './session';
 
@@ -72,6 +73,7 @@ beforeEach(() => {
   };
   HTMLElement.prototype.scrollIntoView = vi.fn();
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    clearRect() {},
     setTransform() {},
     fillRect() {},
     fillText() {},
@@ -83,6 +85,106 @@ beforeEach(() => {
   close.mockClear();
   root = createRoot(document.body.appendChild(document.createElement('div')));
   act(() => root.render(createElement(AssistantDialog, { api, close })));
+});
+
+function openDesigner() {
+  localStorage.setItem('PicoLume.ai.active', 'openai');
+  localStorage.setItem('PicoLume.ai.openai', JSON.stringify({ provider: 'openai', model: 'sample' }));
+  act(() => root.render(createElement(AIEffectDesigner, { api, close })));
+}
+
+it('requires API setup when chat uses Ollama and keeps local preview and manual editing available', async () => {
+  const requests = vi.spyOn(api, 'AIRequest');
+  act(() => root.render(createElement(AIEffectDesigner, { api, close })));
+  await click('Choose an API provider');
+  expect(document.querySelector('select')?.textContent).not.toContain('Ollama');
+  expect(document.querySelector('input[type=password]')).toBeTruthy();
+  act(() => document.querySelector<HTMLButtonElement>('[aria-label="Back to designer"]')!.click());
+  await click('Fine-tune');
+  await click('Keep version');
+  expect(document.querySelector('[aria-label="LED strip preview"]')).toBeTruthy();
+  const original = get().show;
+  const library = useMyEffects.getState();
+  vi.spyOn(getBackend().effects, 'read').mockResolvedValue('');
+  const write = vi.spyOn(getBackend().effects, 'write').mockResolvedValue(true);
+  await click('Save to My effects');
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(useMyEffects.getState().items).toMatchObject([
+    { name: 'Ember Trail', versions: [{ look: { custom: { motion: { trail: 24 } } } }] },
+  ]);
+  expect(get().show).toBe(original);
+  expect(get().dirty).toBe(false);
+  expect(requests).not.toHaveBeenCalled();
+  act(() => useMyEffects.setState(library));
+});
+
+it('designs and revises just one effect, then locally reviews and applies the chosen version to a group', async () => {
+  const request = vi.spyOn(api, 'AIRequest');
+  const draft = (trail: number) => ({
+    text: JSON.stringify({ name: 'Spark', design: { ...comet.design, motion: { trail } } }),
+    input: 830,
+    output: 100,
+  });
+  request.mockResolvedValueOnce(draft(12)).mockResolvedValueOnce(draft(6));
+  openDesigner();
+  const original = get().show;
+  await click('Ember Trail');
+  await click('Generate effect');
+  expect(request.mock.calls[0]!.slice(0, 2)).toEqual(['openai', 'sample']);
+  expect(JSON.parse(request.mock.calls[0]![3])).toEqual({ leds: 164, counts: 8, request: expect.any(String) });
+  act(() => {
+    const box = document.querySelector('textarea')!;
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, 'Halve the trail');
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await click('Generate revision');
+  expect(JSON.parse(request.mock.calls[1]![3]).current.design.motion.trail).toBe(12);
+  expect(text()).toContain('6 trailing LEDs');
+  act(() => document.querySelectorAll<HTMLButtonElement>('.labVersions > button')[1]!.click());
+  expect(text()).toContain('12 trailing LEDs');
+  act(() => {
+    const target = document.querySelector<HTMLSelectElement>('.effectPlacement select')!;
+    target.value = 'group:trio1';
+    target.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await click('Preview in show');
+  expect(get().show).toBe(original);
+  expect(text()).toContain('Add top track Spark for Trio 1');
+  await click('Apply changes');
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(get().show.tracks[0]!.groupId).toBe('trio1');
+  expect(get().show.clips.find((c) => c.trackId === get().show.tracks[0]!.id)).toMatchObject({
+    start: 0,
+    length: 8,
+    custom: { name: 'Spark', motion: { trail: 12 } },
+  });
+  act(() => {
+    undo();
+  });
+  expect(get().show).toStrictEqual(original);
+});
+
+it('ignores canceled replies and refuses provider-supplied show actions', async () => {
+  const request = vi.spyOn(api, 'AIRequest');
+  let complete!: (reply: Awaited<ReturnType<Assistant['AIRequest']>>) => void;
+  request.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+  );
+  openDesigner();
+  await click('Gold pulse');
+  await click('Generate effect');
+  await click('Cancel request');
+  await act(async () =>
+    complete({ text: JSON.stringify({ name: 'Late', design: comet.design }), input: 0, output: 0 }),
+  );
+  expect(text()).not.toContain('Late');
+  request.mockResolvedValueOnce({ text: JSON.stringify({ ...comet, actions: [fall] }), input: 1, output: 1 });
+  await click('Generate effect');
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain('Invalid effect');
+  expect(get().dirty).toBe(false);
 });
 afterEach(() => {
   act(() => root.unmount());

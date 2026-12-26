@@ -30,6 +30,7 @@ export type Dialog =
   | 'handoff'
   | 'ai'
   | 'assistant'
+  | 'aiEffect'
   | 'access'
   | 'appDraft'
   | 'about'

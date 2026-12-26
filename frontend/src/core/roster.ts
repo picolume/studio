@@ -39,7 +39,7 @@ export const SECTION_COLORS = [
 
 export class RosterError extends Error {}
 
-const uniqueName = (base: string, taken: Iterable<string>) => {
+export const uniqueName = (base: string, taken: Iterable<string>) => {
   const set = new Set([...taken].map((s) => s.toLowerCase()));
   if (!set.has(base.toLowerCase())) return base;
   for (let i = 2; ; i++) if (!set.has(`${base} ${i}`.toLowerCase())) return `${base} ${i}`;

@@ -11,6 +11,11 @@ export const providers = [
   { id: 'ollama', name: 'Ollama · Local', key: '' },
 ];
 export type Config = { provider: string; model: string; inputRate: number; outputRate: number };
+export function usageLabel(config: Config, result: { input: number; output: number }) {
+  if (!result.input && !result.output) return '';
+  const cost = (result.input * config.inputRate + result.output * config.outputRate) / 1000000;
+  return result.input + ' in · ' + result.output + ' out' + (cost > 0 ? ' · ~$' + cost.toFixed(4) : '');
+}
 const active = 'PicoLume.ai.active';
 function saved(provider: string): Config {
   const data = localStorage.getItem('PicoLume.ai.' + provider);
@@ -32,10 +37,12 @@ export function AISettings({
   api,
   config,
   done,
+  cloudOnly = false,
 }: {
   api: Assistant;
   config: Config | null;
   done: (next: Config | null) => void;
+  cloudOnly?: boolean;
 }) {
   const [draft, update] = useState(() => config ?? saved('openai'));
   const provider = providers.find((p) => p.id === draft.provider)!;
@@ -103,11 +110,13 @@ export function AISettings({
         <label>
           Provider
           <select value={provider.id} onChange={(e) => select(e.target.value)}>
-            {providers.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
+            {providers
+              .filter((p) => !cloudOnly || p.key)
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
           </select>
         </label>
         <label>

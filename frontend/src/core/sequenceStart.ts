@@ -5,6 +5,10 @@ import { profileSteps, resizeParts } from './props';
 
 export function targetProfile(show: Show, trackId: string) {
   const groupId = show.tracks.find((t) => t.id === trackId)?.groupId;
+  return groupProfile(show, groupId);
+}
+
+export function groupProfile(show: Show, groupId: string | undefined) {
   const group = show.groups.find((g) => g.id === groupId);
   const performer = show.performers.find((p) => p.propId && group?.performerIds.includes(p.id));
   return show.profiles.find((p) => p.id === performer?.profileId);

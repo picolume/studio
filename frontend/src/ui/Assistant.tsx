@@ -16,8 +16,8 @@ import { toast } from '../state/store';
 import { targetTrackId } from '../state/commands';
 import { beat, get, seek, useSpace } from './session';
 import { Btn } from './kit';
-import { AIWays, usedAI } from './AIHelp';
-import { activeConfig, AISettings, providers, type Config } from './AISettings';
+import { AIWays, DesignEffectButton, usedAI } from './AIHelp';
+import { activeConfig, AISettings, providers, usageLabel, type Config } from './AISettings';
 import './assistant.css';
 
 const prompts = [
@@ -150,11 +150,7 @@ export function AssistantDialog({
       const reply = session.receive(request, result.text, effects);
       if (!reply) return;
       const { message, proposal: next } = reply;
-      const estimate = (result.input * config.inputRate + result.output * config.outputRate) / 1000000;
-      const usage =
-        result.input + result.output
-          ? result.input + ' in · ' + result.output + ' out' + (estimate > 0 ? ' · ~$' + estimate.toFixed(4) : '')
-          : '';
+      const usage = usageLabel(config, result);
       history([...turns, { question, answer: message, usage }]);
       write('');
       if (next) {
@@ -259,6 +255,7 @@ export function AssistantDialog({
               {!turns.length && !newSet && (
                 <>
                   <h3>What would you like to work on?</h3>
+                  <DesignEffectButton />
                   <div className="aiPrompts">
                     {prompts.map(([name, text]) => (
                       <button className="soft" key={name} disabled={busy} onClick={() => write(text!)}>

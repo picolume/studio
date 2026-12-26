@@ -34,6 +34,7 @@ import { useVideo } from '../state/video';
 
 const VideoExport = lazy(() => import('./VideoExport').then((m) => ({ default: m.VideoExport })));
 const AssistantDialog = lazy(() => import('./Assistant').then((m) => ({ default: m.AssistantDialog })));
+const AIEffectDesigner = lazy(() => import('./AIEffectDesigner'));
 
 function NewShow() {
   const [name, rename] = useState('Untitled show'),
@@ -656,11 +657,12 @@ export function Dialogs() {
   if (!d) return null;
   // A stray click or Escape must not hide a video that is being made. It has its own Stop button.
   const close = () => (d === 'video' && making ? undefined : dialog(null));
-  if (d === 'assistant') {
+  if (d === 'assistant' || d === 'aiEffect') {
     const api = getBackend().assistant;
+    const Window = d === 'aiEffect' ? AIEffectDesigner : AssistantDialog;
     return api ? (
       <Suspense fallback={null}>
-        <AssistantDialog api={api} close={close} />
+        <Window api={api} close={close} />
       </Suspense>
     ) : null;
   }

@@ -1,0 +1,188 @@
+dialog.effectLab[open] {
+  width: min(1060px, 96vw);
+  max-height: 94vh;
+}
+.effectLab .title .soft {
+  max-width: 45vw;
+  overflow: hidden;
+  font-size: 12px;
+}
+.labBody,
+.labReview {
+  display: grid;
+  grid-template-columns: minmax(340px, 2fr) minmax(0, 3fr);
+  min-height: 0;
+  height: min(610px, 80vh);
+}
+.labWork,
+.labStage,
+.labReview,
+.labSummary {
+  min-width: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.labWork,
+.labStage,
+.labReview {
+  padding: 20px;
+}
+.labStage {
+  background: var(--lane);
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.labStage > * {
+  flex: none;
+}
+.labWork h3,
+.labStage h3,
+.labSummary h3 {
+  font-size: 15px;
+  margin: 0;
+}
+.labWork textarea {
+  height: 116px;
+  padding: 12px;
+  resize: vertical;
+  line-height: 1.6;
+  min-height: 68px;
+  margin-top: 12px;
+}
+.labIdeas,
+.labPalette {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.labIdeas .soft {
+  font-size: 12px;
+  height: 29px;
+  padding: 0 9px;
+}
+.labWork .labPrivacy,
+.labStage p:not(.error) {
+  font-size: 12px;
+  color: var(--fg-3);
+  line-height: 1.5;
+  margin: 10px 0;
+}
+.labWork .aiSettings {
+  padding: 0;
+}
+.labVersions {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 8px;
+}
+.labVersions h4,
+.labPreview h4 {
+  margin: 0;
+}
+.labVersions > button {
+  display: grid;
+  justify-items: start;
+  justify-content: stretch;
+  width: 100%;
+  height: auto;
+  padding: 10px 12px;
+  text-align: left;
+  white-space: normal;
+  border-left: 2px solid transparent;
+}
+.labVersions > button.active {
+  border-color: var(--accent);
+}
+.labVersions span {
+  line-height: 1.45;
+  color: var(--fg-2);
+  font-weight: 400;
+}
+.labPreview .seqPreview {
+  margin-top: 14px;
+  padding-block: 16px;
+}
+.labPreview .seqPreview .between {
+  flex-wrap: wrap;
+}
+.labPreview .seqPreview .pickable {
+  height: 38px;
+  margin-block: 22px;
+}
+.labPreview .seqPreview .propPreview {
+  max-height: 18vh;
+}
+.labPalette {
+  gap: 3px;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-top: 15px;
+}
+.labPalette span {
+  flex: 1;
+  height: 9px;
+}
+.labPreview .labChanges:not(.error) {
+  color: var(--fg-2);
+}
+.labActions {
+  margin: auto 0 0;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  color: var(--fg-2);
+}
+.labActions > label {
+  display: block;
+  margin-bottom: 14px;
+}
+.labActions .between {
+  margin-top: 15px;
+  flex-wrap: wrap;
+}
+.effectPlacement {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px 110px;
+  gap: 12px;
+  align-items: end;
+}
+.effectPlacement > * {
+  min-width: 0;
+}
+.labTools {
+  position: sticky;
+  top: -20px;
+  z-index: 3;
+  background: var(--panel);
+  padding-block: 12px;
+  margin-top: -12px;
+}
+.labReview {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 36%);
+  gap: 20px;
+  height: auto;
+}
+.labReview .labSummary {
+  align-self: center;
+}
+.labReview .proposalPreview {
+  min-width: 0;
+}
+.labDiscard {
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 880px) {
+  .labBody,
+  .labReview {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: auto;
+    display: block;
+  }
+  .labStage {
+    border: 0;
+  }
+}
