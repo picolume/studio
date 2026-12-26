@@ -1,5 +1,13 @@
 # Opening PicoLume Studio to AI assistants
 
+## Standalone effects in the designer
+
+With **Suggest changes** enabled, an approved MCP client can call `studio_design_effect` to open the effect designer. Use `studio_overview` for the current document and revision. Supply a unique request ID, a name and a complete base design. Optionally include a message and up to 16 layers. The tool schema describes the same controls Studio uses for API designs.
+
+The result includes a version ID, the visible version number, LED count and duration in counts. For a revision send a new request ID and set `parent` to an earlier version ID from the same open designer and connection. Omit layers to inherit them, supply the complete replacement list to change them, or send an empty list to remove them. Retrying an identical request returns the original version without opening another window or adding a copy.
+
+Studio rejects requests during manual editing, placement review or playback of the show. **Play previews** controls automatic strip playback. Only a person can save or apply a version. The tool does not read local edits or API conversations. Disconnecting leaves the preview available locally. Closing the designer ends revisions, and a closed status says nothing about whether a person saved or applied the effect.
+
 **5A and 5B are built.** An AI app on the same computer can read the open show through `studio_overview`, `studio_inspect` and `studio_check_show`. It can also look at a picture of a prop or of the show with `studio_look`. With a second permission it can suggest a change through `studio_propose`, follow it with `studio_draft_status` and play it with `studio_preview`. Access is off until somebody turns it on, and only a person in Studio can apply a change. The choices are listed under [What 5A does](#what-5a-does) and [What 5B does](#what-5b-does). OpenAI's Codex has read the Field Lights sample. Codex has also suggested changes, and what it could not do then has been added. No volunteer has tried either part.
 
 **Planning status** — The rest of this document describes a candidate external interface. Use the [architecture review](ARCHITECTURE-REVIEW.md) and [implementation plan](IMPLEMENTATION-PLAN.md) for the recommended delivery order. The milestones below describe the external connection within that plan. The [four inventories](DISCOVERY.md) track the broader scope.

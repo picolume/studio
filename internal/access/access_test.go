@@ -106,7 +106,7 @@ func TestOlderAndNewerApps(t *testing.T) {
 	has(t, a.ask(old), `"protocolVersion":"2025-06-18"`)
 	a.send(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
 	list := a.ask(`{"jsonrpc":"2.0","id":"x","method":"tools/list"}`)
-	if n := len(list["result"].(map[string]any)["tools"].([]any)); n != 7 || strings.Contains(text(list), `"destructiveHint":true`) {
+	if n := len(list["result"].(map[string]any)["tools"].([]any)); n != 8 || strings.Contains(text(list), `"destructiveHint":true`) {
 		t.Fatal("unexpected tools", text(list))
 	}
 	if len(s.asked) != 0 {
@@ -284,6 +284,7 @@ func TestLongDraftsAndNoWayToApply(t *testing.T) {
 	has(t, a.read(), `"tool":"studio_propose"`)
 	has(t, a.ask(call("studio_draft_status", `{}`)), `"tool":"studio_draft_status"`)
 	has(t, a.ask(call("studio_preview", `{}`)), `"tool":"studio_preview"`)
+	has(t, a.ask(call("studio_design_effect", `{"name":"Comet"}`)), `"tool":"studio_design_effect"`)
 	for _, tool := range []string{"studio_apply", "studio_save", "studio_export", "studio_upload"} {
 		has(t, a.ask(call(tool, `{}`)), "Unknown tool")
 	}

@@ -7,6 +7,7 @@ import type { Access } from '../platform/backend';
 import type { Frame } from '../core/pictures';
 import { closeAccess, decideAccess, drawWith, openAccess, share, startAccessWatch, useAccess } from './access';
 import { applyDraft, declineDraft, openNewShow, useDrafts } from './appDrafts';
+import { closeDesign, openDesign } from './appDesigns';
 import { createReview } from './review';
 import { beginGesture, compiled, edit, loadDocument, redo, undo, useEditor } from './store';
 
@@ -79,7 +80,68 @@ describe('suggestions from an AI app', () => {
   });
   afterEach(() => {
     stop();
+    closeDesign();
     vi.useRealTimers();
+  });
+
+  const design = (more: object = {}) =>
+    use('studio_design_effect', {
+      ...pin(),
+      request: 'first',
+      name: 'Glow',
+      design: { color: { stops: [{ at: 0, color: '#0077ff' }] } },
+      ...more,
+    });
+
+  it('checks permission, target and complete effect before opening an external designer', async () => {
+    await connect(false);
+    const original = editor().show;
+    expect(design().error.code).toBe('not_allowed');
+    share({ drafts: true });
+    expect(design({ revision: -1 }).error.code).toBe('stale_revision');
+    expect(design({ apply: true }).error.code).toBe('bad_request');
+    expect(design({ design: {} }).error.code).toBe('bad_request');
+    const layer = { design: { color: { stops: [{ at: 0, color: '#ff8800' }] } } };
+    expect(design({ layers: [{ ...layer, lights: [{ from: 1, to: 999 }] }] }).error.code).toBe('bad_request');
+    show.mockReturnValueOnce(false);
+    expect(design().error.code).toBe('window_busy');
+    expect(openDesign()).toBeUndefined();
+    const v1 = design({ layers: [layer] });
+    expect(v1).toMatchObject({ number: 1, status: 'in_designer', counts: 8 });
+    expect(show).toHaveBeenLastCalledWith('effect');
+    expect(design({ layers: [layer] })).toEqual(v1);
+    expect(design({ name: 'Other' }).error.code).toBe('request_reused');
+    expect(design({ request: 'new' }).error.code).toBe('design_open');
+    expect(design({ request: 'new', parent: 'unknown' }).error.code).toBe('unknown_version');
+    const change = { request: 'next', parent: v1.version };
+    expect(design(change).error.code).toBe('window_busy');
+    const receive = vi.fn(() => 2);
+    openDesign()!.receive = receive;
+    expect(design(change).number).toBe(2);
+    expect(receive).toHaveBeenCalledWith(
+      expect.objectContaining({ effect: expect.objectContaining({ layers: expect.any(Array) }) }),
+      v1.version,
+    );
+    expect(editor().show).toBe(original);
+    expect(waiting()).toBeNull();
+    closeDesign();
+    expect(design(change).status).toBe('closed');
+    expect(design({ ...change, request: 'again' }).error.code).toBe('unknown_version');
+  });
+
+  it('keeps unsaved previews private after revocation or reconnect', async () => {
+    await connect();
+    const v1 = design();
+    const revision = { request: 'two', parent: v1.version };
+    const receive = vi.fn(() => 2);
+    openDesign()!.receive = receive;
+    share({ drafts: false });
+    expect(design(revision).error.code).toBe('not_allowed');
+    gone({ connection });
+    await connect();
+    expect(design(revision).error.code).toBe('unknown_version');
+    expect(receive).not.toHaveBeenCalled();
+    expect(openDesign()!.first.id).toBe(v1.version);
   });
 
   it('needs its own permission', async () => {

@@ -1,4 +1,4 @@
-import { allOps, proposeHelp } from './abilities';
+import { allOps, designControls, proposeHelp } from './abilities';
 import { accessTopics } from './access';
 
 /** Puts the shared list of abilities into the tools an AI app is told about. The rest is written by hand. */
@@ -8,6 +8,9 @@ export function fillTools(tools: any[]) {
   const { actions } = of('studio_propose');
   actions.items.properties.op.enum = allOps;
   actions.description = proposeHelp;
+  const { design, layers } = of('studio_design_effect');
+  design.description = designControls;
+  layers.items.properties.design.properties = design.properties;
   return write(tools) + '\n';
 }
 /** Short things on one line, so a person can read the file and its changes. */

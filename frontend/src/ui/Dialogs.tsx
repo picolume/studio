@@ -31,6 +31,7 @@ import { CommandList } from './CommandList';
 import { PreferencesWindow } from './Preferences';
 import { changeTiming } from '../state/timing';
 import { useVideo } from '../state/video';
+import { openDesign } from '../state/appDesigns';
 
 const VideoExport = lazy(() => import('./VideoExport').then((m) => ({ default: m.VideoExport })));
 const AssistantDialog = lazy(() => import('./Assistant').then((m) => ({ default: m.AssistantDialog })));
@@ -657,6 +658,14 @@ export function Dialogs() {
   if (!d) return null;
   // A stray click or Escape must not hide a video that is being made. It has its own Stop button.
   const close = () => (d === 'video' && making ? undefined : dialog(null));
+  if (d === 'appEffect') {
+    const external = openDesign();
+    return external ? (
+      <Suspense fallback={null}>
+        <AIEffectDesigner external={external} close={close} />
+      </Suspense>
+    ) : null;
+  }
   if (d === 'assistant' || d === 'aiEffect') {
     const api = getBackend().assistant;
     const Window = d === 'aiEffect' ? AIEffectDesigner : AssistantDialog;

@@ -31,6 +31,7 @@ export type Dialog =
   | 'ai'
   | 'assistant'
   | 'aiEffect'
+  | 'appEffect'
   | 'access'
   | 'appDraft'
   | 'about'

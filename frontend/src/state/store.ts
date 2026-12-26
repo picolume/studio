@@ -71,6 +71,14 @@ export const useEditor = create<EditorState>()(() => ({
 
 const get = useEditor.getState;
 const set = useEditor.setState;
+
+export function targetTrackId(): Id | null {
+  const { selection, show } = get();
+  if (selection.trackId) return selection.trackId;
+  const clip = show.clips.find((c) => c.id === selection.clipIds[0]);
+  return clip?.trackId ?? show.tracks[show.tracks.length - 1]?.id ?? null;
+}
+
 // Pointer-down precedes the first changed frame, and a drag may return to its origin.
 let activeGesture: symbol | undefined;
 export function gestureInProgress() {

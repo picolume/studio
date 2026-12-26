@@ -3,6 +3,7 @@ import { AccessError, answerAccess, savedEffects, type Sharing } from '../core/a
 import { newId } from '../core/ids';
 import { chooseFrames, type Frame } from '../core/pictures';
 import type { Access } from '../platform/backend';
+import { forgetDesigns, suggestEffect } from './appDesigns';
 import {
   clearDrafts,
   draftedShow,
@@ -56,7 +57,7 @@ const effectRef = (id: string) => {
   return ref;
 };
 /** Opens the question or the draft unless a person is doing something else. True when it is showing. */
-let bring: (what: 'asking' | 'draft') => boolean = () => false;
+let bring: (what: 'asking' | 'draft' | 'effect') => boolean = () => false;
 let selectedPerformers: () => readonly string[] = () => [];
 export const readSelection = (read: () => readonly string[]) => {
   selectedPerformers = read;
@@ -92,6 +93,7 @@ export async function openAccess() {
 export function closeAccess(why?: string) {
   if (get().phase === 'off') return;
   grant = null;
+  forgetDesigns();
   clearDrafts();
   set(closed);
   void api?.stop().catch(() => {});
@@ -144,8 +146,9 @@ function answer(tool: string, args: string) {
     app: get().app!.name,
     sharing: get().sharing,
     effects,
-    show: () => bring('draft'),
+    show: () => bring(tool === 'studio_design_effect' ? 'effect' : 'draft'),
   };
+  if (tool === 'studio_design_effect') return suggestEffect(parsed, caller);
   if (tool === 'studio_propose') return proposeDraft(parsed, caller);
   if (tool === 'studio_draft_status') return draftStatus(parsed, caller);
   if (tool === 'studio_preview') return previewDraft(parsed, caller);
@@ -221,6 +224,7 @@ export function startAccessWatch(access: Access | undefined, show: typeof bring)
       if (get().phase === 'connected') toast(get().app!.name + ' disconnected');
       if (useDrafts.getState().waiting) toast('Its draft is still waiting for you');
       forgetRecords();
+      forgetDesigns();
       set({ phase: 'waiting', app: null, reads: 0, last: '' });
     }),
     watchDrafts(),
@@ -228,6 +232,7 @@ export function startAccessWatch(access: Access | undefined, show: typeof bring)
     useEditor.subscribe((s) => {
       if (s.sessionId === session) return;
       session = s.sessionId;
+      forgetDesigns();
       // A new show that the app wrote and a person just opened. Nothing in it is private from the app.
       if (grant && openingOwnShow()) {
         grant = { session, document: newId('show') };

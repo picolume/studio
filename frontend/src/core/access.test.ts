@@ -85,6 +85,7 @@ describe('reads for an outside AI app', () => {
     expect(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name)).toEqual([
       'studio_propose',
       'studio_preview',
+      'studio_design_effect',
     ]);
   });
 

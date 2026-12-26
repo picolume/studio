@@ -156,12 +156,7 @@ export function snapBeat(b: number, free = false): number {
   return Math.abs(hit - b) < Math.abs(grid - b) ? hit : grid;
 }
 
-export function targetTrackId(): Id | null {
-  const { selection, show } = get();
-  if (selection.trackId) return selection.trackId;
-  const clip = show.clips.find((c) => c.id === selection.clipIds[0]);
-  return clip?.trackId ?? show.tracks[show.tracks.length - 1]?.id ?? null;
-}
+export { targetTrackId } from './store';
 
 export function addClip(effect: string, trackId: Id | null, startBeat: number, lengthBeats?: number) {
   const { show } = get();

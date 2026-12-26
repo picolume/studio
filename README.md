@@ -26,6 +26,8 @@ Open **AI** beside Undo and choose how to use it. **Chat in Studio** needs an AP
 
 ### AI effect designer
 
+**With your own AI app**, connect through **AI → Use your own AI app** on Windows and allow **Suggest changes**. Ask “Design a blue comet with a faint gold pulse in the PicoLume effect designer.” Leave the designer open and ask the same app “Make the blue trail twice as long and keep the gold pulse.” Each revision appears as a new version. Compare, fine-tune, save or place it in Studio. Only versions sent by that app can be revised over MCP. Studio needs no provider key for this workflow.
+
 On Windows, open **AI** and choose **Chat in Studio** if prompted. Once the assistant is enabled, choose **Effects → New custom effect → AI effect designer** or open the designer from the chat welcome screen. Try **Crosscurrents** to see two color patterns travel in opposite directions. Use **Fine-tune** to edit the base and up to 16 layers locally. You can isolate a layer, edit its colors, timing and blend, or add another one. Save the complete effect or place it as one clip.
 
 For generation, choose an API provider, enter its model ID, save your key and enable AI. This uses the same cloud settings as Chat in Studio. Each generation sends your description, LED count, duration, any pending clarification exchange and, for revisions, the selected effect and its layers to that provider.

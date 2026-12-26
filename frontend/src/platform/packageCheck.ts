@@ -280,6 +280,69 @@ async function checkAccess(probe: Probe) {
   };
   if ((await read('studio_propose', suggestion)).error?.code !== 'not_allowed')
     throw Error('An AI app could suggest changes without permission');
+  const effect = {
+    ...next,
+    request: 'comet',
+    name: 'Blue comet',
+    design: { color: { stops: [{ at: 0, color: '#0055FF' }] }, motion: { trail: 12 } },
+    layers: [{ name: 'Gold', mode: 'add', design: { color: { stops: [{ at: 0, color: '#FFAA00' }] } } }],
+  };
+  const design = (args: object) => read('studio_design_effect', args);
+  if ((await design(effect)).error?.code !== 'not_allowed')
+    throw Error('An AI app could open the designer without permission');
+  share({ drafts: true });
+  const v1 = await design(effect);
+  if (v1.status !== 'in_designer') throw Error('Effect was refused: ' + JSON.stringify(v1));
+  const lab = 'dialog.effectLab[open]';
+  await wait('Studio did not open the effect designer', () => document.querySelector(lab + ' .labLayer'));
+  if (!document.querySelector(lab + ' [aria-label="Loop preview"]') || document.querySelector(lab + ' textarea'))
+    throw Error('External effect started playing without permission or opened API chat');
+  const revision = {
+    ...next,
+    request: 'longer',
+    parent: v1.version,
+    name: effect.name,
+    design: { ...effect.design, motion: { trail: 20 } },
+  };
+  button('Fine-tune')!.click();
+  await wait('Fine-tuning did not open', () => button('Keep version'));
+  if ((await design(revision)).error?.code !== 'window_busy') throw Error('Revision interrupted fine-tuning');
+  document.querySelector<HTMLButtonElement>(lab + ' .labTools button')!.click();
+  await wait('Fine-tuning did not close', () => button('Fine-tune'));
+  const v2 = await design(revision);
+  await wait('No revision to compare', () => button('Compare with V1'));
+  if (
+    v2.number !== 2 ||
+    (await design(revision)).version !== v2.version ||
+    document.querySelectorAll(lab + ' .labVersion').length !== 2 ||
+    !document.querySelector(lab + ' .labLayer') ||
+    !document.querySelector(lab + ' .labStage')?.textContent?.includes('20 trailing LEDs')
+  )
+    throw Error('Effect revision was not appended once with the original layer');
+  button('Compare with V1')!.click();
+  await wait('Comparison did not open', () => button('End comparison'));
+  button('Restore V1')!.click();
+  await wait('Could not restore the original', () =>
+    document.querySelector(lab + ' .labStage')?.textContent?.includes('12 trailing LEDs'),
+  );
+  const alternative = { ...revision, request: 'solo', layers: [] };
+  if ((await design(alternative)).number !== 3) throw Error('Could not branch from the first version');
+  await wait(
+    'The branch did not remove its layer',
+    () => button('Compare with V1') && !document.querySelector(lab + ' .labLayer'),
+  );
+  button('Preview in show')!.click();
+  await wait('Missing effect placement review', () => button('Apply changes'));
+  if ((await design({ ...revision, request: 'more' })).error?.code !== 'window_busy')
+    throw Error('Revision interrupted placement review');
+  document.querySelector<HTMLButtonElement>(lab + ' [aria-label="Back to designer"]')!.click();
+  await wait('Could not leave placement review', () => button('Fine-tune'));
+  document.querySelector<HTMLButtonElement>(lab + ' [aria-label="Close designer"]')!.click();
+  await wait('Missing effect discard choice', () => button('Discard'));
+  button('Discard')!.click();
+  await wait('Designer stayed open', () => !document.querySelector(lab));
+  if ((await design(effect)).status !== 'closed' || useEditor.getState().revision !== next.revision)
+    throw Error('Effect changed the show or reopened on retry');
   share({ drafts: true, playback: true });
   const original = useEditor.getState().show;
   const draft = await read('studio_propose', suggestion);

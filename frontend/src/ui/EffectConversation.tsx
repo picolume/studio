@@ -5,6 +5,7 @@ import { designChanges, type DesignedEffect } from '../core/aiEffect';
 export interface Version {
   effect: DesignedEffect;
   parent?: number;
+  remote?: string;
 }
 
 export interface DesignTurn {
@@ -103,6 +104,7 @@ function Answer({
 }
 
 interface Props {
+  external?: { app: string; connected: boolean };
   versions: Version[];
   turns: DesignTurn[];
   index: number;
@@ -123,6 +125,7 @@ interface Props {
 }
 
 export function EffectConversation({
+  external,
   turns,
   versions,
   index,
@@ -158,9 +161,9 @@ export function EffectConversation({
     <div className="labChat">
       <div className="between labChatTitle">
         <h3 className="inline">
-          <Sparkles className="aiStar" /> Conversation
+          <Sparkles className="aiStar" /> {external ? 'Effect versions' : 'Conversation'}
         </h3>
-        {turns.length > 0 && (
+        {!external && turns.length > 0 && (
           <button disabled={locked} onClick={() => choose(-1)}>
             Start fresh
           </button>
@@ -222,50 +225,61 @@ export function EffectConversation({
           </>
         )}
       </div>
-      <div className="aiComposer">
-        {busy ? (
-          <button className="soft wide" onClick={cancel}>
-            Cancel request
-          </button>
-        ) : (
-          <>
-            <textarea
-              ref={input}
-              aria-label="Effect description"
-              disabled={locked}
-              maxLength={4000}
-              placeholder={
-                answering
-                  ? 'Type your answer…'
-                  : revision
-                    ? 'What would you change in V' + (index + 1) + '?'
-                    : 'Describe your effect…'
-              }
-              value={prompt}
-              onChange={(e) => write(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  generate();
+      {external ? (
+        <div className="aiComposer">
+          <strong>{external.app} · MCP</strong>
+          <p role="status" className="labPrivacy">
+            {external.connected
+              ? 'Ask for revisions in ' + external.app + ' while this window is open. Fine-tuning stays in Studio.'
+              : 'The connection has ended. You can still fine-tune, save or place these versions.'}
+          </p>
+        </div>
+      ) : (
+        <div className="aiComposer">
+          {busy ? (
+            <button className="soft wide" onClick={cancel}>
+              Cancel request
+            </button>
+          ) : (
+            <>
+              <textarea
+                ref={input}
+                aria-label="Effect description"
+                disabled={locked}
+                maxLength={4000}
+                placeholder={
+                  answering
+                    ? 'Type your answer…'
+                    : revision
+                      ? 'What would you change in V' + (index + 1) + '?'
+                      : 'Describe your effect…'
                 }
-              }}
-            />
-            {model ? (
-              <button className="primary wide" disabled={locked || !prompt.trim()} onClick={generate}>
-                <Sparkles /> {label}
-              </button>
-            ) : (
-              <button className="primary wide" disabled={locked} onClick={setup}>
-                Choose an API provider
-              </button>
-            )}
-          </>
-        )}
-        <p className="labPrivacy">
-          {provider ?? 'Your provider'} receives your request, LED count, duration, any clarifications and the
-          effect being revised. Each request may incur a charge.
-        </p>
-      </div>
+                value={prompt}
+                onChange={(e) => write(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    generate();
+                  }
+                }}
+              />
+              {model ? (
+                <button className="primary wide" disabled={locked || !prompt.trim()} onClick={generate}>
+                  <Sparkles /> {label}
+                </button>
+              ) : (
+                <button className="primary wide" disabled={locked} onClick={setup}>
+                  Choose an API provider
+                </button>
+              )}
+            </>
+          )}
+          <p className="labPrivacy">
+            {provider ?? 'Your provider'} receives your request, LED count, duration, any clarifications and the
+            effect being revised. Each request may incur a charge.
+          </p>
+        </div>
+      )}
     </div>
   );
 }

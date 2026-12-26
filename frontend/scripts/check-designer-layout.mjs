@@ -107,6 +107,8 @@ try {
   await page.click('Fine-tune');
   await page.click('Preview only Blue and violet');
   await page.click('Show everything');
+  await page.key('Escape');
+  await page.click('Keep designing');
   await page.click('Cancel');
   await page.click('Close designer');
   // The panel stays mounted while the assistant is switched off.

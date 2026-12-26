@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, Play, Save, Settings2, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import {
   effectInput,
@@ -11,6 +11,7 @@ import {
   type EffectPlacement,
 } from '../core/aiEffect';
 import { describeClock, levelPercent } from '../core/customEffect';
+import { AccessError } from '../core/access';
 import { effectDesign } from '../core/effectDesign';
 import { newId } from '../core/ids';
 import { layerModes } from '../core/layers';
@@ -18,10 +19,10 @@ import type { LayerView } from '../core/render';
 import type { Show } from '../core/model';
 import { fromDraft } from '../core/myEffects';
 import type { Proposal } from '../core/proposals';
-import { groupProfile, targetProfile } from '../core/sequenceStart';
 import { tempoMapOf } from '../core/tempo';
 import type { Assistant } from '../platform/backend';
-import { targetTrackId } from '../state/commands';
+import { useAccess } from '../state/access';
+import { designProfile, initialPlacement, type AppDesign } from '../state/appDesigns';
 import { saveEdited } from '../state/myEffects';
 import { toast } from '../state/store';
 import { usedAI } from './AIHelp';
@@ -34,7 +35,7 @@ import { LayerControls } from './Layers';
 import { NameInput } from './planFields';
 import { ProposalPreview } from './ProposalPreview';
 import { SequencePreview } from './SequencePreview';
-import { beat, seek } from './session';
+import { seek } from './session';
 import { useReview } from './useReview';
 import './assistant.css';
 import './aiEffect.css';
@@ -126,18 +127,6 @@ const ideas = [
   },
 ];
 
-function initialPlacement(show: Show): EffectPlacement {
-  const start = +beat().toFixed(3);
-  const trackId = targetTrackId();
-  const track = show.tracks.find((t) => t.id === trackId) ?? show.tracks[0];
-  const group = track?.groupId ?? show.groups[0]?.id;
-  return {
-    target: group ? 'group:' + group : '',
-    start,
-    length: Math.max(0.125, Math.min(8, show.lengthBeats - start)),
-  };
-}
-
 function Placement({
   show,
   value,
@@ -195,27 +184,38 @@ function Placement({
   );
 }
 
-export default function AIEffectDesigner({ api, close }: { api: Assistant; close: () => void }) {
+export default function AIEffectDesigner({
+  api,
+  external,
+  close,
+}: ({ api: Assistant; external?: never } | { api?: never; external: AppDesign }) & { close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const session = useReview({ kind: 'effect' }, ref);
   const { base } = session;
+  const connected = useAccess((s) => s.phase === 'connected' && s.sharing.drafts);
+  const playback = useAccess((s) => s.sharing.playback);
   const [config, configure] = useState(() => {
+    if (external) return null;
     const selected = activeConfig();
     return selected?.provider === 'ollama' ? null : selected;
   });
   const [settings, setup] = useState(false);
-  const [versions, setVersions] = useState<Version[]>([]);
-  const [turns, history] = useState<DesignTurn[]>([]);
+  const [versions, setVersions] = useState<Version[]>(() =>
+    external ? [{ effect: external.first.effect, remote: external.first.id }] : [],
+  );
+  const [turns, history] = useState<DesignTurn[]>(() =>
+    external ? [{ request: '', message: external.first.message, suggestions: [], version: 0 }] : [],
+  );
   const [clarifications, clarify] = useState<Clarification[]>([]);
   const [partial, stream] = useState<string | null>(null);
   const [requestError, report] = useState('');
   const [comparing, compare] = useState(false);
   const [example, showExample] = useState<DesignedEffect>(ember);
-  const [index, select] = useState(-1);
+  const [index, select] = useState(external ? 0 : -1);
   const [prompt, write] = useState('');
   const [editing, edit] = useState<DesignedEffect | null>(null);
   const [view, look] = useState<LayerView | null>(null);
-  const [placement, place] = useState(() => initialPlacement(base));
+  const [placement, place] = useState(() => external?.placement ?? initialPlacement(base));
   const [proposal, review] = useState<Proposal>();
   const [saved, setSaved] = useState<Set<DesignedEffect>>(new Set());
   const [saving, setSaving] = useState(false);
@@ -225,9 +225,7 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
   const version = versions[index];
   const effect: DesignedEffect = editing ?? version?.effect ?? example;
   const { target, start, length } = placement;
-  const profile = target.startsWith('group:')
-    ? groupProfile(base, target.slice(6))
-    : targetProfile(base, target.slice(6));
+  const profile = designProfile(base, target);
   const leds = profile?.ledCount ?? 164;
   const steps = useMemo(() => [designerStep(effect, length)], [effect, length]);
   const previous = version?.parent === undefined ? undefined : versions[version.parent];
@@ -251,14 +249,14 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
     el.showModal();
     return () => {
       el.close();
-      void api.AICancel().catch(() => {});
+      void api?.AICancel().catch(() => {});
     };
   }, [api]);
 
   function cancel() {
     session.cancelRequest();
     wait(false);
-    void api.AICancel().catch(() => {});
+    void api?.AICancel().catch(() => {});
   }
 
   function leave() {
@@ -279,16 +277,32 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
     if (next === -1 || clarifications.length > 0) write('');
   }
 
-  function add(next: DesignedEffect, turn: DesignTurn) {
-    setVersions([...versions, { effect: next, parent: version ? index : undefined }]);
+  function add(next: DesignedEffect, turn: DesignTurn, parent = version ? index : undefined, remote?: string) {
+    setVersions([...versions, { effect: next, parent, remote }]);
     history([...turns, { ...turn, version: versions.length }]);
     choose(versions.length);
     write('');
   }
 
+  useLayoutEffect(() => {
+    if (!external) return;
+    external.placement = placement;
+    if (!connected || locked || editing || proposal || discard) return;
+    external.receive = (next, parent) => {
+      const from = versions.findIndex((v) => v.remote === parent);
+      if (from < 0 || ref.current?.querySelector('input:focus, select:focus'))
+        throw new AccessError('window_busy', 'Wait for the user to finish editing the effect.');
+      add(next.effect, { request: '', message: next.message, suggestions: [] }, from, next.id);
+      return versions.length + 1;
+    };
+    return () => {
+      external.receive = undefined;
+    };
+  });
+
   async function generate() {
     const request = prompt.trim();
-    if (!config || !request || locked) return;
+    if (!api || !config || !request || locked) return;
     let ticket: symbol;
     try {
       ticket = session.beginRequest();
@@ -461,7 +475,7 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
       ) : (
         <div className="labBody" {...(discard && { inert: '' })}>
           <div className={settings || editing ? 'labWork' : 'labConversation'}>
-            {settings ? (
+            {settings && api ? (
               <>
                 <h3>API settings</h3>
                 <p>Studio chat and the effect designer share these settings.</p>
@@ -520,6 +534,7 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
               </>
             ) : (
               <EffectConversation
+                external={external && { app: external.app, connected }}
                 turns={turns}
                 versions={versions}
                 index={index}
@@ -602,7 +617,7 @@ export default function AIEffectDesigner({ api, close }: { api: Assistant; close
                 profile={profile}
                 selected={0}
                 part={0}
-                autoPlay
+                autoPlay={!external || (connected && playback)}
               />
               <div className="labPalette">
                 {effect.color.stops.map((s) => (

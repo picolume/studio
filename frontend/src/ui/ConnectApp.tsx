@@ -147,6 +147,11 @@ export function ConnectApp() {
                 ? `It has read this show ${reads} ${reads === 1 ? 'time' : 'times'}. Last was ${last}.`
                 : 'It has not read this show yet.'}
             </p>
+            {sharing.drafts && (
+              <p>
+                Try asking your app to design a blue comet in the effect designer, then ask it to add a gold trail.
+              </p>
+            )}
           </div>
         ) : null}
         {draft && (

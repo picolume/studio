@@ -36,6 +36,7 @@ import { startAudioWatch } from './state/audio';
 import { drawFrames } from './ui/picture';
 import { drawWith, readSelection, startAccessWatch, useAccess } from './state/access';
 import { useDrafts } from './state/appDrafts';
+import { closeDesign } from './state/appDesigns';
 import { AIButton } from './ui/AIHelp';
 import { Stage } from './ui/Stage';
 import { Inspector } from './ui/Inspector';
@@ -278,6 +279,9 @@ function Notifications() {
   );
 }
 function key(e: KeyboardEvent) {
+  // The native designer handles Escape through its cancel event and checks for unsaved versions.
+  const open = useSpace.getState().dialog;
+  if (open === 'appEffect' || open === 'aiEffect') return;
   const el = e.target as HTMLElement,
     k = e.key.toLowerCase(),
     ctrl = e.ctrlKey || e.metaKey;
@@ -361,6 +365,14 @@ function App() {
       stopAccess = startAccessWatch(getBackend().access, (what) => {
         const draft = what === 'draft';
         const { dialog: open } = useSpace.getState();
+        if (open === 'appEffect' || open === 'aiEffect') return false;
+        if (what === 'effect') {
+          if (open && open !== 'access') return false;
+          const others = document.querySelectorAll('[role=dialog],dialog[open]').length;
+          if (others > (open === 'access' ? 1 : 0)) return false;
+          dialog('appEffect');
+          return true;
+        }
         if (draft && open === 'appDraft') return true;
         // Never replace something somebody is filling in, or stop a rehearsal. The header shows it too.
         // Somebody who just chose Allow is still looking at the connection, which makes way for a draft.
@@ -376,6 +388,9 @@ function App() {
       end = packageProbe ? () => {} : startDeviceWatch();
     readSelection(() => useSpace.getState().selected);
     drawWith(drawFrames);
+    const stopDesigner = useSpace.subscribe((next, prev) => {
+      if (prev.dialog === 'appEffect' && next.dialog !== 'appEffect') closeDesign();
+    });
     void loadMyEffects();
     if (packageProbe) void checkPackage(packageProbe);
     const sync = useEditor.subscribe((s, p) => {
@@ -397,6 +412,7 @@ function App() {
     return () => {
       stop();
       stopAccess();
+      stopDesigner();
       stopRecovery();
       end();
       sync();
